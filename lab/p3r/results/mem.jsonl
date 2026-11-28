@@ -81,3 +81,11 @@
 {"method":"paged","n":1000000,"parts":3000,"mode":"spread","applyLastMs":3.0156,"buildS":2645.1,"records":1003000,"applyMs":2.6371,"heapMB":274,"typedMB":28,"rssMB":719,"index":{"records":1003000,"effects":1003000,"paths":72001,"inMemory":2000},"undoMs":2.2201,"revertMs":9.91,"revertMedMs":10.143,"revertMaxMs":39.11,"revertSegReads":46,"revertsHash":"ccce6e32f1c5128e","docHash":"fd31fb88aba868ed","filesMB":{"seg":687,"idx":219.6,"snap":7.79},"openS":12.86,"openMs":{"snapshot":885.2,"index":11964.5,"tail":5.7},"openUsed":{"snapshot":1003000},"openTail":440,"afterOpen":{"heapMB":541,"typedMB":56,"rssMB":825},"docHashAfterOpen":"fd31fb88aba868ed","afterOpenOps":{"undoMs":2.0965,"revertMs":7.64,"revertMedMs":6.751,"revertMaxMs":27.17,"revertSegReads":44,"revertsHash":"3f7aee8a3622f73e","docHash":"713a20167344af14"},"stage":"done"}
 {"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":500000,"memAt":{"heap":118,"ext":16,"rss":472},"stage":"building"}
 {"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":1000000,"memAt":{"heap":225,"ext":30,"rss":620},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":1500000,"memAt":{"heap":345,"ext":58,"rss":1161},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":2000000,"memAt":{"heap":431,"ext":58,"rss":1541},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":2500000,"memAt":{"heap":580,"ext":114,"rss":1784},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":3000000,"memAt":{"heap":667,"ext":114,"rss":2526},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":3500000,"memAt":{"heap":764,"ext":114,"rss":2835},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":4000000,"memAt":{"heap":835,"ext":114,"rss":3066},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":4500000,"memAt":{"heap":1049,"ext":226,"rss":3284},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":5000000,"memAt":{"heap":1155,"ext":226,"rss":3396},"stage":"building"}
