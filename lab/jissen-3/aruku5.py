@@ -57,18 +57,19 @@ _near_raw={'leg_front_near':rig.NF,'leg_hind_near':rig.NH}
 _farfree=cv2.morphologyEx((rig.fg&(rig.yy>rig.ybf[None,:]+1)&~rig.NF&~rig.NH).astype(np.uint8),cv2.MORPH_OPEN,np.ones((5,5),np.uint8)).astype(bool)   # 奥の脚の、見えている所
 from scipy.interpolate import CubicHermiteSpline
 YB=rig.ybf.astype(np.float64).copy();_xa=np.arange(MW)
-for _m,_xl in ((rig.FF,1150),(rig.FH,380)):                      # 左のはし（手前の脚のかげ）は手で置いた。右のはしは、奥の脚の少し右の、絵にあるふち
+_nc=np.where(rig.NF.any(0))[0];_nb=lambda x:int(np.where(rig.NF[:,x])[0].max());XLF=int(_nc.max())+1;YLF=float(_nb(XLF-1));SLF=float(np.clip((_nb(XLF-1)-_nb(XLF-19))/18,-1.2,-.2))   # 手前の前脚の、前のふちの下のはしと、その傾き
+for _m,_xl in ((rig.FF,XLF),(rig.FH,380)):                      # 左のはし（手前の脚のかげ）は手で置いた。右のはしは、奥の脚の少し右の、絵にあるふち
     _xr=int(np.where(_m.any(0))[0].max())+14;_sl=float(np.clip((YB[_xl]-YB[_xl-12])/12,-1.2,1.2));_sr=float(np.clip((YB[_xr+12]-YB[_xr])/12,-1.2,1.2))
-    YB[_xl:_xr+1]=CubicHermiteSpline([_xl,_xr],[YB[_xl]+(18 if _xl==1150 else 0),YB[_xr]],[min(_sl,-.25) if _xl==1150 else _sl,_sr])(_xa[_xl:_xr+1])   # 前は、手前の脚の前のふちの下のはしへつなぐ（角を残さない）
+    YB[_xl:_xr+1]=CubicHermiteSpline([_xl,_xr],[YLF if _xl==XLF else YB[_xl],YB[_xr]],[SLF if _xl==XLF else _sl,_sr])(_xa[_xl:_xr+1])
 _inr=np.zeros(MW,bool)
-for _m,_xl in ((rig.FF,1150),(rig.FH,380)):_inr[_xl:int(np.where(_m.any(0))[0].max())+15]=True
+for _m,_xl in ((rig.FF,XLF),(rig.FH,380)):_inr[_xl:int(np.where(_m.any(0))[0].max())+15]=True
 _nd=cv2.dilate((rig.NF|rig.NH).astype(np.uint8),np.ones((5,5),np.uint8)).astype(bool)
 _sm=np.where(_inr[None,:],((rig.yy<=YB[None,:])&(rig.fg|(rig.yy>YB[None,:]-60)))|(_nd&rig.fg&~_farfree),rig.fg&~_farfree&((rig.yy<=rig.ybf[None,:]+2)|_nd))                 # 腹の線より下は、手前の脚だけ（奥の脚との間の、細い切れはしを皮に入れない）
 _low=np.where(_inr[None,:],rig.yy>YB[None,:]+2,rig.yy>rig.ybf[None,:]+2);_op=cv2.morphologyEx(_sm.astype(np.uint8),cv2.MORPH_OPEN,EL0(9)).astype(bool);_sm=np.where(_low,_op,_sm)
 _o13=cv2.morphologyEx(_sm.astype(np.uint8),cv2.MORPH_OPEN,EL0(15)).astype(bool)
-for _xl in (1150,380):_bd=(rig.yy>YB[None,:]-14)&(np.abs(rig.xx-_xl)<45)&~_nd;_sm=np.where(_bd,_o13,_sm)      # つなぎ目（手で置いた左のはし）の小さなこぶを取る
+for _xl in (XLF,380):_bd=(rig.yy>YB[None,:]-14)&(np.abs(rig.xx-_xl)<45)&~_nd;_sm=np.where(_bd,_o13,_sm)      # つなぎ目（手で置いた左のはし）の小さなこぶを取る
 _cl=cv2.morphologyEx(_sm.astype(np.uint8),cv2.MORPH_CLOSE,EL0(31)).astype(bool)
-for _xl in (1150,380):_sm=_sm|(_cl&(np.abs(rig.xx-_xl)<60)&(rig.yy>YB[None,:]-40)&(rig.yy<YB[None,:]+50))          # つなぎ目の角ばった段を、丸くうめる
+for _xl in (XLF,380):_sm=_sm|(_cl&(np.abs(rig.xx-_xl)<60)&(rig.yy>YB[None,:]-40)&(rig.yy<YB[None,:]+50))          # つなぎ目の角ばった段を、丸くうめる
 _n,_lab,_st,_=cv2.connectedComponentsWithStats(_sm.astype(np.uint8));_sm=_lab==(1+int(np.argmax(_st[1:,4])))   # いちばん大きい 1 かたまりだけ
 _fd=cv2.dilate((rig.FF|rig.FH).astype(np.uint8),EL0(19))>0;SHEET_RGB=np.where(_fd[...,None],rig.bodyRGB,rig.MF).astype(np.float32);   # 奥の脚に近い所は、奥の脚の色を消した胴の色で
 SHEET_AL=cv2.GaussianBlur(_sm.astype(np.float32),(0,0),.8)
@@ -77,10 +78,11 @@ SHEET_RGB=cv2.inpaint(np.clip(SHEET_RGB,0,255).astype(np.uint8),(_add&~cv2.erode
 far_from_near('leg_front_far','leg_front_near',rig.NF,rig.FF);far_from_near('leg_hind_far','leg_hind_near',rig.NH,rig.FH)
 _body=cv2.erode((SHEET_AL>.5).astype(np.uint8),EL0(13))>0                               # 立ち姿で胴のかげになる所
 for _n,_fm in (('leg_front_far',rig.FF),('leg_hind_far',rig.FH)):                          # 奥の脚の写しは、「胴のかげ」か「完成図で奥の脚が見えていた所の近く」だけ残す（胸の前へはみ出さない）
-    _c=np.where(_fm.any(0))[0];_tp=int(np.where(_fm.any(1))[0].min());_gr=np.maximum(0,rig.yy-(_tp+20))*.8;_ok=(rig.xx>=_c.min()-12-_gr)&(rig.xx<=_c.max()+6+_gr)   # 完成図で見えていた幅の柱。下へ行くほど広げる（段を作らない）
+    _a=LIMB[_n]['al']>.5;_fy=FOOT[_n][1];_ry=np.arange(_fy-190,_fy-125);_le=np.array([np.where(_a[y])[0].min() for y in _ry],float);_re=np.array([np.where(_a[y])[0].max() for y in _ry],float)
+    _kl,_bl=np.polyfit(_ry,_le,1);_kr,_br=np.polyfit(_ry,_re,1);_xm=int(np.where(_fm.any(0))[0].max())+4;_ok=(rig.xx>=_kl*rig.yy+_bl-3)&((rig.xx<=_xm)|(rig.yy>_fy-125)|(_n=='leg_hind_far'))   # 後ろは、ももが腹のかげに入るので前のふちを切らない;print('奥の脚のふちの線',_n,round(_kl,2),round(_kr,2))   # すねの前後のふちを、そのまままっすぐ上へ（肩のかたまり・ひじの出っぱりを見せない）
     _m=(LIMB[_n]['al']>.5)&_ok;_mo=cv2.morphologyEx(_m.astype(np.uint8),cv2.MORPH_OPEN,EL0(29)).astype(bool)        # 細い出っぱり・とがった角を落として、丸い輪かくにする（足先はそのまま）
     _m=np.where(rig.yy<FOOT[_n][1]-75,_mo,_m);LIMB[_n]['al']=cv2.GaussianBlur(_m.astype(np.float32),(0,0),1.0)
-RW=110.0                                            # 重みが 1 → 0 に落ちる幅（脚の形からの距離）
+RW=230.0                                            # 重みが 1 → 0 に落ちる幅（脚の形からの距離）
 _lowf=sm(rig.ybf[None,:]+10,rig.ybf[None,:]+70,rig.yy.astype(np.float32))        # 腹の線より下（＝脚しか無い所）では、脚のまわりを丸ごと脚と一緒に動かす。足首の回りで網が折れない
 def _wf(m):
     d=cv2.distanceTransform((~m).astype(np.uint8),cv2.DIST_L2,5);return ((1-sm(0,RW,d))*(1-_lowf)+(1-sm(RW-14,RW,d))*_lowf).astype(np.float32)
@@ -115,7 +117,7 @@ def okiku(r0,a0,p,w,x0,y0):
 def sheet_warp(rgb,al,n,stt):
     """5 版：網を逆向きに引き直さない。皮の点を 1 つずつ「行き先」へ置く。重なったら、脚に近い方（重みが大きい方）が上。
     細かく（もとの 3 倍の細かさで）置いて、2 倍の大きさの紙に描いてから縮めるので、ふちはなめらか"""
-    L=LIMB[n];F=FOOT[n];m=_near_raw[n];ys,xs=np.where(m);x0,y0,x1,y1=int(max(0,xs.min()-240)),int(max(0,ys.min()-200)),int(min(MW,xs.max()+240)),MH
+    L=LIMB[n];F=FOOT[n];m=_near_raw[n];ys,xs=np.where(m);x0,y0,x1,y1=int(max(0,xs.min()-260)),int(max(0,ys.min()-260)),int(min(MW,xs.max()+260)),MH
     gx,gy=np.meshgrid(np.arange(x0,x1,dtype=np.float64),np.arange(y0,y1,dtype=np.float64));src=np.stack([gx,gy],-1);w=WF[n][y0:y1,x0:x1]
     p=chain_w(L,F,src,w,stt['a'],stt['kn'],stt['st'],stt['ank']).astype(np.float32)
     r0=rgb[y0:y1,x0:x1];a0=al[y0:y1,x0:x1];Cc,A=okiku(r0,a0,p,w,x0,y0)
