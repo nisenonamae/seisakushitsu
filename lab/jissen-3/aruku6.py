@@ -90,17 +90,43 @@ YBB=YB.copy();YBB[1100:XLF+1]=np.linspace(rig.ybf[1100],YLF,XLF+1-1100);YBB=np.w
 from scipy.ndimage import gaussian_filter1d
 YBB=gaussian_filter1d(YBB,5)
 _cn=np.where((rig.NF|rig.NH|rig.FF|rig.FH).any(0))[0];_legc=np.zeros(MW,bool);_legc[_cn]=True;_legc=cv2.dilate(_legc.astype(np.uint8)[None],np.ones((1,41),np.uint8))[0]>0
-_bm=np.where(_legc[None,:],(rig.yy<=YBB[None,:])&(rig.fg|(rig.yy>YBB[None,:]-60)),rig.fg)                                    # 脚のある列は、胴の下の線まで。ほかは絵のまま
+_fy=FOOT['leg_front_near'][1];_ry=np.arange(_fy-120,_fy-70);_kl,_bl=np.polyfit(_ry,[np.where(rig.NF[y])[0].min() for y in _ry],1);_kl=float(np.clip(_kl,-.6,.6));_bl=float(np.where(rig.NF[_fy-120])[0].min()-_kl*(_fy-120));print('わきの線',round(_kl,2),round(_bl))
+WAKI=sm(_kl*rig.yy+_bl-24,_kl*rig.yy+_bl-4,rig.xx.astype(np.float32));WAKI=np.where(rig.yy>_fy-120,1,WAKI).astype(np.float32)      # 手前の前脚：すねの後ろのふちの線より後ろ（わきのかたまり）は、脚に入れない
+_l0=cv2.cvtColor(np.clip(rig.MF,0,255).astype(np.uint8),cv2.COLOR_BGR2GRAY).astype(np.float32);_med=np.median(_l0[rig.NF&(rig.yy>_fy-120)])
+NFT=rig.NF&(WAKI>.5)&((_l0>=_med-5)|(rig.yy>_fy-120));NFT=cv2.morphologyEx(NFT.astype(np.uint8),cv2.MORPH_OPEN,EL0(9)).astype(bool)   # 前脚は、すねと同じ明るさの所だけ（わき・胸のかげは胴に残す。完成図では、奥の脚に接するまっすぐな切り口もここに入っていた）
+_free=rig.fg&~rig.NF&~rig.NH&~_farfree&(rig.yy>YBB[None,:])&_legc[None,:]          # 脚の形から外した暗い所のうち、腹の線より下の分は、どこにも入れない（脚が離れると、とげになって残った）                    # 脚のある列で、腹の線より下にある「脚でない物」＝しっぽの先など。細い切れはしは捨てる
+_free=cv2.morphologyEx(_free.astype(np.uint8),cv2.MORPH_OPEN,EL0(11)).astype(bool)
+_nL,_lbL=cv2.connectedComponents(_free.astype(np.uint8));_adj=cv2.dilate((rig.NF|rig.NH|_farfree).astype(np.uint8),EL0(13))>0
+for _i in range(1,_nL):
+    if (_adj&(_lbL==_i)).sum()>0.15*(_lbL==_i).sum():_free[_lbL==_i]=False          # 脚にくっついている切れはしは、胴に入れない（脚が離れると、腹の下にこぶとして残った）
+_bm=np.where(_legc[None,:],((rig.yy<=YBB[None,:])&(rig.fg|(rig.yy>YBB[None,:]-60)))|_free,rig.fg)                                    # 脚のある列は、胴の下の線まで。ほかは絵のまま
 _n,_lab,_st,_=cv2.connectedComponentsWithStats(_bm.astype(np.uint8));_bm=_lab==(1+int(np.argmax(_st[1:,4])))
 _add6=_bm&((~rig.fg)|(_fd&_inr[None,:]))&(rig.yy>YBB[None,:]-70)
 BODY_RGB=cv2.inpaint(np.clip(rig.bodyRGB,0,255).astype(np.uint8),_add6.astype(np.uint8),5,cv2.INPAINT_TELEA).astype(np.float32);BODY_AL=cv2.GaussianBlur(_bm.astype(np.float32),(0,0),.8)
-# 脚のかげの胴は、「腹の線からの深さが同じ所」の色を、腹の側のとなりの列から持ってくる（桃色の帯が、脚の下へそのまま続く。ぼかして埋めると、にじみが見えた）
-for _m,_side in ((rig.NF,-1),(rig.NH,+1)):
-    _h=(cv2.dilate(_m.astype(np.uint8),EL0(23))>0)&_bm;_c=np.where(_h.any(0))[0];_xs=int(_c.min()-8) if _side<0 else int(_c.max()+8)
-    _dep=YBB[None,:]-rig.yy;_sy=np.clip(YBB[_xs]-_dep,0,MH-1).astype(np.int32);_src=BODY_RGB[_sy,_xs];_k=(1-sm(60,100,_dep))*_h*(_dep>=-2)*(1-sm(40,80,np.abs(rig.xx-_xs).astype(np.float32)))*(1-sm(-2,6,_dep)*0)*(_dep>=3)          # 腹の側のはしから 50〜95 画素まで（その先は、脚が振れても見えない）
-    BODY_RGB=BODY_RGB*(1-_k[...,None])+_src*_k[...,None]
-# 手前の前脚の層：前のふちの上の方（完成図では奥の脚に接していて、まっすぐな切り口になっている）は、横にぼかして胴になじませる
-_al=LIMB['leg_front_near']['al'];LIMB['leg_front_near']['al']=(_al*np.where(rig.yy<YLF+8,1-sm(XLF-40,XLF-6,rig.xx.astype(np.float32))*(1-sm(YLF-6,YLF+8,rig.yy.astype(np.float32))),1)).astype(np.float32)
+# ---- 手前の脚の層と、脚のかげの胴（6 版の 2 回め：1 つずつ作り直した）
+_dp0=np.maximum(YBB[None,:]-rig.yy,0);_mx=(sm(120,160,_dp0)*(cv2.dilate((rig.NF|rig.NH).astype(np.uint8),EL0(27))>0))[...,None];BODY_RGB=(BODY_RGB*(1-_mx)+rig.MF*_mx).astype(np.float32)
+_lum=cv2.cvtColor(np.clip(rig.MF,0,255).astype(np.uint8),cv2.COLOR_BGR2GRAY).astype(np.float32)
+LEGM={}
+BODY_RGB=np.where((rig.NF&~NFT)[...,None],rig.MF,BODY_RGB).astype(np.float32)          # わきのかたまりは、絵のまま胴に
+for _n,_m,_side in (('leg_front_near',NFT,-1),('leg_hind_near',rig.NH,+1)):
+    # (1) 脚の形＝色で切り出した形そのまま。上に四角い「つなぎ」を足さない（しっぽ・わきの絵を巻きこんで、一緒に動いていた）
+    _mm=_m.copy()
+    # (2) 脚と腹の間の、暗いかげの帯は、脚の側に入れる（胴に残すと、脚が動いたあとに、かげだけが取り残された）
+    _cx=np.where(_m.any(1),np.where(_m,rig.xx,-1 if _side>0 else 10**6).max(1) if _side>0 else np.where(_m,rig.xx,10**6).min(1),np.nan)
+    _bel=(rig.xx>_cx[:,None]) if _side>0 else (rig.xx<_cx[:,None])
+    _cr=rig.fg&~_m&(_lum<np.median(_lum[_m])-5)&(cv2.dilate(_m.astype(np.uint8),EL0(71))>0)&_bel&(rig.yy<=YBB[None,:])&~_farfree          # かげの帯を脚に入れるのは後ろ脚だけ（前脚のわきのかげは広く、脚と一緒に動かすと板のように見えた）
+    _nn,_lb=cv2.connectedComponents((_cr|_m).astype(np.uint8));_keepl=np.unique(_lb[_m]);_cr=_cr&np.isin(_lb,_keepl);_cr=cv2.morphologyEx(_cr.astype(np.uint8),cv2.MORPH_OPEN,EL0(5)).astype(bool)
+    _dm=cv2.distanceTransform((~_m).astype(np.uint8),cv2.DIST_L2,5);_crA=_cr*(1-(sm(16,58,_dm) if _side>0 else sm(8,36,_dm)))          # かげの帯は、脚から離れるほど薄く（四角い切り口を作らない）。同じ割合で、胴の側から消す
+    LEGM[_n]=_mm
+    _ra=LIMB[_n]['al']*(WAKI if _side<0 else 1);_ra=_ra*(cv2.GaussianBlur((cv2.dilate(_m.astype(np.uint8),EL0(5))>0).astype(np.float32),(0,0),2) if _side<0 else 1)*1.0;_zt=int(np.where(_m.any(1))[0].min())
+    if _side<0:_ra=np.maximum(_ra*0,LIMB[_n]['al']*WAKI*(rig.yy<_zt+40)*cv2.GaussianBlur((_l0>=_med-5).astype(np.float32),(0,0),2))          # 前脚の「上へのつなぎ」は、脚のいちばん上より上だけ
+    _hide=(_lum>=np.median(_lum[_m])-5)|_m          # 上へのつなぎ（rig の四角）は残すが、地の色でない物（しっぽ・わきのかげ）は入れない
+    LIMB[_n]['rgb']=rig.MF;LIMB[_n]['al']=np.maximum(_ra*cv2.GaussianBlur(_hide.astype(np.float32),(0,0),2.0),np.maximum(cv2.GaussianBlur(_mm.astype(np.float32),(0,0),1.2),cv2.GaussianBlur(_crA.astype(np.float32),(0,0),1.0))).astype(np.float32)
+    # (3) 脚のかげの胴：腹の線からの深さが同じ所の色を、腹の側のとなりの列から持ってくる。腹の側から離れるほど、上の方（地の色）を取るので、桃色の帯は細くなって消える
+    _H=_m&_bm;_c=np.where(_H.any(0))[0];_xs=int(max(_c.max(),np.where(rig.FH.any(0))[0].max())+12) if _side>0 else int(_c.min()-30)
+    _dep=np.maximum(YBB[None,:]-rig.yy,0);_t=np.abs(rig.xx-_xs).astype(np.float32);_sy=np.clip(YBB[_xs]-(_dep+150*sm(40,230,_t)),YBB[_xs]-260,MH-1).astype(np.int32)
+    _src=cv2.GaussianBlur(BODY_RGB,(0,0),1.5)[_sy,_xs];_k=np.maximum(sm(0,6,cv2.distanceTransform(_H.astype(np.uint8),cv2.DIST_L2,5)),cv2.GaussianBlur((cv2.dilate(_cr.astype(np.uint8),EL0(9))>0).astype(np.float32),(0,0),2.0))*(1-sm(140,185,_dep))*_bm;_k=_k[...,None]          # 胴の側からは、かげの帯を丸ごと消す（細い線が残った）
+    BODY_RGB=(BODY_RGB*(1-_k)+_src*_k).astype(np.float32);print('かげの帯',_n,int(_cr.sum()),'画素／基準の列',_xs)
 YURE=0.22                                           # 胴が、脚につられて動く割合（脚＝1）。作り手：「脂肪のゆれは少しでいい」
 RW=135.0                                            # 重みが 1 → 0 に落ちる幅（脚の形からの距離）
 _lowf=sm(rig.ybf[None,:]+10,rig.ybf[None,:]+70,rig.yy.astype(np.float32))        # 腹の線より下（＝脚しか無い所）では、脚のまわりを丸ごと脚と一緒に動かす。足首の回りで網が折れない
