@@ -127,6 +127,15 @@ for _n,_m,_side in (('leg_front_near',NFT,-1),('leg_hind_near',rig.NH,+1)):
     _dep=np.maximum(YBB[None,:]-rig.yy,0);_t=np.abs(rig.xx-_xs).astype(np.float32);_sy=np.clip(YBB[_xs]-(_dep+150*sm(40,230,_t)),YBB[_xs]-260,MH-1).astype(np.int32)
     _src=cv2.GaussianBlur(BODY_RGB,(0,0),1.5)[_sy,_xs];_k=np.maximum(sm(0,6,cv2.distanceTransform(_H.astype(np.uint8),cv2.DIST_L2,5)),cv2.GaussianBlur((cv2.dilate(_cr.astype(np.uint8),EL0(9))>0).astype(np.float32),(0,0),2.0))*(1-sm(140,185,_dep))*_bm;_k=_k[...,None]          # 胴の側からは、かげの帯を丸ごと消す（細い線が残った）
     BODY_RGB=(BODY_RGB*(1-_k)+_src*_k).astype(np.float32);print('かげの帯',_n,int(_cr.sum()),'画素／基準の列',_xs)
+# ---- しっぽ：別の層にして、胴の後ろで振る（これまでは胴の絵の一部をゆがめていただけで、胴に貼りついて見えた）
+_g=cv2.cvtColor(np.clip(rig.MF,0,255).astype(np.uint8),cv2.COLOR_BGR2GRAY).astype(np.float32);_gb=np.median(_g[rig.fg&(rig.xx>200)&(rig.xx<400)&(rig.yy>330)&(rig.yy<450)])
+_tm=rig.fg&(_g<_gb-9)&(rig.xx<200)&(rig.yy>250)&(rig.yy<570);_tm=cv2.morphologyEx(_tm.astype(np.uint8),cv2.MORPH_OPEN,EL0(5));_nt,_lt,_stt,_=cv2.connectedComponentsWithStats(_tm);TAILM=_lt==(1+int(np.argmax(_stt[1:,4])))
+_ty,_tx=np.where(TAILM);TTOP=int(_ty.min());TTIP=int(_ty.max());TROOT=(float(_tx[_ty<TTOP+12].mean())+10,float(TTOP+18));print('しっぽ',int(TAILM.sum()),'画素 上',TTOP,'先',TTIP,'付け根',TROOT)
+_tcol=np.median(rig.MF[TAILM],axis=0);_td=cv2.dilate(TAILM.astype(np.uint8),EL0(37))>0
+TAIL_RGB=np.where(TAILM[...,None],rig.MF,_tcol[None,None]).astype(np.float32);_tsm=cv2.GaussianBlur(TAILM.astype(np.float32),(0,0),3)>.5;TAIL_AL=cv2.GaussianBlur((_tsm|(_td&rig.fg&~TAILM&(rig.yy<TTIP-70))).astype(np.float32),(0,0),1.0)          # 太らせるのは上の方だけ（先まで太らせたら、先が二またに見えた）      # 胴のかげに入る側へ、しっぽの色で太らせておく
+_bm2=(BODY_AL>.5)&~TAILM;_bm2=cv2.morphologyEx(_bm2.astype(np.uint8),cv2.MORPH_OPEN,EL0(7)).astype(bool);_loc=(rig.xx<240)&(rig.yy>TTOP-20)&(rig.yy<TTIP+50);_bm2=np.where(_loc,cv2.GaussianBlur(_bm2.astype(np.float32),(0,0),5)>.5,_bm2)          # しっぽを外した跡のふちを、なめらかに
+BODY_AL=np.minimum(BODY_AL,cv2.GaussianBlur(_bm2.astype(np.float32),(0,0),.8))
+TW=sm(TTOP+10,TTIP,rig.yy.astype(np.float32))**1.3                  # 付け根は動かず、先ほど大きく
 YURE=0.22                                           # 胴が、脚につられて動く割合（脚＝1）。作り手：「脂肪のゆれは少しでいい」
 RW=135.0                                            # 重みが 1 → 0 に落ちる幅（脚の形からの距離）
 _lowf=sm(rig.ybf[None,:]+10,rig.ybf[None,:]+70,rig.yy.astype(np.float32))        # 腹の線より下（＝脚しか無い所）では、脚のまわりを丸ごと脚と一緒に動かす。足首の回りで網が折れない
@@ -250,13 +259,16 @@ box=lambda x0,x1,y0,y1,f=14:sm(x0-f,x0,xx)*(1-sm(x1,x1+f,xx))*sm(y0-f,y0,yy)*(1-
 WEN=box(1322,1402,100,190);WEF=box(1385,1425,110,170)
 gauss=lambda cx,cy,rx,ry:np.exp(-(((xx-cx)/rx)**2+((yy-cy)/ry)**2))
 GB=gauss(620,600,330,120)*(1-sm(700,760,yy));GS=gauss(990,400,120,110);GH=gauss(300,400,130,120)
+TDIR=1.0
 def second(C,A,i,f):
     u=us[i];t=f/30;C=C.copy();mx,my=xx.copy(),yy.copy()
     if any(abs(t-b)<.075 for b in (1.25,3.9,4.2)):            # まばたき（目を、まわりの肌の色でおおい、細い線）
         col=tuple(float(c) for c in C[262,1440]);cv2.ellipse(C,(1456,246),(13,12),0,0,360,col,-1,cv2.LINE_AA);cv2.ellipse(C,(1456,246),(10,5),0,20,160,(40,25,30),2,cv2.LINE_AA)
     hd=np.radians(float(NK(u-.06))*2.5)                       # 首：JSON の ±1.5 度を 2.5 倍・少し遅らせる
     mx,my=invrot(mx,my,(1215,330),-hd*WH)
-    tl=np.radians(8*np.sin(2*np.pi*(u*1+.1))+3*np.sin(2*np.pi*t/3.6));mx,my=invrot(mx,my,(135,300),tl*WT)     # しっぽ
+    tl=np.radians(7+8*np.sin(2*np.pi*(u+.1))+3*np.sin(2*np.pi*t/3.6))                       # しっぽ：胴から離れる向きに 0〜18 度。歩みに合わせて振る
+    tmx,tmy=invrot(xx.astype(np.float64),yy.astype(np.float64),TROOT,TDIR*tl*TW);tc=cv2.remap(TAIL_RGB,tmx.astype(np.float32),tmy.astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE);ta=cv2.remap(TAIL_AL,tmx.astype(np.float32),tmy.astype(np.float32),cv2.INTER_LINEAR,borderValue=0)[...,None]
+    A0=(A if A.ndim==3 else A[...,None]).astype(np.float32);AN=A0+ta*(1-A0);C=((C*A0+tc*ta*(1-A0))/np.maximum(AN,1e-4)).astype(np.float32);A=AN   # 胴の後ろに置く
     fl=lambda t0:(np.sin((t-t0)/.22*np.pi*2)*np.exp(-(t-t0)*5) if 0<t-t0<.6 else 0)
     e=np.radians(18)*(fl(.7)+fl(2.9)+fl(4.6));mx,my=invrot(mx,my,(1352,196),e*WEN);mx,my=invrot(mx,my,(1402,168),e*.6*WEF)      # 耳
     my=my-3.2*np.cos(2*np.pi*2*(u-.375-.12/1.8))*GB                                                   # 腹のゆれ（歩みの 2 倍の速さ・0.12 秒遅れ）
