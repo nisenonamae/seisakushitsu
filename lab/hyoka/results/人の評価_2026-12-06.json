@@ -1,0 +1,1636 @@
+{
+ "kind": "lab-hyoka-result",
+ "v": 1,
+ "rater": "human",
+ "raterNote": "評価した人＝作り手1人（人の目）。AI の評価者の結果は入っていない",
+ "page": "hyoka-1（2026-11-29）",
+ "at": "2026-12-06T04:10:00.412Z",
+ "startedAt": "2026-12-06T03:47:24.047Z",
+ "complete": true,
+ "remaining": 0,
+ "seed": 3459047504,
+ "seedNote": "番号と順番は、この種の乱数（mulberry32）で決めた。P4 の絵をあとから読みこんだ分は、種から作った別の乱数で、まだ見ていない所へ入れた",
+ "device": {
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+  "platform": "MacIntel",
+  "screen": [
+   2240,
+   1260
+  ],
+  "window": [
+   1015,
+   1024
+  ],
+  "dpr": 2,
+  "lang": "ja-JP"
+ },
+ "scale": "5＝そのまま動画に使える／4＝少し直せば使える／3＝直せば使える／2＝大きく直す／1＝使えない",
+ "criteria": [
+  {
+   "id": "miryoku",
+   "label": "魅力（キャラクターとして）",
+   "motionOnly": false
+  },
+  {
+   "id": "kage",
+   "label": "影絵（シルエットの良さ（絵の下の「影絵」を押して見る））",
+   "motionOnly": false
+  },
+  {
+   "id": "kao",
+   "label": "顔（表情と個性）",
+   "motionOnly": false
+  },
+  {
+   "id": "tsuriai",
+   "label": "体のつり合い",
+   "motionOnly": false
+  },
+  {
+   "id": "kansetsu",
+   "label": "関節の自然さ",
+   "motionOnly": false
+  },
+  {
+   "id": "ugoki",
+   "label": "動かしたときの自然さ（動きがある絵だけ）",
+   "motionOnly": true
+  },
+  {
+   "id": "zen_still",
+   "label": "全体（止まった絵として）",
+   "motionOnly": false
+  },
+  {
+   "id": "zen_move",
+   "label": "全体（動かす素材として（動きがある絵だけ））",
+   "motionOnly": true
+  }
+ ],
+ "fps": 24,
+ "images": {
+  "made": "tools/make_frames.py",
+  "frameSize": [
+   1280,
+   720
+  ],
+  "bigSize": [
+   1600,
+   900
+  ],
+  "walkFrames": 24,
+  "headFrames": 36,
+  "versions": [
+   {
+    "key": "P4_AI",
+    "label": "P4 の AI のみ",
+    "src": "lab/hyoka/src/e5/P4.json",
+    "sha": "324f0473f8c8",
+    "frames": {
+     "walk": 24,
+     "head": 36
+    }
+   },
+   {
+    "key": "E5_A",
+    "label": "E5 の A 通常",
+    "src": "lab/hyoka/src/e5/A.json",
+    "sha": "f434136fdad9",
+    "frames": {
+     "walk": 24,
+     "head": 36
+    }
+   },
+   {
+    "key": "E5_D",
+    "label": "E5 の D 関節の丸み",
+    "src": "lab/hyoka/src/e5/D.json",
+    "sha": "cbbaa645b379",
+    "frames": {
+     "walk": 24,
+     "head": 36
+    }
+   },
+   {
+    "key": "E5_E",
+    "label": "E5 の E 組み合わせ",
+    "src": "lab/hyoka/src/e5/E.json",
+    "sha": "d2e0c701f7cb",
+    "frames": {
+     "walk": 24,
+     "head": 36
+    }
+   },
+   {
+    "key": "E5_F",
+    "label": "E5 の F 脚のすき間なし",
+    "src": "lab/hyoka/src/e5/F.json",
+    "sha": "4d873e80fb26",
+    "frames": {
+     "walk": 24,
+     "head": 36
+    }
+   },
+   {
+    "key": "E6_L2",
+    "label": "E6 の基準（L2）",
+    "src": "lab/hyoka/src/e6/L2.json",
+    "sha": "15fe40afb763",
+    "frames": {
+     "walk": 24
+    }
+   },
+   {
+    "key": "E6_eye2",
+    "label": "E6 目を 2 倍",
+    "src": "lab/hyoka/src/e6/B4目大_2.json",
+    "sha": "336441aa0d65",
+    "frames": {}
+   },
+   {
+    "key": "E6_head121",
+    "label": "E6 頭を 1.21 倍",
+    "src": "lab/hyoka/src/e6/B1頭大_2.json",
+    "sha": "550a555c1dcd",
+    "frames": {}
+   },
+   {
+    "key": "E6_head152",
+    "label": "E6 頭を 1.52 倍",
+    "src": "lab/hyoka/src/e6/B1頭大_4.json",
+    "sha": "3e514e8d6d68",
+    "frames": {}
+   },
+   {
+    "key": "E6_legShort",
+    "label": "E6 脚を短く",
+    "src": "lab/hyoka/src/e6/A12_脚短.json",
+    "sha": "43d156e51c88",
+    "frames": {
+     "walk": 24
+    }
+   },
+   {
+    "key": "E6_legLong",
+    "label": "E6 脚を長く（実物の比）",
+    "src": "lab/hyoka/src/e6/A13_脚長.json",
+    "sha": "c1977d16bdc2",
+    "frames": {
+     "walk": 24
+    }
+   },
+   {
+    "key": "E6_pillar",
+    "label": "E6 柱",
+    "src": "lab/hyoka/src/e6/A01_柱.json",
+    "sha": "8cf41d167d24",
+    "frames": {
+     "walk": 24
+    }
+   },
+   {
+    "key": "E6_zou",
+    "label": "E6 ゾウ足",
+    "src": "lab/hyoka/src/e6/A05_ゾウ足.json",
+    "sha": "58e9e446060f",
+    "frames": {
+     "walk": 24
+    }
+   },
+   {
+    "key": "E6_momo",
+    "label": "E6 丸いもも",
+    "src": "lab/hyoka/src/e6/A06_丸いもも.json",
+    "sha": "21da3668a857",
+    "frames": {
+     "walk": 24
+    }
+   },
+   {
+    "key": "E6_hiza",
+    "label": "E6 ひざと足首",
+    "src": "lab/hyoka/src/e6/A03_ひざと足首.json",
+    "sha": "0447ac8cb903",
+    "frames": {
+     "walk": 24
+    }
+   }
+  ]
+ },
+ "part1": {
+  "order": [
+   "a1",
+   "a2",
+   "a3",
+   "a4",
+   "a5",
+   "a6",
+   "a7",
+   "a8",
+   "a9",
+   "a10",
+   "a11",
+   "a12",
+   "a13",
+   "a14",
+   "a15",
+   "a16",
+   "a17"
+  ],
+  "trials": [
+   {
+    "id": "a1",
+    "index": 1,
+    "no": 58,
+    "version": "E5_E",
+    "label": "E5 の E 組み合わせ",
+    "repeat": false,
+    "hasMotion": true,
+    "done": true,
+    "scores": {
+     "miryoku": 2,
+     "kage": 2,
+     "kao": 2,
+     "tsuriai": 3,
+     "kansetsu": 4,
+     "ugoki": 4,
+     "zen_still": 3,
+     "zen_move": 3
+    },
+    "ok": false,
+    "comment": "デザインとしての魅力がまだ足りないかな。また横から見たものしかなく、もっといろんな角度で使うときにどうなるかがわからない。アニメーションはいい感じだが、もっと複雑な動きをするときに対応できるかが懸念点だな。",
+    "ms": 287166,
+    "viewed": [
+     "still",
+     "walk",
+     "head",
+     "sil"
+    ],
+    "doneAt": "2026-12-06T03:51:51.663Z"
+   },
+   {
+    "id": "a2",
+    "index": 2,
+    "no": 48,
+    "version": "E6_L2",
+    "label": "E6 の基準（L2）",
+    "repeat": false,
+    "hasMotion": true,
+    "done": true,
+    "scores": {
+     "miryoku": 2,
+     "kage": 2,
+     "kao": 2,
+     "tsuriai": 3,
+     "kansetsu": 4,
+     "ugoki": 4,
+     "zen_still": 3,
+     "zen_move": 3
+    },
+    "ok": false,
+    "comment": "あんまり変わらない",
+    "ms": 424420,
+    "viewed": [
+     "still",
+     "walk",
+     "sil"
+    ],
+    "doneAt": "2026-12-06T03:59:09.487Z"
+   },
+   {
+    "id": "a3",
+    "index": 3,
+    "no": 93,
+    "version": "E6_momo",
+    "label": "E6 丸いもも",
+    "repeat": false,
+    "hasMotion": true,
+    "done": true,
+    "scores": {
+     "miryoku": 2,
+     "kage": 1,
+     "kao": 2,
+     "tsuriai": 1,
+     "kansetsu": 3,
+     "ugoki": 2,
+     "zen_still": 2,
+     "zen_move": 2
+    },
+    "ok": false,
+    "comment": "足が不自然すぎる",
+    "ms": 41985,
+    "viewed": [
+     "still",
+     "sil",
+     "walk"
+    ],
+    "doneAt": "2026-12-06T03:59:51.477Z"
+   },
+   {
+    "id": "a4",
+    "index": 4,
+    "no": 43,
+    "version": "E6_hiza",
+    "label": "E6 ひざと足首",
+    "repeat": false,
+    "hasMotion": true,
+    "done": true,
+    "scores": {
+     "miryoku": 1,
+     "kage": 1,
+     "kao": 1,
+     "tsuriai": 1,
+     "kansetsu": 1,
+     "ugoki": 1,
+     "zen_still": 1,
+     "zen_move": 1
+    },
+    "ok": false,
+    "comment": "足が不自然すぎる",
+    "ms": 28896,
+    "viewed": [
+     "still",
+     "sil",
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:00:20.381Z"
+   },
+   {
+    "id": "a5",
+    "index": 5,
+    "no": 46,
+    "version": "E6_head121",
+    "label": "E6 頭を 1.21 倍",
+    "repeat": false,
+    "hasMotion": false,
+    "done": true,
+    "scores": {
+     "miryoku": 2,
+     "kage": 2,
+     "kao": 2,
+     "tsuriai": 3,
+     "kansetsu": 3,
+     "zen_still": 2
+    },
+    "ok": false,
+    "comment": "",
+    "ms": 30700,
+    "viewed": [
+     "still",
+     "sil"
+    ],
+    "doneAt": "2026-12-06T04:01:01.792Z"
+   },
+   {
+    "id": "a6",
+    "index": 6,
+    "no": 10,
+    "version": "E6_pillar",
+    "label": "E6 柱",
+    "repeat": false,
+    "hasMotion": true,
+    "done": true,
+    "scores": {
+     "miryoku": 2,
+     "kage": 2,
+     "kao": 3,
+     "tsuriai": 4,
+     "kansetsu": 4,
+     "ugoki": 4,
+     "zen_still": 3,
+     "zen_move": 3
+    },
+    "ok": false,
+    "comment": "足のバランスはいい感じ",
+    "ms": 37027,
+    "viewed": [
+     "still",
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:01:52.211Z"
+   },
+   {
+    "id": "a7",
+    "index": 7,
+    "no": 54,
+    "version": "E6_zou",
+    "label": "E6 ゾウ足",
+    "repeat": false,
+    "hasMotion": true,
+    "done": true,
+    "scores": {
+     "miryoku": 2,
+     "kage": 3,
+     "kao": 3,
+     "tsuriai": 3,
+     "kansetsu": 4,
+     "ugoki": 4,
+     "zen_still": 4,
+     "zen_move": 3
+    },
+    "ok": false,
+    "comment": "足が太くなってさらに自然になった",
+    "ms": 32628,
+    "viewed": [
+     "still",
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:02:25.285Z"
+   },
+   {
+    "id": "a8",
+    "index": 8,
+    "no": 19,
+    "version": "E6_head152",
+    "label": "E6 頭を 1.52 倍",
+    "repeat": false,
+    "hasMotion": false,
+    "done": true,
+    "scores": {
+     "miryoku": 1,
+     "kage": 1,
+     "kao": 1,
+     "tsuriai": 1,
+     "kansetsu": 1,
+     "zen_still": 1
+    },
+    "ok": false,
+    "comment": "頭があまりにもデカすぎる",
+    "ms": 13451,
+    "viewed": [
+     "still"
+    ],
+    "doneAt": "2026-12-06T04:02:38.741Z"
+   },
+   {
+    "id": "a9",
+    "index": 9,
+    "no": 80,
+    "version": "E6_L2",
+    "label": "E6 の基準（L2）",
+    "repeat": true,
+    "hasMotion": true,
+    "done": true,
+    "scores": {
+     "miryoku": 2,
+     "kage": 2,
+     "kao": 3,
+     "tsuriai": 3,
+     "kansetsu": 3,
+     "ugoki": 3,
+     "zen_still": 3,
+     "zen_move": 3
+    },
+    "ok": false,
+    "comment": "",
+    "ms": 30526,
+    "viewed": [
+     "still",
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:03:15.184Z"
+   },
+   {
+    "id": "a10",
+    "index": 10,
+    "no": 31,
+    "version": "E6_legLong",
+    "label": "E6 脚を長く（実物の比）",
+    "repeat": false,
+    "hasMotion": true,
+    "done": true,
+    "scores": {
+     "miryoku": 2,
+     "kage": 2,
+     "kao": 3,
+     "tsuriai": 3,
+     "kansetsu": 3,
+     "ugoki": 3,
+     "zen_still": 3,
+     "zen_move": 3
+    },
+    "ok": false,
+    "comment": "足はあんまり長くなくていい",
+    "ms": 27711,
+    "viewed": [
+     "still",
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:03:40.816Z"
+   },
+   {
+    "id": "a11",
+    "index": 11,
+    "no": 94,
+    "version": "E5_A",
+    "label": "E5 の A 通常",
+    "repeat": false,
+    "hasMotion": true,
+    "done": true,
+    "scores": {
+     "miryoku": 2,
+     "kage": 2,
+     "kao": 3,
+     "tsuriai": 3,
+     "kansetsu": 4,
+     "ugoki": 4,
+     "zen_still": 3,
+     "zen_move": 3
+    },
+    "ok": false,
+    "comment": "他とあんまり変わらない",
+    "ms": 24981,
+    "viewed": [
+     "still",
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:04:05.803Z"
+   },
+   {
+    "id": "a12",
+    "index": 12,
+    "no": 98,
+    "version": "P4_AI",
+    "label": "P4 の AI のみ",
+    "repeat": false,
+    "hasMotion": true,
+    "done": true,
+    "scores": {
+     "miryoku": 2,
+     "kage": 2,
+     "kao": 3,
+     "tsuriai": 3,
+     "kansetsu": 3,
+     "ugoki": 3,
+     "zen_still": 2,
+     "zen_move": 3
+    },
+    "ok": false,
+    "comment": "なんか熊っぽいな",
+    "ms": 46650,
+    "viewed": [
+     "still",
+     "walk",
+     "head"
+    ],
+    "doneAt": "2026-12-06T04:04:52.458Z"
+   },
+   {
+    "id": "a13",
+    "index": 13,
+    "no": 26,
+    "version": "E6_legShort",
+    "label": "E6 脚を短く",
+    "repeat": false,
+    "hasMotion": true,
+    "done": true,
+    "scores": {
+     "miryoku": 2,
+     "kage": 2,
+     "kao": 2,
+     "tsuriai": 2,
+     "kansetsu": 2,
+     "ugoki": 2,
+     "zen_still": 2,
+     "zen_move": 2
+    },
+    "ok": false,
+    "comment": "",
+    "ms": 22528,
+    "viewed": [
+     "still",
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:05:14.993Z"
+   },
+   {
+    "id": "a14",
+    "index": 14,
+    "no": 76,
+    "version": "E5_F",
+    "label": "E5 の F 脚のすき間なし",
+    "repeat": false,
+    "hasMotion": true,
+    "done": true,
+    "scores": {
+     "miryoku": 2,
+     "kage": 2,
+     "kao": 2,
+     "tsuriai": 2,
+     "ugoki": 2,
+     "kansetsu": 2,
+     "zen_still": 2,
+     "zen_move": 2
+    },
+    "ok": false,
+    "comment": "",
+    "ms": 14909,
+    "viewed": [
+     "still",
+     "head",
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:05:29.906Z"
+   },
+   {
+    "id": "a15",
+    "index": 15,
+    "no": 32,
+    "version": "E5_D",
+    "label": "E5 の D 関節の丸み",
+    "repeat": false,
+    "hasMotion": true,
+    "done": true,
+    "scores": {
+     "miryoku": 2,
+     "kage": 2,
+     "kao": 2,
+     "tsuriai": 2,
+     "kansetsu": 2,
+     "ugoki": 2,
+     "zen_still": 2,
+     "zen_move": 2
+    },
+    "ok": false,
+    "comment": "",
+    "ms": 10362,
+    "viewed": [
+     "still",
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:05:40.277Z"
+   },
+   {
+    "id": "a16",
+    "index": 16,
+    "no": 95,
+    "version": "E6_eye2",
+    "label": "E6 目を 2 倍",
+    "repeat": false,
+    "hasMotion": false,
+    "done": true,
+    "scores": {
+     "miryoku": 2,
+     "kage": 2,
+     "kao": 2,
+     "tsuriai": 2,
+     "kansetsu": 2,
+     "zen_still": 1
+    },
+    "ok": false,
+    "comment": "目がデカくてキモい。",
+    "ms": 14411,
+    "viewed": [
+     "still"
+    ],
+    "doneAt": "2026-12-06T04:05:54.689Z"
+   },
+   {
+    "id": "a17",
+    "index": 17,
+    "no": 35,
+    "version": "E5_A",
+    "label": "E5 の A 通常",
+    "repeat": true,
+    "hasMotion": true,
+    "done": true,
+    "scores": {
+     "miryoku": 2,
+     "kage": 2,
+     "kao": 2,
+     "kansetsu": 2,
+     "tsuriai": 2,
+     "zen_still": 2,
+     "ugoki": 2,
+     "zen_move": 2
+    },
+    "ok": false,
+    "comment": "",
+    "ms": 12846,
+    "viewed": [
+     "still",
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:06:07.541Z"
+   }
+  ]
+ },
+ "part2": {
+  "order": [
+   "b1",
+   "b2",
+   "b3",
+   "b4",
+   "b5",
+   "b6",
+   "b7",
+   "b8",
+   "b9",
+   "b10",
+   "b11",
+   "b12",
+   "b13",
+   "b14",
+   "b15",
+   "b16"
+  ],
+  "trials": [
+   {
+    "id": "b1",
+    "index": 1,
+    "no": 78,
+    "pair": 5,
+    "presentation": 1,
+    "mode": "motion",
+    "left": "E5_A",
+    "right": "E5_E",
+    "leftLabel": "E5 の A 通常",
+    "rightLabel": "E5 の E 組み合わせ",
+    "done": true,
+    "picks": {
+     "kansetsu": {
+      "side": "none",
+      "version": null
+     },
+     "ugoki": {
+      "side": "none",
+      "version": null
+     },
+     "zen_move": {
+      "side": "none",
+      "version": null
+     }
+    },
+    "comment": "足に不自然な出っ張りがある",
+    "ms": 45395,
+    "viewed": [
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:06:54.591Z"
+   },
+   {
+    "id": "b2",
+    "index": 2,
+    "no": 86,
+    "pair": 1,
+    "presentation": 1,
+    "mode": "still",
+    "left": "E6_L2",
+    "right": "E6_eye2",
+    "leftLabel": "E6 の基準（L2）",
+    "rightLabel": "E6 目を 2 倍",
+    "done": true,
+    "picks": {
+     "miryoku": {
+      "side": "left",
+      "version": "E6_L2"
+     },
+     "kage": {
+      "side": "left",
+      "version": "E6_L2"
+     },
+     "kao": {
+      "side": "left",
+      "version": "E6_L2"
+     },
+     "tsuriai": {
+      "side": "left",
+      "version": "E6_L2"
+     },
+     "kansetsu": {
+      "side": "none",
+      "version": null
+     },
+     "zen_still": {
+      "side": "left",
+      "version": "E6_L2"
+     }
+    },
+    "comment": "",
+    "ms": 34816,
+    "viewed": [
+     "still",
+     "sil"
+    ],
+    "doneAt": "2026-12-06T04:07:29.410Z"
+   },
+   {
+    "id": "b3",
+    "index": 3,
+    "no": 96,
+    "pair": 4,
+    "presentation": 1,
+    "mode": "still",
+    "left": "E6_zou",
+    "right": "E6_L2",
+    "leftLabel": "E6 ゾウ足",
+    "rightLabel": "E6 の基準（L2）",
+    "done": true,
+    "picks": {
+     "miryoku": {
+      "side": "left",
+      "version": "E6_zou"
+     },
+     "kage": {
+      "side": "left",
+      "version": "E6_zou"
+     },
+     "kao": {
+      "side": "none",
+      "version": null
+     },
+     "tsuriai": {
+      "side": "left",
+      "version": "E6_zou"
+     },
+     "kansetsu": {
+      "side": "left",
+      "version": "E6_zou"
+     },
+     "zen_still": {
+      "side": "left",
+      "version": "E6_zou"
+     }
+    },
+    "comment": "",
+    "ms": 19531,
+    "viewed": [
+     "still",
+     "sil"
+    ],
+    "doneAt": "2026-12-06T04:07:48.947Z"
+   },
+   {
+    "id": "b4",
+    "index": 4,
+    "no": 90,
+    "pair": 8,
+    "presentation": 1,
+    "mode": "still",
+    "left": "E5_E",
+    "right": "P4_AI",
+    "leftLabel": "E5 の E 組み合わせ",
+    "rightLabel": "P4 の AI のみ",
+    "done": true,
+    "picks": {
+     "miryoku": {
+      "side": "none",
+      "version": null
+     },
+     "kage": {
+      "side": "left",
+      "version": "E5_E"
+     },
+     "kao": {
+      "side": "left",
+      "version": "E5_E"
+     },
+     "tsuriai": {
+      "side": "left",
+      "version": "E5_E"
+     },
+     "kansetsu": {
+      "side": "left",
+      "version": "E5_E"
+     },
+     "zen_still": {
+      "side": "left",
+      "version": "E5_E"
+     }
+    },
+    "comment": "",
+    "ms": 18070,
+    "viewed": [
+     "still",
+     "sil"
+    ],
+    "doneAt": "2026-12-06T04:08:07.023Z"
+   },
+   {
+    "id": "b5",
+    "index": 5,
+    "no": 40,
+    "pair": 1,
+    "presentation": 2,
+    "mode": "still",
+    "left": "E6_eye2",
+    "right": "E6_L2",
+    "leftLabel": "E6 目を 2 倍",
+    "rightLabel": "E6 の基準（L2）",
+    "done": true,
+    "picks": {
+     "miryoku": {
+      "side": "right",
+      "version": "E6_L2"
+     },
+     "kage": {
+      "side": "right",
+      "version": "E6_L2"
+     },
+     "kao": {
+      "side": "right",
+      "version": "E6_L2"
+     },
+     "tsuriai": {
+      "side": "right",
+      "version": "E6_L2"
+     },
+     "kansetsu": {
+      "side": "none",
+      "version": null
+     },
+     "zen_still": {
+      "side": "right",
+      "version": "E6_L2"
+     }
+    },
+    "comment": "",
+    "ms": 10710,
+    "viewed": [
+     "still"
+    ],
+    "doneAt": "2026-12-06T04:08:17.740Z"
+   },
+   {
+    "id": "b6",
+    "index": 6,
+    "no": 37,
+    "pair": 2,
+    "presentation": 1,
+    "mode": "still",
+    "left": "E6_head121",
+    "right": "E6_L2",
+    "leftLabel": "E6 頭を 1.21 倍",
+    "rightLabel": "E6 の基準（L2）",
+    "done": true,
+    "picks": {
+     "miryoku": {
+      "side": "right",
+      "version": "E6_L2"
+     },
+     "kage": {
+      "side": "right",
+      "version": "E6_L2"
+     },
+     "kao": {
+      "side": "right",
+      "version": "E6_L2"
+     },
+     "tsuriai": {
+      "side": "right",
+      "version": "E6_L2"
+     },
+     "kansetsu": {
+      "side": "right",
+      "version": "E6_L2"
+     },
+     "zen_still": {
+      "side": "right",
+      "version": "E6_L2"
+     }
+    },
+    "comment": "",
+    "ms": 6245,
+    "viewed": [
+     "still"
+    ],
+    "doneAt": "2026-12-06T04:08:23.988Z"
+   },
+   {
+    "id": "b7",
+    "index": 7,
+    "no": 92,
+    "pair": 3,
+    "presentation": 1,
+    "mode": "still",
+    "left": "E6_legLong",
+    "right": "E6_legShort",
+    "leftLabel": "E6 脚を長く（実物の比）",
+    "rightLabel": "E6 脚を短く",
+    "done": true,
+    "picks": {
+     "miryoku": {
+      "side": "right",
+      "version": "E6_legShort"
+     },
+     "kage": {
+      "side": "right",
+      "version": "E6_legShort"
+     },
+     "kao": {
+      "side": "right",
+      "version": "E6_legShort"
+     },
+     "tsuriai": {
+      "side": "right",
+      "version": "E6_legShort"
+     },
+     "kansetsu": {
+      "side": "none",
+      "version": null
+     },
+     "zen_still": {
+      "side": "right",
+      "version": "E6_legShort"
+     }
+    },
+    "comment": "",
+    "ms": 9072,
+    "viewed": [
+     "still"
+    ],
+    "doneAt": "2026-12-06T04:08:33.064Z"
+   },
+   {
+    "id": "b8",
+    "index": 8,
+    "no": 63,
+    "pair": 6,
+    "presentation": 1,
+    "mode": "motion",
+    "left": "E5_A",
+    "right": "E5_F",
+    "leftLabel": "E5 の A 通常",
+    "rightLabel": "E5 の F 脚のすき間なし",
+    "done": true,
+    "picks": {
+     "kansetsu": {
+      "side": "left",
+      "version": "E5_A"
+     },
+     "ugoki": {
+      "side": "left",
+      "version": "E5_A"
+     },
+     "zen_move": {
+      "side": "left",
+      "version": "E5_A"
+     }
+    },
+    "comment": "右は足に棘がある",
+    "ms": 22835,
+    "viewed": [
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:08:55.903Z"
+   },
+   {
+    "id": "b9",
+    "index": 9,
+    "no": 55,
+    "pair": 7,
+    "presentation": 1,
+    "mode": "motion",
+    "left": "P4_AI",
+    "right": "E5_E",
+    "leftLabel": "P4 の AI のみ",
+    "rightLabel": "E5 の E 組み合わせ",
+    "done": true,
+    "picks": {
+     "kansetsu": {
+      "side": "left",
+      "version": "P4_AI"
+     },
+     "ugoki": {
+      "side": "none",
+      "version": null
+     },
+     "zen_move": {
+      "side": "right",
+      "version": "E5_E"
+     }
+    },
+    "comment": "",
+    "ms": 13122,
+    "viewed": [
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:09:09.028Z"
+   },
+   {
+    "id": "b10",
+    "index": 10,
+    "no": 70,
+    "pair": 5,
+    "presentation": 2,
+    "mode": "motion",
+    "left": "E5_E",
+    "right": "E5_A",
+    "leftLabel": "E5 の E 組み合わせ",
+    "rightLabel": "E5 の A 通常",
+    "done": true,
+    "picks": {
+     "kansetsu": {
+      "side": "right",
+      "version": "E5_A"
+     },
+     "ugoki": {
+      "side": "none",
+      "version": null
+     },
+     "zen_move": {
+      "side": "right",
+      "version": "E5_A"
+     }
+    },
+    "comment": "",
+    "ms": 9131,
+    "viewed": [
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:09:18.162Z"
+   },
+   {
+    "id": "b11",
+    "index": 11,
+    "no": 72,
+    "pair": 6,
+    "presentation": 2,
+    "mode": "motion",
+    "left": "E5_F",
+    "right": "E5_A",
+    "leftLabel": "E5 の F 脚のすき間なし",
+    "rightLabel": "E5 の A 通常",
+    "done": true,
+    "picks": {
+     "kansetsu": {
+      "side": "right",
+      "version": "E5_A"
+     },
+     "ugoki": {
+      "side": "right",
+      "version": "E5_A"
+     },
+     "zen_move": {
+      "side": "right",
+      "version": "E5_A"
+     }
+    },
+    "comment": "",
+    "ms": 8450,
+    "viewed": [
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:09:26.614Z"
+   },
+   {
+    "id": "b12",
+    "index": 12,
+    "no": 11,
+    "pair": 3,
+    "presentation": 2,
+    "mode": "still",
+    "left": "E6_legShort",
+    "right": "E6_legLong",
+    "leftLabel": "E6 脚を短く",
+    "rightLabel": "E6 脚を長く（実物の比）",
+    "done": true,
+    "picks": {
+     "miryoku": {
+      "side": "left",
+      "version": "E6_legShort"
+     },
+     "kage": {
+      "side": "left",
+      "version": "E6_legShort"
+     },
+     "kao": {
+      "side": "left",
+      "version": "E6_legShort"
+     },
+     "tsuriai": {
+      "side": "left",
+      "version": "E6_legShort"
+     },
+     "kansetsu": {
+      "side": "left",
+      "version": "E6_legShort"
+     },
+     "zen_still": {
+      "side": "left",
+      "version": "E6_legShort"
+     }
+    },
+    "comment": "",
+    "ms": 6345,
+    "viewed": [
+     "still"
+    ],
+    "doneAt": "2026-12-06T04:09:32.961Z"
+   },
+   {
+    "id": "b13",
+    "index": 13,
+    "no": 22,
+    "pair": 8,
+    "presentation": 2,
+    "mode": "still",
+    "left": "P4_AI",
+    "right": "E5_E",
+    "leftLabel": "P4 の AI のみ",
+    "rightLabel": "E5 の E 組み合わせ",
+    "done": true,
+    "picks": {
+     "miryoku": {
+      "side": "right",
+      "version": "E5_E"
+     },
+     "kage": {
+      "side": "right",
+      "version": "E5_E"
+     },
+     "kao": {
+      "side": "right",
+      "version": "E5_E"
+     },
+     "tsuriai": {
+      "side": "right",
+      "version": "E5_E"
+     },
+     "kansetsu": {
+      "side": "right",
+      "version": "E5_E"
+     },
+     "zen_still": {
+      "side": "right",
+      "version": "E5_E"
+     }
+    },
+    "comment": "",
+    "ms": 6098,
+    "viewed": [
+     "still"
+    ],
+    "doneAt": "2026-12-06T04:09:39.062Z"
+   },
+   {
+    "id": "b14",
+    "index": 14,
+    "no": 12,
+    "pair": 7,
+    "presentation": 2,
+    "mode": "motion",
+    "left": "E5_E",
+    "right": "P4_AI",
+    "leftLabel": "E5 の E 組み合わせ",
+    "rightLabel": "P4 の AI のみ",
+    "done": true,
+    "picks": {
+     "kansetsu": {
+      "side": "left",
+      "version": "E5_E"
+     },
+     "ugoki": {
+      "side": "left",
+      "version": "E5_E"
+     },
+     "zen_move": {
+      "side": "left",
+      "version": "E5_E"
+     }
+    },
+    "comment": "",
+    "ms": 5325,
+    "viewed": [
+     "walk"
+    ],
+    "doneAt": "2026-12-06T04:09:44.391Z"
+   },
+   {
+    "id": "b15",
+    "index": 15,
+    "no": 68,
+    "pair": 4,
+    "presentation": 2,
+    "mode": "still",
+    "left": "E6_L2",
+    "right": "E6_zou",
+    "leftLabel": "E6 の基準（L2）",
+    "rightLabel": "E6 ゾウ足",
+    "done": true,
+    "picks": {
+     "miryoku": {
+      "side": "right",
+      "version": "E6_zou"
+     },
+     "kage": {
+      "side": "right",
+      "version": "E6_zou"
+     },
+     "kao": {
+      "side": "right",
+      "version": "E6_zou"
+     },
+     "tsuriai": {
+      "side": "right",
+      "version": "E6_zou"
+     },
+     "kansetsu": {
+      "side": "none",
+      "version": null
+     },
+     "zen_still": {
+      "side": "right",
+      "version": "E6_zou"
+     }
+    },
+    "comment": "",
+    "ms": 7716,
+    "viewed": [
+     "still"
+    ],
+    "doneAt": "2026-12-06T04:09:52.109Z"
+   },
+   {
+    "id": "b16",
+    "index": 16,
+    "no": 88,
+    "pair": 2,
+    "presentation": 2,
+    "mode": "still",
+    "left": "E6_L2",
+    "right": "E6_head121",
+    "leftLabel": "E6 の基準（L2）",
+    "rightLabel": "E6 頭を 1.21 倍",
+    "done": true,
+    "picks": {
+     "miryoku": {
+      "side": "left",
+      "version": "E6_L2"
+     },
+     "kage": {
+      "side": "left",
+      "version": "E6_L2"
+     },
+     "kao": {
+      "side": "left",
+      "version": "E6_L2"
+     },
+     "tsuriai": {
+      "side": "left",
+      "version": "E6_L2"
+     },
+     "kansetsu": {
+      "side": "left",
+      "version": "E6_L2"
+     },
+     "zen_still": {
+      "side": "left",
+      "version": "E6_L2"
+     }
+    },
+    "comment": "",
+    "ms": 5474,
+    "viewed": [
+     "still"
+    ],
+    "doneAt": "2026-12-06T04:09:57.585Z"
+   }
+  ]
+ },
+ "map": {
+  "No. 58": {
+   "part": 1,
+   "version": "E5_E",
+   "label": "E5 の E 組み合わせ",
+   "repeat": false
+  },
+  "No. 48": {
+   "part": 1,
+   "version": "E6_L2",
+   "label": "E6 の基準（L2）",
+   "repeat": false
+  },
+  "No. 93": {
+   "part": 1,
+   "version": "E6_momo",
+   "label": "E6 丸いもも",
+   "repeat": false
+  },
+  "No. 43": {
+   "part": 1,
+   "version": "E6_hiza",
+   "label": "E6 ひざと足首",
+   "repeat": false
+  },
+  "No. 46": {
+   "part": 1,
+   "version": "E6_head121",
+   "label": "E6 頭を 1.21 倍",
+   "repeat": false
+  },
+  "No. 10": {
+   "part": 1,
+   "version": "E6_pillar",
+   "label": "E6 柱",
+   "repeat": false
+  },
+  "No. 54": {
+   "part": 1,
+   "version": "E6_zou",
+   "label": "E6 ゾウ足",
+   "repeat": false
+  },
+  "No. 19": {
+   "part": 1,
+   "version": "E6_head152",
+   "label": "E6 頭を 1.52 倍",
+   "repeat": false
+  },
+  "No. 80": {
+   "part": 1,
+   "version": "E6_L2",
+   "label": "E6 の基準（L2）",
+   "repeat": true
+  },
+  "No. 31": {
+   "part": 1,
+   "version": "E6_legLong",
+   "label": "E6 脚を長く（実物の比）",
+   "repeat": false
+  },
+  "No. 94": {
+   "part": 1,
+   "version": "E5_A",
+   "label": "E5 の A 通常",
+   "repeat": false
+  },
+  "No. 98": {
+   "part": 1,
+   "version": "P4_AI",
+   "label": "P4 の AI のみ",
+   "repeat": false
+  },
+  "No. 26": {
+   "part": 1,
+   "version": "E6_legShort",
+   "label": "E6 脚を短く",
+   "repeat": false
+  },
+  "No. 76": {
+   "part": 1,
+   "version": "E5_F",
+   "label": "E5 の F 脚のすき間なし",
+   "repeat": false
+  },
+  "No. 32": {
+   "part": 1,
+   "version": "E5_D",
+   "label": "E5 の D 関節の丸み",
+   "repeat": false
+  },
+  "No. 95": {
+   "part": 1,
+   "version": "E6_eye2",
+   "label": "E6 目を 2 倍",
+   "repeat": false
+  },
+  "No. 35": {
+   "part": 1,
+   "version": "E5_A",
+   "label": "E5 の A 通常",
+   "repeat": true
+  },
+  "組 No. 78": {
+   "part": 2,
+   "pair": 5,
+   "left": "E5_A",
+   "right": "E5_E",
+   "leftLabel": "E5 の A 通常",
+   "rightLabel": "E5 の E 組み合わせ"
+  },
+  "組 No. 86": {
+   "part": 2,
+   "pair": 1,
+   "left": "E6_L2",
+   "right": "E6_eye2",
+   "leftLabel": "E6 の基準（L2）",
+   "rightLabel": "E6 目を 2 倍"
+  },
+  "組 No. 96": {
+   "part": 2,
+   "pair": 4,
+   "left": "E6_zou",
+   "right": "E6_L2",
+   "leftLabel": "E6 ゾウ足",
+   "rightLabel": "E6 の基準（L2）"
+  },
+  "組 No. 90": {
+   "part": 2,
+   "pair": 8,
+   "left": "E5_E",
+   "right": "P4_AI",
+   "leftLabel": "E5 の E 組み合わせ",
+   "rightLabel": "P4 の AI のみ"
+  },
+  "組 No. 40": {
+   "part": 2,
+   "pair": 1,
+   "left": "E6_eye2",
+   "right": "E6_L2",
+   "leftLabel": "E6 目を 2 倍",
+   "rightLabel": "E6 の基準（L2）"
+  },
+  "組 No. 37": {
+   "part": 2,
+   "pair": 2,
+   "left": "E6_head121",
+   "right": "E6_L2",
+   "leftLabel": "E6 頭を 1.21 倍",
+   "rightLabel": "E6 の基準（L2）"
+  },
+  "組 No. 92": {
+   "part": 2,
+   "pair": 3,
+   "left": "E6_legLong",
+   "right": "E6_legShort",
+   "leftLabel": "E6 脚を長く（実物の比）",
+   "rightLabel": "E6 脚を短く"
+  },
+  "組 No. 63": {
+   "part": 2,
+   "pair": 6,
+   "left": "E5_A",
+   "right": "E5_F",
+   "leftLabel": "E5 の A 通常",
+   "rightLabel": "E5 の F 脚のすき間なし"
+  },
+  "組 No. 55": {
+   "part": 2,
+   "pair": 7,
+   "left": "P4_AI",
+   "right": "E5_E",
+   "leftLabel": "P4 の AI のみ",
+   "rightLabel": "E5 の E 組み合わせ"
+  },
+  "組 No. 70": {
+   "part": 2,
+   "pair": 5,
+   "left": "E5_E",
+   "right": "E5_A",
+   "leftLabel": "E5 の E 組み合わせ",
+   "rightLabel": "E5 の A 通常"
+  },
+  "組 No. 72": {
+   "part": 2,
+   "pair": 6,
+   "left": "E5_F",
+   "right": "E5_A",
+   "leftLabel": "E5 の F 脚のすき間なし",
+   "rightLabel": "E5 の A 通常"
+  },
+  "組 No. 11": {
+   "part": 2,
+   "pair": 3,
+   "left": "E6_legShort",
+   "right": "E6_legLong",
+   "leftLabel": "E6 脚を短く",
+   "rightLabel": "E6 脚を長く（実物の比）"
+  },
+  "組 No. 22": {
+   "part": 2,
+   "pair": 8,
+   "left": "P4_AI",
+   "right": "E5_E",
+   "leftLabel": "P4 の AI のみ",
+   "rightLabel": "E5 の E 組み合わせ"
+  },
+  "組 No. 12": {
+   "part": 2,
+   "pair": 7,
+   "left": "E5_E",
+   "right": "P4_AI",
+   "leftLabel": "E5 の E 組み合わせ",
+   "rightLabel": "P4 の AI のみ"
+  },
+  "組 No. 68": {
+   "part": 2,
+   "pair": 4,
+   "left": "E6_L2",
+   "right": "E6_zou",
+   "leftLabel": "E6 の基準（L2）",
+   "rightLabel": "E6 ゾウ足"
+  },
+  "組 No. 88": {
+   "part": 2,
+   "pair": 2,
+   "left": "E6_L2",
+   "right": "E6_head121",
+   "leftLabel": "E6 の基準（L2）",
+   "rightLabel": "E6 頭を 1.21 倍"
+  }
+ },
+ "p4": {
+  "loaded": {
+   "h": false,
+   "s": false
+  },
+  "file": null,
+  "at": null,
+  "added": [],
+  "docs": {
+   "h": null,
+   "s": null
+  }
+ }
+}
