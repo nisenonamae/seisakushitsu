@@ -82,10 +82,12 @@ for _n,_fm in (('leg_front_far',rig.FF),('leg_hind_far',rig.FH)):               
     _kl,_bl=np.polyfit(_ry,_le,1);_kr,_br=np.polyfit(_ry,_re,1);_xm=int(np.where(_fm.any(0))[0].max())+4;_ok=(rig.xx>=_kl*rig.yy+_bl-3)&((rig.xx<=_xm)|(rig.yy>_fy-125)|(_n=='leg_hind_far'))   # 後ろは、ももが腹のかげに入るので前のふちを切らない;print('奥の脚のふちの線',_n,round(_kl,2),round(_kr,2))   # すねの前後のふちを、そのまままっすぐ上へ（肩のかたまり・ひじの出っぱりを見せない）
     _m=(LIMB[_n]['al']>.5)&_ok;_mo=cv2.morphologyEx(_m.astype(np.uint8),cv2.MORPH_OPEN,EL0(29)).astype(bool)        # 細い出っぱり・とがった角を落として、丸い輪かくにする（足先はそのまま）
     _m=np.where(rig.yy<FOOT[_n][1]-75,_mo,_m);LIMB[_n]['al']=cv2.GaussianBlur(_m.astype(np.float32),(0,0),1.0)
-RW=230.0                                            # 重みが 1 → 0 に落ちる幅（脚の形からの距離）
+RW=135.0                                            # 重みが 1 → 0 に落ちる幅（脚の形からの距離）
 _lowf=sm(rig.ybf[None,:]+10,rig.ybf[None,:]+70,rig.yy.astype(np.float32))        # 腹の線より下（＝脚しか無い所）では、脚のまわりを丸ごと脚と一緒に動かす。足首の回りで網が折れない
 def _wf(m):
-    d=cv2.distanceTransform((~m).astype(np.uint8),cv2.DIST_L2,5);return ((1-sm(0,RW,d))*(1-_lowf)+(1-sm(RW-14,RW,d))*_lowf).astype(np.float32)
+    # 重みは、脚からの距離でまっすぐ落とす（S 字より傾きがゆるく、同じ幅でも皮が折れにくい）。腹がゆれる範囲は小さいまま
+    d=cv2.distanceTransform((~m).astype(np.uint8),cv2.DIST_L2,5);lin=cv2.GaussianBlur(np.clip(1-d/RW,0,1).astype(np.float32),(0,0),8);lin=np.where(m,1,lin)
+    return (lin*(1-_lowf)+(1-sm(RW-14,RW,d))*_lowf).astype(np.float32)
 WF={n:_wf(m) for n,m in _near_raw.items()}
 def chain_w(L,F,src,w,a,kn,st,ank):
     """重みの画（w）で曲げる版。w＝その点の重み（0＝動かない〜1＝脚と一緒）"""
