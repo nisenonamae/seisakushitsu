@@ -89,3 +89,15 @@
 {"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":4000000,"memAt":{"heap":835,"ext":114,"rss":3066},"stage":"building"}
 {"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":4500000,"memAt":{"heap":1049,"ext":226,"rss":3284},"stage":"building"}
 {"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":5000000,"memAt":{"heap":1155,"ext":226,"rss":3396},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":5500000,"memAt":{"heap":1235,"ext":226,"rss":3424},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":6000000,"memAt":{"heap":1302,"ext":226,"rss":3446},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":6500000,"memAt":{"heap":1369,"ext":226,"rss":3533},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":7000000,"memAt":{"heap":1556,"ext":226,"rss":3822},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":7500000,"memAt":{"heap":1609,"ext":226,"rss":3849},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":8000000,"memAt":{"heap":1692,"ext":226,"rss":4072},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":8500000,"memAt":{"heap":2011,"ext":450,"rss":4427},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":9000000,"memAt":{"heap":2059,"ext":450,"rss":4471},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":9500000,"memAt":{"heap":2123,"ext":450,"rss":4552},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","progress":10000000,"memAt":{"heap":2248,"ext":450,"rss":4704},"stage":"building"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","applyLastMs":2.1871,"buildS":2885.8,"records":10000300,"applyMs":0.2886,"heapMB":2243,"typedMB":448,"rssMB":4724,"index":{"records":10000300,"effects":10000300,"paths":7201,"inMemory":2000},"stage":"built"}
+{"method":"paged","n":10000000,"parts":300,"mode":"spread","applyLastMs":2.1871,"buildS":2885.8,"records":10000300,"applyMs":0.2886,"heapMB":2243,"typedMB":448,"rssMB":4724,"index":{"records":10000300,"effects":10000300,"paths":7201,"inMemory":2000},"undoMs":0.5857,"revertMs":6.564,"revertMedMs":7.886,"revertMaxMs":18.36,"revertSegReads":46,"revertsHash":"efa0053933e3655e","docHash":"a05a621c86f0aa96","stage":"ops"}
