@@ -68,6 +68,10 @@ for u in us:
     put((0,0,MW,MH),rig.bodyRGB,rig.bodyAl[...,None])
     for n in ['leg_hind_near','leg_front_near']:s=st[n];put(*warp(LIMB[n],FOOT[n],s['a'],s['kn'],s['st'],s['ank']))
     POSE.append((C,A));ST.append(st)
+# 素材の「切れ」を数える：カバの影絵の、付け根のあたり（ひざより上）にできた欠け・段。影絵を丸くふさいだ形との差の画素数
+def kire(A):
+    m=(A[...,0]>.5).astype(np.uint8);cl=cv2.morphologyEx(m,cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(41,41)));d=(cl>0)&(m==0);d[:400]=0;d[735:]=0;return int(d.sum())
+KI=[kire(A) for C,A in POSE];print('切れ（付け根の欠けの画素数・完成図の大きさ）：立ち姿',kire(rig.pose({})[1]),'／歩きの 54 コマ 平均',round(np.mean(KI)),'最大',max(KI),'（コマ',int(np.argmax(KI)),'）')
 print('伸び縮みの限界に当たった回数',sum(CLIP),'/',len(CLIP));print('54 コマの脚を作る時間',round(time.time()-t0),'秒')
 # 足の位置の確かめ（体から見た足先 → 世界）
 def foot_world(n,i):

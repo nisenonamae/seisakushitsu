@@ -19,49 +19,55 @@ NH=cc(fg&(xx>95)&(xx<470)&(yy>560)&(yy<840)&~dark&~(pink&(yy<760)),(200,720))   
 FF=cc((dark|(pink&(yy>750)&fg))&(xx>1056)&(xx<1290)&(yy>470),(1170,720))                                  # 奥の前脚
 FH=cc((dark|(pink&(yy>750)&fg))&(xx>292)&(xx<500)&(yy>560),(390,740))                                     # 奥の後ろ脚
 for n,m in [('手前前',NF),('手前後',NH),('奥前',FF),('奥後',FH)]:print(n,int(m.sum()),xx[m].min(),yy[m].min(),xx[m].max(),yy[m].max())
-# 胴の層：完成図から 4 本の脚の自由な部分をどけ、手前の脚の後ろに隠れていた腹を埋める
-near=NF|NH;far=FF|FH
-hole=cv2.dilate(near.astype(np.uint8),np.ones((9,9),np.uint8))
-fill=cv2.inpaint(MF.astype(np.uint8),hole,11,cv2.INPAINT_TELEA).astype(np.float32)
+# 胴の層（作り直し・2026-12-06）：下のふちを、1 本のなめらかな線（腹の下〜尻の丸み〜胸の下）で決める。
+#   前の作り（脚の形どおりにくりぬく）は、脚が動いた時に、くりぬきのふちが「切れ」として見えた。
+smooth=lambda m,k=11:cv2.morphologyEx(cv2.morphologyEx(m.astype(np.uint8),cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(k,k))),cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(k,k))).astype(bool)
+NF=smooth(NF,21);NH=smooth(NH,21);near=NF|NH;far=FF|FH       # 大きめにならす（腹のふちに沿った細いひげが、脚と一緒に動いて欠けらに見えた）
 dil=lambda m,k:cv2.dilate(m.astype(np.uint8),np.ones((k,k),np.uint8)).astype(bool)
-bodyA=fg&~dil(near,7)&~dil(far,7)
-yb=np.full(W,-1.0)
-for x in range(W):
-    col=np.where(bodyA[:745,x])[0]          # 足の指の高さは見ない（奥の脚の指を、腹の下の線とまちがえないため）
-    if len(col) and not near[:,x].any():yb[x]=col.max()
-known=np.where(yb>0)[0]
-ctrl={110:590,150:622,220:636,300:642,380:647, 1000:612,1060:575,1110:535,1150:490}       # 隠れている所の、腹〜尻・胸の下の線（Claude が絵を見て置いた点）
-kx=np.array(sorted(set(known.tolist())|set(ctrl)));ky=np.array([ctrl.get(x,yb[x]) for x in kx])
-ybf=np.interp(np.arange(W),kx,ky)
-# 奥の脚：腹の線より下にある、手前の脚でない所を全部（暗い色だけで拾うと、くすんだ色の足の指が取り残された）
+ctrl={100:455,112:500,130:548,160:590,200:616,250:632,300:641,380:647, 1000:630,1060:620,1110:606,1150:592}   # 隠れている所の線：尻の丸み／胸の下（Claude が絵を見て置いた点）
+def underline(far_):
+    b0=fg&~dil(near,7)&~dil(far_,7);yb=np.full(W,-1.0)
+    for x in range(W):
+        col=np.where(b0[:745,x])[0]
+        if len(col) and not near[:,x].any():yb[x]=col.max()
+    known=np.where(yb>0)[0];kx=np.array(sorted(set(known.tolist())|set(ctrl)));ky=np.array([ctrl.get(x,yb[x]) for x in kx])
+    y=np.interp(np.arange(W),kx,ky);y=ndi.median_filter(y,size=15,mode='nearest')           # 1〜2 列だけ飛んだ値（細い切れこみになった）をならす
+    ys=cv2.GaussianBlur(y[None].astype(np.float32),(0,0),5)[0]
+    hid=dil(near,1).any(0);return np.where(cv2.dilate(hid[None].astype(np.uint8),np.ones((1,41),np.uint8))[0]>0,ys,y)      # 脚のまわりだけ、なめらかにする
+ybf=underline(far)
 below=fg&~dil(near,5)&(yy>ybf[None,:]+3)
-FF=cc(below&(xx>1040)&(xx<1300),(1170,720));FH=cc(below&(xx>285)&(xx<505),(390,740));far=FF|FH
-bodyA=fg&~dil(near,7)&~dil(far,7)&~(below&~near)
-hidden=(near|(dil(near,7)&fg))&(yy<ybf[None,:])&~bodyA
-bodyRGB=np.where(hidden[...,None],fill,MF);bodyAl=cv2.GaussianBlur((bodyA|hidden).astype(np.float32),(0,0),.8)
+FF=smooth(cc(below&(xx>1040)&(xx<1300),(1170,720)),7);FH=smooth(cc(below&(xx>285)&(xx<505),(390,740)),7);far=FF|FH
+ybf=underline(far)
+bodyA=fg&(yy<=ybf[None,:])
+hole=(dil(near,11)|dil(far,9)).astype(np.uint8)
+fill=cv2.inpaint(MF.astype(np.uint8),hole,11,cv2.INPAINT_TELEA).astype(np.float32)
+bodyRGB=np.where((hole>0)[...,None],fill,MF);bodyAl=cv2.GaussianBlur(bodyA.astype(np.float32),(0,0),.8)
 # 奥の脚の絵：上の方（胴に隠れる所）へ、いちばん上の色をのばしておく
-def extend_up(mask,n=110):
+def extend_up(mask,n=150):
     m=cv2.morphologyEx(mask.astype(np.uint8),cv2.MORPH_OPEN,np.ones((9,9),np.uint8)).astype(bool)
     rgb=MF.copy();al=m.astype(np.float32);ys=np.where(m.any(1))[0];top=ys.min()
-    band=m[top+25:top+60].any(0);xs=np.where(band)[0];xl,xr=xs.min(),xs.max()
+    band=m[top:top+120].any(0);xs=np.where(band)[0];xl,xr=xs.min(),xs.max()
     src=np.median(MF[top+30:top+60,xl:xr+1],axis=0)                      # 上のはしの少し下の色を、列ごとに取る
     rgb[max(0,top-n):top+30,xl:xr+1]=src[None]
-    # のばした所は、上へ行くほど細くする（四角いままだと、脚を振った時に、角が胸・尻の外へはみ出した）
-    c_=(xl+xr)/2;hw=(xr-xl)/2;k=.35+.65*np.clip((yy-(top-n))/(n+30.),0,1);keep=((np.abs(xx-c_)<=hw*k)&(yy>=top-n)&(yy<top+30)).astype(np.float32)
+    # のばした所は、同じ幅のまま上へ。いちばん上は丸くする（細くすると、胸とのあいだに欠けが出た／四角いままだと角がはみ出した）
+    c_=(xl+xr)/2;hw=(xr-xl)/2;ytop=top-n;cap=((xx-c_)/hw)**2+((yy-(ytop+hw*.8))/(hw*.8))**2<=1
+    keep=(((np.abs(xx-c_)<=hw)&(yy>=ytop+hw*.8)&(yy<top+30))|cap).astype(np.float32)
     al=np.maximum(al*(yy>=top+30),keep)
     return rgb,cv2.GaussianBlur(al,(0,0),1.0)
 LIMB={  # P＝付け根、K＝ひじ・ひざ、w1＝付け根の重み（y がここからここで 0→1）、w2＝ひじ・ひざの重み
- 'leg_front_near':dict(mask=NF,P=(985,470),K=(962,668),w1=(470,610),w2=(640,700),box=(800,400,1240,887),over=True),
- 'leg_hind_near': dict(mask=NH,P=(290,480),K=(222,650),w1=(490,630),w2=(625,690),box=(40,400,560,887),over=True),
+ 'leg_front_near':dict(mask=None,P=(985,470),K=(962,668),w1=(470,610),w2=(640,700),box=(800,400,1240,887),over=True),
+ 'leg_hind_near': dict(mask=None,P=(290,480),K=(222,650),w1=(490,630),w2=(625,690),box=(40,400,560,887),over=True),
  'leg_front_far': dict(mask=None,P=(1160,470),K=(1150,662),w1=(470,600),w2=(635,695),box=(960,330,1360,887),over=False),
  'leg_hind_far':  dict(mask=None,P=(400,490),K=(388,660),w1=(500,620),w2=(630,690),box=(200,360,600,887),over=False)}
-LIMB['leg_front_far']['mask']=FF;LIMB['leg_hind_far']['mask']=FH
+LIMB['leg_front_far']['mask']=FF;LIMB['leg_hind_far']['mask']=FH;LIMB['leg_front_near']['mask']=NF;LIMB['leg_hind_near']['mask']=NH
+DFG=cv2.distanceTransform(fg.astype(np.uint8),cv2.DIST_L2,5)          # 絵のふちからの距離
 for n,L in LIMB.items():
     if L['over']:
-        m=L['mask'];top=yy[m].min();xs_=np.where(m[top+12:top+34].any(0))[0];xl_,xr_=xs_.min(),xs_.max()
-        # 肩・腰のまわり（脚と一緒に少し動く胴）：色で穴をあけず、脚の上のはしの幅のまま上へ、ふちをぼかす（2 版は、ここのふちが欠けらのように見えた）
-        sh=(fg&(xx>=xl_)&(xx<=xr_)&(yy>L['w1'][0]-40)&(yy<=top+40)).astype(np.float32)*sm(L['w1'][0]-30,L['w1'][0]+90,yy)
-        L['rgb']=MF;L['al']=np.maximum(cv2.GaussianBlur(m.astype(np.float32),(0,0),1.2),cv2.GaussianBlur(sh.astype(np.float32),(0,0),5)*(~m)).astype(np.float32)
+        m=L['mask'];top=yy[m].min();xs_=np.where(m[top:top+90].any(0))[0];xl_,xr_=xs_.min(),xs_.max();y0_=L['w1'][0]-36      # 脚の上の方（90 画素ぶん）の幅で、上へ続ける（狭く取ると、脚のふちに段ができた）
+        Z=fg&(xx>=xl_-14)&(xx<=xr_+14)&(yy>=y0_)&(yy<=top+40)
+        za=Z*sm(y0_,y0_+34,yy)*sm(xl_-14,xl_+8,xx)*(1-sm(xr_-8,xr_+14,xx))          # 上と、胴の中の左右はぼかす。輪郭の所は、絵のふちまでそのまま
+        edge=Z&(DFG<24);za=np.where(edge,np.maximum(za,sm(y0_,y0_+34,yy)),za)
+        L['rgb']=MF;L['al']=cv2.GaussianBlur(np.maximum(m.astype(np.float32),za.astype(np.float32)),(0,0),1.4)
     else:L['rgb'],L['al']=extend_up(L['mask'])
 def warp(L,deg,kn):
     P=np.array(L['P'],float);K=np.array(L['K'],float);x0,y0,x1,y1=L['box'];a=-np.radians(deg)
@@ -92,3 +98,4 @@ if __name__=='__main__':
     for n,key in [('leg_front_near','shoulder'),('leg_hind_near','hip'),('leg_front_far','shoulder'),('leg_hind_far','hip')]:
         rows.append(np.hstack([cv2.resize(show(*pose({n:(dg,kn)})),None,fx=.27,fy=.27,interpolation=cv2.INTER_AREA) for dg,kn in [(-24,0),(-12,0),(12,0),(24,0),(0,35)]]))
     cv2.imwrite('out/rig_関節の確かめ.png',np.vstack(rows))
+
