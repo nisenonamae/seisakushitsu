@@ -30,7 +30,7 @@ for x in range(W):
     col=np.where(bodyA[:745,x])[0]          # 足の指の高さは見ない（奥の脚の指を、腹の下の線とまちがえないため）
     if len(col) and not near[:,x].any():yb[x]=col.max()
 known=np.where(yb>0)[0]
-ctrl={110:520,150:575,220:612,300:632,380:645, 1000:612,1060:575,1110:535,1150:490}       # 隠れている所の、腹〜尻・胸の下の線（Claude が絵を見て置いた点）
+ctrl={110:590,150:622,220:636,300:642,380:647, 1000:612,1060:575,1110:535,1150:490}       # 隠れている所の、腹〜尻・胸の下の線（Claude が絵を見て置いた点）
 kx=np.array(sorted(set(known.tolist())|set(ctrl)));ky=np.array([ctrl.get(x,yb[x]) for x in kx])
 ybf=np.interp(np.arange(W),kx,ky)
 # 奥の脚：腹の線より下にある、手前の脚でない所を全部（暗い色だけで拾うと、くすんだ色の足の指が取り残された）
@@ -40,13 +40,16 @@ bodyA=fg&~dil(near,7)&~dil(far,7)&~(below&~near)
 hidden=(near|(dil(near,7)&fg))&(yy<ybf[None,:])&~bodyA
 bodyRGB=np.where(hidden[...,None],fill,MF);bodyAl=cv2.GaussianBlur((bodyA|hidden).astype(np.float32),(0,0),.8)
 # 奥の脚の絵：上の方（胴に隠れる所）へ、いちばん上の色をのばしておく
-def extend_up(mask,n=150):
-    rgb=MF.copy();al=mask.astype(np.float32)
-    for x in range(mask.shape[1]):
-        col=np.where(mask[:,x])[0]
-        if len(col) and col.min()<690:      # 足の指だけの列は、上へのばさない
-            t=col.min();rgb[max(0,t-n):t,x]=MF[min(H-1,t+6),x];al[max(0,t-n):t,x]=1
-    return rgb,cv2.GaussianBlur(al,(0,0),.8)
+def extend_up(mask,n=110):
+    m=cv2.morphologyEx(mask.astype(np.uint8),cv2.MORPH_OPEN,np.ones((9,9),np.uint8)).astype(bool)
+    rgb=MF.copy();al=m.astype(np.float32);ys=np.where(m.any(1))[0];top=ys.min()
+    band=m[top+25:top+60].any(0);xs=np.where(band)[0];xl,xr=xs.min(),xs.max()
+    src=np.median(MF[top+30:top+60,xl:xr+1],axis=0)                      # 上のはしの少し下の色を、列ごとに取る
+    rgb[max(0,top-n):top+30,xl:xr+1]=src[None]
+    # のばした所は、上へ行くほど細くする（四角いままだと、脚を振った時に、角が胸・尻の外へはみ出した）
+    c_=(xl+xr)/2;hw=(xr-xl)/2;k=.35+.65*np.clip((yy-(top-n))/(n+30.),0,1);keep=((np.abs(xx-c_)<=hw*k)&(yy>=top-n)&(yy<top+30)).astype(np.float32)
+    al=np.maximum(al*(yy>=top+30),keep)
+    return rgb,cv2.GaussianBlur(al,(0,0),1.0)
 LIMB={  # P＝付け根、K＝ひじ・ひざ、w1＝付け根の重み（y がここからここで 0→1）、w2＝ひじ・ひざの重み
  'leg_front_near':dict(mask=NF,P=(985,470),K=(962,668),w1=(470,610),w2=(640,700),box=(800,400,1240,887),over=True),
  'leg_hind_near': dict(mask=NH,P=(290,480),K=(222,650),w1=(490,630),w2=(625,690),box=(40,400,560,887),over=True),
@@ -55,8 +58,10 @@ LIMB={  # P＝付け根、K＝ひじ・ひざ、w1＝付け根の重み（y が�
 LIMB['leg_front_far']['mask']=FF;LIMB['leg_hind_far']['mask']=FH
 for n,L in LIMB.items():
     if L['over']:
-        m=L['mask'];top=yy[m].min();sh=fg&(xx>xx[m].min()-10)&(xx<xx[m].max()+10)&(yy>L['w1'][0]-40)&(yy<=top+40)&~pink&~dark
-        L['rgb']=MF;L['al']=cv2.GaussianBlur(np.where(m,1.0,np.where(sh,sm(L['w1'][0]-30,L['w1'][0]+90,yy),0)).astype(np.float32),(0,0),1.2)
+        m=L['mask'];top=yy[m].min();xs_=np.where(m[top+12:top+34].any(0))[0];xl_,xr_=xs_.min(),xs_.max()
+        # 肩・腰のまわり（脚と一緒に少し動く胴）：色で穴をあけず、脚の上のはしの幅のまま上へ、ふちをぼかす（2 版は、ここのふちが欠けらのように見えた）
+        sh=(fg&(xx>=xl_)&(xx<=xr_)&(yy>L['w1'][0]-40)&(yy<=top+40)).astype(np.float32)*sm(L['w1'][0]-30,L['w1'][0]+90,yy)
+        L['rgb']=MF;L['al']=np.maximum(cv2.GaussianBlur(m.astype(np.float32),(0,0),1.2),cv2.GaussianBlur(sh.astype(np.float32),(0,0),5)*(~m)).astype(np.float32)
     else:L['rgb'],L['al']=extend_up(L['mask'])
 def warp(L,deg,kn):
     P=np.array(L['P'],float);K=np.array(L['K'],float);x0,y0,x1,y1=L['box'];a=-np.radians(deg)
