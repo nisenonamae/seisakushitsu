@@ -10,5 +10,11 @@
   "pack": "arabia_parts_003",
   "title": "緑のアラビア 序・素材2（葦・しぶき・波紋・泥・丸太・頭の骨）",
   "n": 8
+ },
+ {
+  "file": "wataridori_parts_001.json",
+  "pack": "wataridori_parts_001",
+  "title": "渡り鳥 序・コウノトリ（絵の AI の絵を手本に、図形から起こした）",
+  "n": 1
  }
 ]
