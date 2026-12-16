@@ -121,7 +121,8 @@ def chizu(t):
         cv2.circle(im, (int(p[0]), int(p[1])), int(r + 4), (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(im, (int(p[0]), int(p[1])), int(r), (150, 128, 36), -1, cv2.LINE_AA)
     p0 = TP[0] * k + np.array([A[0, 2], A[1, 2]]); put(im, TB, p0[0], p0[1] - 14, 0.16 * (s / 14) ** 0.5, anchor=FEET)
     return im
-MAP_END = S9.frame(S9.T_END)
+import sj09b as S9B
+MAP_END = S9B.frame(S9B.T_END - 0.04)                                   # 前の場面（はく製）の終わりの絵
 TXB = M['どこを'] - 0.2
 def frame(t):
     if t < 0.5: k = smooth(seg(t, 0.0, 0.5)); return cv2.addWeighted(MAP_END, 1 - k, nohara(t), k, 0)
