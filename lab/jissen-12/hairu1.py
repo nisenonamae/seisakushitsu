@@ -1,11 +1,11 @@
 # 幻灯機の影絵 → 説①の場面へ入る（案）：壁の丸い光へカメラが寄り、影絵が色のついた湖の景色に変わって、そのまま sj03 になる
 import sys, os, math, numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-os.environ['SS_FUDA'] = ''
+os.environ['SS_FUDA'] = ''; os.environ['SS_LEAD3'] = '-0.2'    # 語り「まず、」は寄っている途中から始まる
 import zenza3 as Z3, sj03 as S3
 from kumi import encode
 W, H, FPS = 1920, 1080, 30
-TP = 1.3                                                            # 寄るのにかける秒
+TP = 1.0                                                            # 寄るのにかける秒
 T_END = TP + S3.T_END
 F0 = S3.frame(0.0)
 def push(t):

@@ -16,7 +16,7 @@ W, H, FPS = 1920, 1080, 30
 AI = '/home/claude/notion-daily/roadmap/apps/seisakushitsu/videos/pine6tf8zd9yt/ai/'
 DARK = (34, 22, 28)
 N = json.load(open('/tmp/narr_vv/zenza2_yukkuri.json'))['all']; LEAD = 0.6
-M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 1.0
+M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.4      # 「考えられました」のあと、すぐ次へ（作り手：間が長い）
 def seg(t, a, b): return min(max((t - a) / (b - a), 0.0), 1.0)
 def smooth(u): return u * u * u * (u * (6 * u - 15) + 10)
 

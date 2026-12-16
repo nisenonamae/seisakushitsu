@@ -17,7 +17,7 @@ AI = '/home/claude/notion-daily/roadmap/apps/seisakushitsu/videos/pine6tf8zd9yt/
 DARK = (34, 22, 28)
 SPD = os.environ.get('SS_VSPEED', 'yukkuri')
 N = json.load(open(f'/tmp/narr_vv/sj03_{SPD}.json'))['all']
-LEAD = 0.75
+LEAD = float(os.environ.get('SS_LEAD3', '0.75'))
 M = {w: LEAD + v for w, v in N['marks'].items()}
 T_END = LEAD + N['dur'] + 0.75
 
@@ -44,7 +44,7 @@ _a = load(AI + 'sj03_A_tate.png'); SA = W / _a.shape[1]
 TALL = cv2.resize(_a, (W, int(round(_a.shape[0] * SA))), interpolation=cv2.INTER_CUBIC); TH = TALL.shape[0]
 SWA = (1005, 2535); SWA_W = 600                                      # まん中のツバメのまん中と幅（広げた絵の座標。画面で測った）
 Y0, Y1 = H / 2, TH - H / 2
-T_DOWN0, T_DOWN1 = 0.15, M['潜って'] + 0.1
+T_DOWN0, T_DOWN1 = 0.1, M['潜って'] + 0.4
 T_D0, T_D1 = M['春まで'] - 0.05, M['春まで'] + 0.4                    # A → B の重ね
 # ---- B：底から見上げる寄り（1672×941 → 1920×1080） ----
 _b = load(AI + 'sj03_B_yori.png'); SB = W / _b.shape[1]
