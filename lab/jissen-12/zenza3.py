@@ -38,10 +38,11 @@ _near = np.zeros((IH, IW), bool); _near[300:660, 849:985] = True          # レ�
 _mm = (_reg > 0) & (_beam | (_cream & ((_inc > 0) | ~_qb)) | (_near & (np.linalg.norm(_f - WALL, axis=2) > 22)))
 _mm = cv2.dilate(_mm.astype(np.uint8), np.ones((5, 5), np.uint8)) & (_reg > 0)
 _mm[_qb & _cream & (_inc == 0)] = 0
+_wd = np.zeros((IH, IW), bool); _wd[370:490, 725:852] = True; _mm = _mm | (_wd & (np.linalg.norm(_f - np.array((120, 130, 175), np.float32), axis=2) < 60)).astype(np.uint8)   # レンズの上に見えている光のすじの根もと
 LM = cv2.GaussianBlur(_mm.astype(np.float32), (0, 0), 1.2)[..., None]
 OFF = _f * (1 - LM) + WALL * LM
 _lz = np.zeros((IH, IW), np.float32); cv2.ellipse(_lz, (828, 540), (24, 50), 0, 0, 360, 1.0, -1); _lz = cv2.GaussianBlur(_lz, (0, 0), 2)[..., None]
-OFF = OFF * (1 - 0.45 * _lz)
+OFF = OFF * (1 - 0.22 * _lz)
 ON = _im.astype(np.float32)
 # 影絵（湖の底のツバメ）：前の絵の光の輪から切り出して、大きい輪に合わせる
 _g = load(AI + 'zenza_gentou.png'); _k = CIR[2] / 152
