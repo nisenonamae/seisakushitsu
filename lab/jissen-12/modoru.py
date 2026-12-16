@@ -1,0 +1,128 @@
+# 現実へ戻る＋sj06：ネズミの景色から部屋へ戻る → 幻灯機の光が消える → 窓へ寄ると、外は春の朝 → 窓を抜けて野原へ → コウノトリが降りてくる
+#   作り手（2026-12-16）：「現実に戻る動きは君の案でいい」「コウノトリの場面は今の絵柄でつくりなおす」
+# 言葉と画面
+#   笑ってしまいますが       → ネズミの景色が丸の中へ縮み、幻灯機の部屋に戻る
+#   ほかに説明のしようが     → 幻灯機の光がふっと消える（空想はここまで）。カメラが窓のほうへ動きだす
+#   なかったのでしょう       → 窓の外が、秋の夕方から春の朝に変わっていく
+#   この論争を片づけたのは   → 窓へ寄っていき、窓を抜けて外へ
+#   学者ではなく             → 春の野原と地主の屋敷（空想の場面にあった「古い紙のふち」は、ここから無い＝現実）
+#   1羽のコウノトリでした    → 右上の空の遠くに、1羽。ゆったり羽ばたいて近づいてくる
+#   1822年の春、ドイツの〜   → 滑空と羽ばたきをまぜながら、だんだん大きく、低く
+#   降りてきます             → 翼を立ててブレーキ、脚を出して、草地に降りる。翼をたたんで立つ
+import sys, os, math, json, numpy as np, cv2
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import setsu3 as S3x
+import setsu2 as S2, zenza3 as Z3
+from kumi import load, encode, put, keyG, comps, shadow
+from zenza3 import seg, smooth
+from sj01_v6 import catmull
+from scipy.interpolate import PchipInterpolator as _P
+W, H, FPS = 1920, 1080, 30
+AI = Z3.AI; IW, IH = Z3.IW, Z3.IH
+NA = json.load(open('/tmp/narr_vv/sj05b_yukkuri.json'))['all']; NB = json.load(open('/tmp/narr_vv/sj06_yukkuri.json'))['all']
+TA = 0.9; LA = 0.5; LB = LA + NA['dur'] + 0.45
+MA = {w: LA + v for w, v in NA['marks'].items()}; MB = {w: LB + v for w, v in NB['marks'].items()}
+T_OFF = MA['説明の'] + 0.25; T_WIN = MB['学者では'] - 0.15; T_END = LB + NB['dur'] + 1.0
+
+# ---- 部屋 ----
+ROOM_ON = S3x.room_img(1.0)                                            # ネズミの影絵が映っている部屋
+SOTO = Z3.SOTO; HARU = load(AI + 'sj06_haru.png')
+CAM = [(TA, 836, 470.5, Z3.FULL), (T_OFF + 0.1, 836, 470.5, Z3.FULL), (LB - 0.1, 470, 390, 2.3), (T_WIN, Z3.PANE[0], Z3.PANE[1], 10.6)]
+_ct = [k[0] for k in CAM]; _c = [_P(_ct, [k[i] for k in CAM]) for i in (1, 2)]; _cz = _P(_ct, [math.log(k[3]) for k in CAM])
+SO_IN, SO_OUT = 1.13, 1.17
+def outside2(t, vx, vy, Z):
+    k = smooth(seg(math.log(10.6 / Z), 0, math.log(10.6 / Z3.FULL))); so = SO_IN + (SO_OUT - SO_IN) * (1 - k)
+    wcx, wcy = (Z3.WINC[0] - vx) * Z, (Z3.WINC[1] + 40 - vy) * Z; w = k ** 2.2
+    ox, oy = W / 2 + (wcx - W / 2) * w, H / 2 + (wcy - H / 2) * w
+    Mo = np.array([[so, 0, ox - 836 * so], [0, so, oy - 470 * so]], np.float32)
+    m = smooth(seg(t, T_OFF + 0.5, LB + 0.2)); img = SOTO if m <= 0 else HARU if m >= 1 else cv2.addWeighted(SOTO, 1 - m, HARU, m, 0)
+    return cv2.warpAffine(img, Mo, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+def room2(t):
+    tt = min(max(t, _ct[0]), _ct[-1]); Z = max(math.exp(float(_cz(tt))), Z3.FULL); cx, cy = float(_c[0](tt)), float(_c[1](tt))
+    vx = min(max(cx - W / 2 / Z, 0), IW - W / Z); vy = min(max(cy - H / 2 / Z, 0), IH - H / Z)
+    fr = outside2(t, vx, vy, Z)
+    if Z >= 10.5: return fr
+    u = seg(t, T_OFF, T_OFF + 0.45); on = (1 - u) * (1 + 0.25 * math.sin(u * math.pi * 4) * u)    # ふっと消える（消えぎわに1回ゆらぐ）
+    on = min(max(on, 0), 1); tz = Z3.T_END + 6 + t
+    img = Z3.OFF + (ROOM_ON - Z3.OFF) * on
+    keep = Z3.T_ON
+    if on < 0.7: Z3.T_ON = 1e9                                         # 光が消えたら、光の中のほこりも消える
+    src = np.clip(Z3.ambient(img, tz), 0, 255).astype(np.uint8); Z3.T_ON = keep
+    Mr = np.array([[Z, 0, -vx * Z], [0, Z, -vy * Z]], np.float32)
+    rc = cv2.warpAffine(src, Mr, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    ra = cv2.warpAffine(Z3.ROOM_A, Mr, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[..., None]
+    return (rc * ra + fr * (1 - ra)).astype(np.uint8)
+
+# ---- 野原とコウノトリ ----
+def _sheet(name, rows):
+    o, a = keyG(load(AI + name)); return comps(o, a, minA=4000, rows=rows)
+def _beak(sp):                                                        # くちばしの先（左はし）
+    o, a = sp; ys = np.where(a[:, :8].max(axis=1) > 0.4)[0]; return (2.0, float(ys.mean()))
+def _cream(sp):                                                       # 白い体のまん中
+    o, a = sp; m = (o.min(axis=2) > 185) & (a > 0.6); ys, xs = np.where(m); return (float(xs.mean()), float(ys.mean()))
+def _feet(sp):
+    o, a = sp; h = a.shape[0]; xs = np.where(a[int(h * 0.94):].max(axis=0) > 0.3)[0]; return (float(xs.mean()), h - 2.0)
+FLP = _sheet('sj06_kou_flap.png', 3); BODY = (164.0, 18.0)             # くちばしの先から胴のまん中まで
+FA = [(_beak(s)[0] + BODY[0], _beak(s)[1] + BODY[1]) for s in FLP]
+LND = _sheet('sj06_kou_land.png', 2) if os.path.exists(AI + 'sj06_kou_land.png') else None
+LP = (980.0, 800.0); SC1 = 0.62                                        # 降りる場所（野原の絵の座標）・降りたときの大きさ
+if LND:
+    _d1 = (_beak(LND[0])[0] + BODY[0] - _cream(LND[0])[0], _beak(LND[0])[1] + BODY[1] - _cream(LND[0])[1])
+    LA_ = [(_cream(s)[0] + _d1[0], _cream(s)[1] + _d1[1]) for s in LND[:3]] + [_feet(s) for s in LND[3:]]
+    PEND = (LP[0] + (LA_[2][0] - _feet(LND[2])[0]) * SC1, LP[1] + (LA_[2][1] - _feet(LND[2])[1]) * SC1 - 40)   # ブレーキのコマの足が、地面の少し上
+else: PEND = (LP[0], LP[1] - 80)
+T_B0 = MB['1羽の'] - 0.3; T_TD = MB['降りて'] + 0.3
+PTS = [(1700, 118), (1580, 165), (1390, 250), (1230, 375), (1110, 520), (1040, 640), PEND]
+PP, PL = catmull(PTS); SCS = [(0, 0.14), (0.25, 0.2), (0.5, 0.3), (0.75, 0.45), (0.92, 0.57), (1, SC1)]
+_d = np.linspace(0, 1, 2001); _sc = np.interp(_d, [a for a, _ in SCS], [b for _, b in SCS]); _vm = np.interp(_d, [0, 0.7, 0.93, 1], [10, 9, 5.5, 2.5])
+_tt = np.concatenate([[0], np.cumsum(1 / ((_sc ** 0.55 * _vm)[:-1]))]); _tt = _tt / _tt[-1] * (T_TD - T_B0)      # 進み具合 → 時刻（速さ＝大きさ×現実の速さ）
+FLAPS = [(0, 1.5), (2.35, 3.5), (4.2, 4.75)]                           # 羽ばたく区間（あとは翼を広げて滑る）
+HZ = 2.5
+LSEQ = [(-0.62, 0), (-0.42, 1), (-0.2, 2), (0.0, 3), (0.16, 4), (0.34, 5), (0.54, 6), (1.3, 7), (1.9, 6)]   # 着地のコマ（降りる瞬間＝0）
+def stork(fr, t, S, z):
+    if t < T_B0: return
+    u = t - T_B0; li = None
+    if LND:
+        for tk, i in LSEQ:
+            if t - T_TD >= tk: li = i
+    if li is not None and li >= 3:                                     # 地面の上
+        sx, sy = S(*LP); br = 1 + 0.012 * math.sin(t * 2.2)
+        shadow(fr, sx - 4 * z, sy + 3 * z, 70 * SC1 * z, 10 * SC1 * z, 0.3, col=(60, 110, 90))
+        put(fr, LND[li], sx, sy, SC1 * z, anchor=LA_[li], sy=br if li >= 6 else 1.0); return
+    d = float(np.interp(u, _tt, _d)); i = min(int(np.searchsorted(PL, d * PL[-1])), len(PP) - 1); p = PP[i]
+    j, k = min(i + 30, len(PP) - 1), max(i - 30, 0); tg = PP[j] - PP[k]; th = math.degrees(math.atan2(tg[1], tg[0])); rot = max(-22, min(22, ((th - 180) + 180) % 360 - 180))
+    sc = float(np.interp(d, [a for a, _ in SCS], [b for _, b in SCS])); sx, sy = S(*p)
+    hgt = LP[1] - 60 * sc / SC1 - p[1]
+    if hgt < 260:                                                      # 地面が近づくと、草の上に影が見えてくる
+        gx, gy = S(p[0], LP[1]); shadow(fr, gx, gy + 3 * z, 70 * sc * z, 10 * sc * z, 0.3 * (1 - hgt / 260), col=(60, 110, 90))
+    if li is not None: put(fr, LND[li], sx, sy, sc * z, anchor=LA_[li], rot=rot * 0.3); return
+    fl = any(a <= u < b for a, b in FLAPS)
+    c = int(u * HZ * 12) % 12 if fl else 3                             # 滑るときは、翼を水平に広げたコマ
+    lift = -5 * sc * z * math.sin(2 * math.pi * (c - 1) / 12) if fl else 0
+    put(fr, FLP[c], sx, sy + lift, sc * z, anchor=FA[c], rot=rot, alpha=min(u * 3, 1))
+FC = [(T_WIN, 836, 470, SO_OUT), (T_B0 + 1.5, 900, 470, 1.2), (T_TD, 985, 600, 1.45), (T_END + 0.5, 975, 610, 1.5)]
+_ft = [k[0] for k in FC]; _f = [_P(_ft, [k[i] for k in FC]) for i in (1, 2, 3)]
+def field(t):
+    z = float(_f[2](t)); cx = min(max(float(_f[0](t)), W / 2 / z), 1672 - W / 2 / z) if z >= Z3.FULL else 836; cy = min(max(float(_f[1](t)), H / 2 / z), 941 - H / 2 / z) if z >= Z3.FULL else 470
+    Mo = np.array([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]], np.float32)
+    fr = cv2.warpAffine(HARU, Mo, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    stork(fr, t, lambda x, y: (Mo[0, 0] * x + Mo[0, 2], Mo[1, 1] * y + Mo[1, 2]), z); return fr
+MOUSE_END = S3x.mouse_frame(S3x.T_END - 0.04)
+def frame(t):
+    if t < TA:
+        e = 1 - smooth(seg(t, 0, TA)); return S2.room_shot(t, e, 1.0, MOUSE_END, 1 - smooth(seg(t, TA * 0.35, TA * 0.95)))
+    if t < T_WIN: return room2(t)
+    return field(t)
+if __name__ == '__main__':
+    out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/modoru_v.mp4'
+    if '--stills' in sys.argv:
+        ts = [float(x) for x in sys.argv[sys.argv.index('--stills') + 1].split(',')]
+        ims = [cv2.resize(frame(t), (640, 360)) for t in ts]
+        for im, t in zip(ims, ts): cv2.putText(im, '%.2f' % t, (8, 30), 0, 0.9, (255, 255, 255), 2); cv2.putText(im, '%.2f' % t, (8, 30), 0, 0.9, (60, 30, 60), 1)
+        while len(ims) % 4: ims.append(np.zeros_like(ims[0]))
+        cv2.imwrite(out, np.vstack([np.hstack(ims[i:i + 4]) for i in range(0, len(ims), 4)])); print(out)
+    else:
+        def fmb(t):
+            if TA * 0.2 < t < T_WIN: a = frame(t - 1 / 240).astype(np.uint16) + frame(t).astype(np.uint16) + frame(t + 1 / 240).astype(np.uint16); return (a // 3).astype(np.uint8)
+            return frame(t)
+        encode(fmb, int(T_END * FPS), out); print(out, T_END, LA, LB)

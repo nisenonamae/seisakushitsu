@@ -45,6 +45,14 @@ def night(t):
 CAMC = [(T_X0 - 0.1, 1130, 760, 2.5), (M['地上の'] + 0.2, 860, 520, Z3.FULL * 1.02), (T_END + 1, 800, 480, Z3.FULL)]
 from scipy.interpolate import PchipInterpolator as _P
 _ct = [k[0] for k in CAMC]; _c = [_P(_ct, [k[i] for k in CAMC]) for i in (1, 2)]; _cz = _P(_ct, [math.log(k[3]) for k in CAMC])
+# 月の空を飛ぶ仲間（作り手・2026-12-16「一番最初みたいに飛んでればいいだけ」）：sj01 の Flight をそのまま使う。
+#   現実の速さ（体の大きさから換算）・羽ばたきと滑空の切り替え・目の位置で置く・道すじに合わせて体を傾ける。ゆっくり漂わせない（羽ばたいているのに進まない、になる）
+os.environ.setdefault('SS_NARR', '/tmp/narr_vv/sj01_yukkuri.json')
+import sj01_v6 as S1
+_ta, _tb = M['地上の'] - 0.25, M['空の上に'] - 0.3
+FLS = [S1.Flight(_ta, [(-220, 340), (300, 255), (800, 300), (1250, 205), (1950, 110)], speed=[(0, 5.5), (9, 5.5)], scale=[(0, 0.45), (1, 0.45)], flaps=[(0, 0.4), (0.62, 0.95), (1.2, 9)]),
+       S1.Flight(_ta + 0.22, [(-220, 440), (300, 350), (820, 385), (1280, 295), (1950, 215)], speed=[(0, 5.5), (9, 5.5)], scale=[(0, 0.36), (1, 0.36)], flaps=[(0, 0.3), (0.5, 0.9), (1.15, 9)], ph=4),
+       S1.Flight(_tb, [(1950, 170), (1420, 120), (1020, 235), (740, 390), (575, 470)], speed=[(0, 5.5), (9, 5.5)], brake=9, vend=1.2, scale=[(0, 0.42), (0.55, 0.26), (1, 0.06)], flaps=[(0, 0.45), (0.7, 9)])]   # 遠くのクレーターの巣へ帰っていく
 rngm = np.random.RandomState(3); TW = [(rngm.uniform(0, 1672), rngm.uniform(0, 430), rngm.uniform(0, 6.28)) for _ in range(26)]
 def chijou(t):
     Z = max(math.exp(float(_cz(t))), Z3.FULL); cx, cy = float(_c[0](t)), float(_c[1](t))
@@ -54,13 +62,11 @@ def chijou(t):
     for x, y, ph in TW:                                                   # 星がまたたく
         b = 0.5 + 0.5 * math.sin(t * 2.2 + ph); sx, sy = Mx[0, 0] * x + Mx[0, 2], Mx[1, 1] * y + Mx[1, 2]
         if 0 < sx < W and 0 < sy < H and CHI[int(y), int(x)].sum() < 200: cv2.circle(fr, (int(sx), int(sy)), 3, (int(150 + 90 * b),) * 3, -1, cv2.LINE_AA)
-    for i, (x0, y0, v, s0) in enumerate(((-150, 262, 235, 0.34), (-500, 345, 215, 0.27))):   # 遠くの空を、仲間が2羽横切っていく
-        # 3版（作り手「空中で飛んでる燕の動きがおかしい」）：1場面めと同じ飛ばし方にそろえる。羽ばたきは毎秒7.5回でコマを順に送る／
-        #   置く基準はマスのまん中（コマごとにずれない）／ゆるい波の道すじに体の向きを合わせる／打ちおろしで少し浮く
-        u = t - T_X0; w = 0.75 + i * 0.2; x = x0 + v * u; y = y0 - 9 * u + 16 * math.sin(u * w + i * 2)
-        th = math.degrees(math.atan2(-9 + 16 * w * math.cos(u * w + i * 2), v))
-        k = int((u * 7.5 + i * 0.4) * 12) % 12; o, a, off = SIDE[k]
-        put(fr, (o, a), Mx[0, 0] * x + Mx[0, 2], Mx[1, 1] * (y - 5 * s0 * math.sin(2 * math.pi * k / 12)) + Mx[1, 2], s0 * Z, anchor=(SCW / 2 - off[0], SCH / 2 - off[1]), rot=th)
+    for f in FLS:                                                     # 仲間が空を横切っていく（4版：1場面めのツバメとまったく同じ飛ばし方）
+        if not (f.t0 <= t < f.t0 + f.T - 0.02): continue
+        p, th, sc, prog = f.at(t); flip = math.cos(math.radians(th)) < 0; k = f.frame(t); sp = S1.FL[k]; pv = S1.eye(sp) or S1.centre(sp)
+        lift = -3 * sc * Z * math.sin(2 * math.pi * k / 12) if f.flapping(t - f.t0) else 0
+        S1.draw(fr, sp, pv, Mx[0, 0] * p[0] + Mx[0, 2], Mx[1, 1] * p[1] + Mx[1, 2] + lift, sc * S1.K['FL'] * Z, rot=S1.rot_for(th, flip, f.lim), flip=flip, alpha=min((1 - prog) * 12, 1))
     return fr
 def moon_frame(t):
     if t < T_X0: return S3.kuusou(night(t))
