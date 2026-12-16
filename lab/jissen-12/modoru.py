@@ -12,6 +12,7 @@
 import sys, os, math, json, numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import setsu3 as S3x
+import nen as NEN
 import setsu2 as S2, zenza3 as Z3
 from kumi import load, encode, put, keyG, comps, shadow
 from zenza3 import seg, smooth
@@ -148,7 +149,8 @@ def field(t):
     z = float(_f[2](t)); cx = min(max(float(_f[0](t)), W / 2 / z), 1672 - W / 2 / z) if z >= Z3.FULL else 836; cy = min(max(float(_f[1](t)), H / 2 / z), 941 - H / 2 / z) if z >= Z3.FULL else 470
     Mo = np.array([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]], np.float32)
     fr = cv2.warpAffine(HARU, Mo, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    stork(fr, t, lambda x, y: (Mo[0, 0] * x + Mo[0, 2], Mo[1, 1] * y + Mo[1, 2]), z); return fr
+    stork(fr, t, lambda x, y: (Mo[0, 0] * x + Mo[0, 2], Mo[1, 1] * y + Mo[1, 2]), z)
+    NEN.draw(fr, 1822, 960, 150, NEN.op(t, MB['1822年'] - 0.15, MB['ドイツの'] + 0.35)); return fr   # 年の札：「1822年」で開き、「ドイツの」のあとで閉じる
 MOUSE_END = S3x.mouse_frame(S3x.T_END - 0.04)
 def frame(t):
     if t < TA:

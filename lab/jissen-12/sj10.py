@@ -9,13 +9,14 @@
 import sys, os, math, json, numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import sj09 as S9, sj08 as S8, modoru as MO, zenza3 as Z3
+import nen as NEN
 from kumi import load, encode, put, keyG, comps
 from zenza3 import seg, smooth
 from sj01_v6 import catmull
 from scipy.interpolate import PchipInterpolator as _P
 W, H, FPS = 1920, 1080, 30
 AI = Z3.AI
-N = json.load(open('/tmp/narr_vv/sj10_yukkuri.json'))['all']; LEAD = 0.35
+N = json.load(open('/tmp/narr_vv/sj10_yukkuri.json'))['all']; LEAD = 0.95   # 年の札を見せる間を、語りの前に少し取る
 M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.9
 HARU = MO.HARU; IMA = load(AI + 'sj10_ima.png')
 # ---- ツバメの大写し・記録計・1円玉 ----
@@ -88,7 +89,8 @@ def nohara(t):
             gl = seg(t, M['記録計'] - 0.05, M['記録計'] + 0.5)
             if 0 < gl < 1:
                 ov = fr.copy(); r = int((10 + 70 * gl) * sc / 0.9); cv2.circle(ov, (int(bx), int(by - 20 * sc)), r, (255, 255, 255), max(int(8 * (1 - gl)), 1), cv2.LINE_AA); cv2.addWeighted(ov, 0.8 * (1 - gl), fr, 1 - 0.8 * (1 - gl), 0, fr)
-    return fr
+    # 年の札：1822 と出て、光がなでるのに合わせて 2022 まで数え上がり、閉じる
+    NEN.draw(fr, 1822 + 200 * smooth(seg(t, T_W0 + 0.05, T_W1 + 0.1)), 960, 150, NEN.op(t, 0.4, M['槍に'] + 0.55)); return fr
 # ---- 地図：点の道すじ ----
 # 広く引くので、sj09 より広い範囲の地図を作る（端で陸が切れて見えないように）
 GL0, GL1, GB0, GB1, GPD = -95.0, 125.0, -42.0, 72.0, 22.0
