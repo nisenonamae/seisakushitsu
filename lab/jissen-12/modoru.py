@@ -101,6 +101,18 @@ if LND:
     LA_ = [(_cream(s)[0] + _d1[0], _cream(s)[1] + _d1[1]) for s in LND[:3]] + [_feet(s) for s in LND[3:]]
     PEND = (LP[0] + (LA_[2][0] - _feet(LND[2])[0]) * SC1, LP[1] + (LA_[2][1] - _feet(LND[2])[1]) * SC1 - 40)   # ブレーキのコマの足が、地面の少し上
 else: PEND = (LP[0], LP[1] - 80)
+# 槍（別の絵。Claude が毎コマ、首の同じ所に同じ角度で置く。鳥の後ろに描くので、首の両側から突き出して見える）
+_yo, _ya = keyG(load(AI + 'sj07_yari.png')); _ys, _xs = np.where(_ya > 0.3); YARI = (_yo[_ys.min():_ys.max() + 1, _xs.min():_xs.max() + 1].copy(), _ya[_ys.min():_ys.max() + 1, _xs.min():_xs.max() + 1].copy())
+YL = YARI[0].shape[1]; YK = 215.0 / YL; YPIV = (YL * 0.45, YARI[0].shape[0] / 2)     # 鳥のシートの大きさで 215px（体の長さの約7割＝75cm）。穂先から45%の所が首
+YTURN = 65.0                                                           # 首の向きから、この角度だけ回した向きに穂先
+LNECK = [((95, 32), (-1, -0.15)), ((105, 92), (-1, -0.3)), ((105, 125), (-0.8, -0.5)), ((100, 120), (-0.5, -0.85)), ((88, 60), (-0.2, -1)), ((95, 60), (-0.1, -1)), ((90, 75), (-0.1, -1)), ((85, 70), (-0.3, -1))]
+FNECK = [((_beak(s_)[0] + 105, _beak(s_)[1] + 8), (-1, -0.1)) for s_ in FLP]
+def bird(fr, sp, anc, x, y, sc, neck, rot=0, alpha=1.0, sy=1.0, kk=1.0):
+    (nx, ny), (dx, dy) = neck; c, s_ = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+    ox, oy = (nx - anc[0]) * sc, (ny - anc[1]) * sc * sy; px, py = x + ox * c - oy * s_, y + ox * s_ + oy * c
+    ang = math.degrees(math.atan2(dy, dx)) + YTURN + rot
+    put(fr, YARI, px, py, YK * sc * kk, anchor=YPIV, rot=ang - 180, alpha=alpha, sy=max(1.0, 3.4 / (14 * YK * sc)))   # 小さく映るときも、棒が線1本ぶんは見える太さに
+    put(fr, sp, x, y, sc, anchor=anc, rot=rot, alpha=alpha, sy=sy)
 T_B0 = MB['1羽の'] - 0.3; T_TD = MB['降りて'] + 0.3
 PTS = [(1700, 118), (1580, 165), (1390, 250), (1230, 375), (1110, 520), (1040, 640), PEND]
 PP, PL = catmull(PTS); SCS = [(0, 0.14), (0.25, 0.2), (0.5, 0.3), (0.75, 0.45), (0.92, 0.57), (1, SC1)]
@@ -118,18 +130,18 @@ def stork(fr, t, S, z):
     if li is not None and li >= 3:                                     # 地面の上
         sx, sy = S(*LP); br = 1 + 0.012 * math.sin(t * 2.2)
         shadow(fr, sx - 4 * z, sy + 3 * z, 70 * SC1 * z, 10 * SC1 * z, 0.3, col=(60, 110, 90))
-        put(fr, LND[li], sx, sy, SC1 * z, anchor=LA_[li], sy=br if li >= 6 else 1.0); return
+        bird(fr, LND[li], LA_[li], sx, sy, SC1 * z, LNECK[li], sy=br if li >= 6 else 1.0); return
     d = float(np.interp(u, _tt, _d)); i = min(int(np.searchsorted(PL, d * PL[-1])), len(PP) - 1); p = PP[i]
     j, k = min(i + 30, len(PP) - 1), max(i - 30, 0); tg = PP[j] - PP[k]; th = math.degrees(math.atan2(tg[1], tg[0])); rot = max(-22, min(22, ((th - 180) + 180) % 360 - 180))
     sc = float(np.interp(d, [a for a, _ in SCS], [b for _, b in SCS])); sx, sy = S(*p)
     hgt = LP[1] - 60 * sc / SC1 - p[1]
     if hgt < 260:                                                      # 地面が近づくと、草の上に影が見えてくる
         gx, gy = S(p[0], LP[1]); shadow(fr, gx, gy + 3 * z, 70 * sc * z, 10 * sc * z, 0.3 * (1 - hgt / 260), col=(60, 110, 90))
-    if li is not None: put(fr, LND[li], sx, sy, sc * z, anchor=LA_[li], rot=rot * 0.3); return
+    if li is not None: bird(fr, LND[li], LA_[li], sx, sy, sc * z, LNECK[li], rot=rot * 0.3); return
     fl = any(a <= u < b for a, b in FLAPS)
     c = int(u * HZ * 12) % 12 if fl else 3                             # 滑るときは、翼を水平に広げたコマ
     lift = -5 * sc * z * math.sin(2 * math.pi * (c - 1) / 12) if fl else 0
-    put(fr, FLP[c], sx, sy + lift, sc * z, anchor=FA[c], rot=rot, alpha=min(u * 3, 1))
+    bird(fr, FLP[c], FA[c], sx, sy + lift, sc * z, FNECK[c], rot=rot, alpha=min(u * 3, 1))
 FC = [(T_WIN, 836, 470, SO_OUT), (T_B0 + 1.5, 900, 470, 1.2), (T_TD, 985, 600, 1.45), (T_END + 0.5, 975, 610, 1.5)]
 _ft = [k[0] for k in FC]; _f = [_P(_ft, [k[i] for k in FC]) for i in (1, 2, 3)]
 def field(t):
