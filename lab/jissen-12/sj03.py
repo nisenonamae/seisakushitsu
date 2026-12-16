@@ -34,7 +34,9 @@ _r = np.sqrt(((_xx - W / 2) / (W / 2)) ** 2 + ((_yy - H / 2) / (H / 2)) ** 2)
 KUUSOU_A = (np.clip((_r - 0.78) / 0.55, 0, 1) ** 1.6 * 0.7)[..., None]
 KUUSOU_C = np.array((176, 205, 226), np.float32)                     # 古い紙の色（BGR）
 def kuusou(fr, k=1.0):
-    fr = sepia(fr, k); a = KUUSOU_A * k
+    fr = sepia(fr, k)
+    if fr.shape[:2] != (H, W): return fr
+    a = KUUSOU_A * k
     return (fr * (1 - a) + KUUSOU_C * a).astype(np.uint8)
 
 # ---- A：縦に長い断面（1024×1536 → 幅 1920 に広げて 1920×2880） ----
@@ -112,21 +114,10 @@ ICE_Y = 330 * SA / 1.0 * (1536 / 1536)                                # 氷の�
 # ---- 説の札（作り手・2026-12-16：画面の上に、色の付いた札で説を出す案）。空想の場面のあいだ出しておく ----
 from PIL import Image as _I, ImageDraw as _D, ImageFont as _F
 sys.path.insert(0, os.path.join(HERE, '../../tools/vis')); import sspaths
-IRIS = bool(os.environ.get('SS_IRIS')); FUDA = os.environ.get('SS_FUDA', '昔の説①　湖の底で冬を越す')
-def _fuda_img(text):
-    f = _F.truetype(sspaths.FONTS + '/BIZ_UDPGothic_wght_700.ttf', 58); w = int(f.getlength(text)) + 96; h = 112
-    im = _I.new('RGBA', (w, h), (0, 0, 0, 0)); d = _D.Draw(im)
-    d.rectangle((0, 0, w, h), fill=(196, 92, 84, 255)); d.text((w / 2, h / 2 + 2), text, font=f, fill=(255, 250, 244, 255), anchor='mm')
-    a = np.array(im).astype(np.float32); return a[..., [2, 1, 0]], a[..., 3:] / 255
-_FUDA = _fuda_img(FUDA) if FUDA else None
-def fuda(fr, t):
-    if _FUDA is None: return fr
-    rgb, al = _FUDA; h, w = rgb.shape[:2]
-    k = smooth(seg(t, 0.05, 0.4)); y = int(-h + (h + 54) * k + 10 * math.sin(min(seg(t, 0.4, 0.7), 1) * math.pi) * 0)   # 上からすっと下りてくる
-    x = (W - w) // 2; y0 = max(y, 0); c = y0 - y
-    if y + h <= 0: return fr
-    reg = fr[y0:y + h, x:x + w].astype(np.float32); fr[y0:y + h, x:x + w] = (reg * (1 - al[c:]) + rgb[c:] * al[c:]).astype(np.uint8)
-    return fr
+IRIS = bool(os.environ.get('SS_IRIS')); FUDA = os.environ.get('SS_FUDA', '湖の底で冬を越す')
+import fuda as _fuda
+_FUDA = _fuda.make(FUDA, num=1, style='mizu') if FUDA else None
+def fuda(fr, t): return fr if _FUDA is None else _fuda.put(fr, _FUDA, t, t0=0.1)
 
 def frame(t):
     fa = None; fb = None
