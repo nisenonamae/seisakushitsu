@@ -321,6 +321,7 @@ def sub_layer(text):
     a = np.array(im).astype(np.float32); rgb = a[..., [2, 1, 0]]; al = a[..., 3:] / 255
     _SUBCACHE[text] = (rgb, al); return _SUBCACHE[text]
 def subtitle(fr, t):
+    if os.environ.get('SS_NOSUB'): return fr   # 字幕なしの版
     for tx, a, b in SUBS:
         if a <= t < b: rgb, al = sub_layer(tx); fr[:] = (rgb * al + fr * (1 - al)).astype(np.uint8)
     return fr
