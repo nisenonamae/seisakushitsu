@@ -32,11 +32,7 @@ DARK = (34, 22, 28)
 N2 = json.load(open(f'/tmp/narr_vv/sj02_{SPD}.json'))['all']
 LEAD2 = 0.7
 M2 = {w: LEAD2 + v for w, v in N2['marks'].items()}
-NZ = json.load(open(f'/tmp/narr_vv/zenza_{SPD}.json'))['all']       # 前座の語り「昔の人たちは、ツバメがどこへ消えたのか、あれこれ考えました。」
-TZ0 = LEAD2 + N2['dur'] + 0.4                                         # 前座の語りの頭
-ZM = {w: TZ0 + v for w, v in NZ['marks'].items()}
-T_GROW = TZ0 + NZ['dur'] + 0.25                                       # 1つめの雲が広がりはじめる
-T2 = T_GROW + 0.9
+T2 = LEAD2 + N2['dur'] + 0.7
 T0 = V.T_END
 
 MANS = cells(load(AI + 'sj02_man_kasige.png'), cols=3, rows=2)       # 首をかしげる6コマ（1＝まじめな顔 … 6＝あごに手）
@@ -159,12 +155,6 @@ def snow_out(dst, t):
         cv2.circle(lay, (int(x), int(y)), int(r), (0.6, 0.9)[d], -1, cv2.LINE_AA)
     lay = cv2.GaussianBlur(lay, (0, 0), 1.0)
     dst[:] = (dst * (1 - lay[..., None]) + np.array((252, 248, 246)) * lay[..., None]).astype(np.uint8)
-import fuda, sj03 as _N
-_sv = _N._FUDA; _N._FUDA = None; NEXT0 = _N.frame(0.0); _N._FUDA = _sv            # 次の場面の最初の絵（札なし）
-_tn = load(AI + 'setsu_tsuki_nezumi.png'); PIC_TSUKI = _N.kuusou(np.ascontiguousarray(_tn[20:450, 100:830])); PIC_NEZUMI = _N.kuusou(np.ascontiguousarray(_tn[250:735, 846:1672]))
-_N_K = np.zeros(1)
-TAG0 = fuda.make('昔の人が考えた説', style='mizu')
-CLOUDS = [(310, 470, ZM['ツバメが'] - 0.05, NEXT0), (1610, 360, ZM['消えたのか'] - 0.05, PIC_TSUKI), (1590, 800, ZM['あれこれ'] - 0.05, PIC_NEZUMI)]
 MSC = 1.75 * HR / MANS[0][0].shape[0]; MCELL = (1536 / 3, 1024 / 2)
 def inside(t):
     vx, vy, Z = cam_in(t)
@@ -185,35 +175,13 @@ def inside(t):
     Kc = wp(KABE, vx, vy, Z); Ka = wp(KABE_A, vx, vy, Z)[..., None]
     fr = (Kc * Ka + fr * (1 - Ka)).astype(np.uint8)
     fr = sepia(fr, 1.0)
-    # 前座（6版・作り手 2026-12-16「いきなり〜という説、ではなく前座。その場面がちゃんと必要」）
-    #   昔の人たちは → 上に札「昔の人が考えた説」／ツバメが → 雲① 湖／消えたのか → 雲② 月／あれこれ → 雲③ ネズミ／考えました → 3つがゆれる → 雲①が広がって sj03 へ
-    if t > TZ0 - 0.1:
-        fr = fuda.put(fr, TAG0, t, t0=ZM['昔の人たちは'] + 0.05)
-        hx, hy = scr(vx, vy, Z, HC[0] + 40, HC[1] - 190)                       # 村人の頭の上
-        g = smooth(seg(t, T_GROW, T2))
-        for i in (1, 2, 0):                                                    # 雲①を最後に描く（広がるとき、ほかの雲の上にかぶさる）
-            tx, ty, t0, pic = CLOUDS[i]
-            u = seg(t, t0, t0 + 0.45)
-            if u <= 0: continue
-            pop = 1 - (1 - u) ** 3 + 0.12 * math.sin(u * math.pi) * (1 - u)     # はずんで出る
-            wob = 1 + 0.035 * math.sin((t - ZM['考えました']) * 9 + i * 2) * seg(t, ZM['考えました'], ZM['考えました'] + 0.2) * (1 - g)
-            sc = 0.92 * pop * wob; cx, cy = tx, ty + 7 * math.sin(t * 1.7 + i * 2.1)
-            if i == 0 and g > 0: sc = 0.92 + 11.0 * g ** 2.0; k = min(g * 1.5, 1); cx += (W / 2 - cx) * k; cy += (H / 2 - cy) * k
-            elif g > 0: pass
-            # 頭から雲へ、小さな丸が2つ
-            for j, f_ in enumerate((0.28, 0.6)):
-                if u > j * 0.3 and not (i == 0 and g > 0.2):
-                    cv2.circle(fr, (int(hx + (tx - hx) * f_), int(hy + (ty - hy) * f_ - 30 * math.sin(f_ * math.pi))), int((9 + 9 * j) * min(pop, 1)), (244, 247, 250), -1, cv2.LINE_AA)
-            def cloud(scale):
-                m = np.zeros((H, W), np.uint8)
-                for dx, dy, r in ((-150, 20, 120), (-40, -50, 150), (110, -30, 135), (190, 40, 105), (40, 60, 140), (-90, 70, 110)):
-                    cv2.circle(m, (int(cx + dx * scale), int(cy + dy * scale)), max(int(r * scale), 1), 255, -1, cv2.LINE_AA)
-                return m.astype(np.float32)[..., None] / 255
-            wa = cloud(sc); fr = (fr * (1 - wa) + np.array((244, 247, 250), np.float32) * wa).astype(np.uint8)
-            kk = min(sc * 600 / W, 1.0) if i == 0 else sc * 600 / pic.shape[1]  # 中の絵：雲の幅に合わせる（雲①は最後に画面いっぱい）
-            Mi = np.array([[kk, 0, cx + 15 * sc - pic.shape[1] / 2 * kk], [0, kk, cy + 10 * sc - pic.shape[0] / 2 * kk]], np.float32)
-            inner_pic = cv2.warpAffine(pic, Mi, (W, H), flags=cv2.INTER_AREA if kk < 0.6 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-            ia = cloud(sc * 0.9); fr = (fr * (1 - ia) + inner_pic.astype(np.float32) * ia).astype(np.uint8)
+    # 終わり：穴のまわりから暗く小さく閉じる（作り手「大まじめな〜のあとに小さくなっていくのは別にいい」。前座は別の場面 zenza.py）
+    ir = smooth(seg(t, M2['謎でした'] + 0.25, T2))
+    if ir > 0:
+        rad = (1 - ir) * 1250; m = np.zeros((H, W), np.float32); Sx, Sy = scr(vx, vy, Z, *HC)
+        if rad > 1: cv2.circle(m, (int(Sx), int(Sy)), int(rad), 1.0, -1, cv2.LINE_AA)
+        m = cv2.GaussianBlur(m, (0, 0), 6)[..., None]
+        fr = (fr * m + np.array(DARK, np.float32) * (1 - m)).astype(np.uint8)
     k = smooth(seg(t, T_LIGHT, T_LIGHT + 0.35))
     return cv2.addWeighted(np.full_like(fr, DARK), 1 - k, fr, k, 0) if k < 1 else fr
 
