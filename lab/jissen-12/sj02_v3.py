@@ -30,7 +30,7 @@ AI = '/home/claude/notion-daily/roadmap/apps/seisakushitsu/videos/pine6tf8zd9yt/
 DARK = (34, 22, 28)
 
 N2 = json.load(open(f'/tmp/narr_vv/sj02_{SPD}.json'))['all']
-LEAD2 = 0.5
+LEAD2 = 0.7
 M2 = {w: LEAD2 + v for w, v in N2['marks'].items()}
 T2 = LEAD2 + N2['dur'] + 0.7
 T0 = V.T_END
@@ -58,7 +58,7 @@ h0, hm = hole_at(T0), hole_at(T0 - 0.2)
 T_DIVE = M2['鳥のあとを'] - 0.1; T_IN = T_DIVE + 0.9
 HW = (V.HOLE[0] * WS + WO[0], V.HOLE[1] * WS + WO[1])               # 巣の穴（引いた絵の座標）
 def key_w(Zw, vwx, vwy): return ((HW[0] - vwx) * Zw, (HW[1] - vwy) * Zw, Zw * WS)   # 引いた絵の見え方 → 穴の画面位置と寄りの絵での拡大
-T_PULL = 1.25
+T_PULL = 1.0
 K = [(-0.2, *hm), (0.0, *h0), (T_PULL, *key_w(1.20, 0, 41)), (T_DIVE, *key_w(1.235, 0, 64)), (T_IN, 960, 560, 30.0)]
 _t = [k[0] for k in K]; _x, _y = (PchipInterpolator(_t, [k[i] for k in K]) for i in (1, 2))
 _z = PchipInterpolator(_t, [math.log(k[3]) for k in K])
@@ -81,38 +81,42 @@ HA_F = (V.HA_W * _f).astype(np.float32)
 GROUND = 868; KH = 300 / 399                                         # 足の高さ（引いた絵のy）・大きさ（身長 約300px＝巣までの高さの半分強）
 SPEEDW = 330                                                         # 歩く速さ（引いた絵の px/秒。1 m≒236px とみて 約1.4 m/秒）
 STRIDE = 250                                                         # 歩き1周期（2歩）で進む距離。足がすべらないよう、コマの進みを距離に合わせる
-X_STOP = 1120; T_STOP = M2['南の国へ'] - 0.5
+X_STOP = 1120
+# 止まり方（作り手・2026-12-16「歩いてるところから止まるのがいきなりですごい不自然」）
+#   歩き（一定の速さ）→ T_A から「止まる中割り」8コマ：前半4コマ（歩幅が小さくなる・足をそろえる）のあいだに速さが 0 へ、
+#   後半4コマ（沈む→起きる→見上げる）はその場で。そのあと立ち姿のシートへ
+T_HALT = M2['南の国へ'] - 0.35; DEC = 0.55; T_A = T_HALT - DEC; SETTLE = 0.5; T_STOP = T_HALT + SETTLE
+X_A = X_STOP + SPEEDW * DEC / 2
+STOPS = cells(load(AI + 'sj02_kid_tomaru.png'), cols=4, rows=2)
 def kid_x(t):
-    """止まる手前 0.35 秒は減速（速さが 0 になって止まる）"""
-    d = 0.35; u = T_STOP - t
-    if u <= 0: return X_STOP
-    if u < d: return X_STOP + SPEEDW * (u * u) / (2 * d)
-    return X_STOP + SPEEDW * d / 2 + SPEEDW * (u - d)
+    if t >= T_HALT: return X_STOP
+    if t >= T_A: u = T_HALT - t; return X_STOP + SPEEDW * (u * u) / (2 * DEC)        # 一定の減速で、速さ 0 になって止まる
+    return X_A + SPEEDW * (T_A - t)
 def kid(fr, t, vwx, vwy, Zw):
     x = kid_x(t); sx, sy = (x - vwx) * Zw, (GROUND - vwy) * Zw; sc = KH * Zw
     if sx - 200 * sc > W or sy - 420 * sc > H: return
-    # 足もとの影（雪の上）
     sh = np.zeros((H, W), np.float32); cv2.ellipse(sh, (int(sx), int(sy)), (int(95 * sc), int(17 * sc)), 0, 0, 360, 0.30, -1, cv2.LINE_AA)
     sh = cv2.GaussianBlur(sh, (0, 0), 4)[..., None]; fr[:] = (fr * (1 - sh) + np.array((150, 120, 130), np.float32) * sh).astype(np.uint8)
     def draw(sp, al=1.0):
         o, a, off = sp
-        o = cv2.addWeighted(o, 0.88, np.full_like(o, (215, 190, 195)), 0.12, 0)     # 景色の空気の色を少しかぶせる（貼った感じを減らす）
+        o = cv2.addWeighted(o, 0.88, np.full_like(o, (215, 190, 195)), 0.12, 0)
         put(fr, (o, a), sx, sy, sc, anchor=(WCELL[0] / 2 - off[0], 420 - off[1]), alpha=al)
-    def seq(sheet, f):
-        i = int(math.floor(f)); r = f - i; j = min(i + 1, len(sheet) - 1); i = min(i, len(sheet) - 1)
+    def seq(sheet, f, n=None):
+        n = n or len(sheet); i = int(math.floor(f)); r = f - i; j = min(i + 1, n - 1); i = min(i, n - 1)
         if r < 0.3 or i == j: draw(sheet[i])
         elif r > 0.7: draw(sheet[j])
         else: draw(sheet[i]); draw(sheet[j], (r - 0.3) / 0.4)
-    if t < T_STOP:
-        dist = kid_x(-10) - x; draw(WALK[int(dist / STRIDE * 8) % 8])
+    if t < T_A:
+        # 歩き：コマは進んだ距離に合わせる。T_A でちょうど1周期が終わる（次が「右足が前に着地」）ようにそろえる
+        draw(WALK[(-int(math.ceil((x - X_A) / STRIDE * 8))) % 8])
+    elif t < T_STOP:
+        f = 4 * (t - T_A) / DEC if t < T_HALT else 4 + 3.999 * (t - T_HALT) / SETTLE
+        seq(STOPS, min(f, 7.0))
     else:
-        u = t - T_STOP
-        look = smooth(seg(u, 0.05, 0.35))                                               # 立ち止まって見上げる（0→1）
-        up = smooth(seg(t, M2['南の国へ'] - 0.2, M2['南の国へ'] + 0.4))                  # 腕を上げて指さす（1→5）
-        talk = seg(t, M2['渡ったんだよ'], M2['渡ったんだよ'] + 0.25) * (1 - seg(t, M2['答える'] - 0.1, M2['答える'] + 0.15))   # 得意げに話す・背伸び（5→7）
+        # 立ち姿のシートは 6コマめまで（7・8コマめは目と口が見えるので使わない。作り手「見えないままでいい」）
+        up = smooth(seg(t, M2['南の国へ'] + 0.2, M2['南の国へ'] + 0.85))                  # 腕を上げて指さす（1→6コマめ）
         dn = smooth(seg(t, M2['答える'] + 0.5, M2['答える'] + 1.1))                      # 腕を下ろす
-        f = (look + up * 4) * (1 - dn) + dn * 1 + talk * (1.4 + 0.6 * math.sin((t - M2['渡ったんだよ']) * 9)) * (1 - dn)
-        seq(STAND, f)
+        seq(STAND, 5 * up * (1 - dn), n=6)
 def outside(t):
     vx, vy, Z = view_out(t); TT = T0 + t; Zw = Z / WS; vwx, vwy = WO[0] + WS * vx, WO[1] + WS * vy
     fr = cv2.warpAffine(WIDE, np.array([[Zw, 0, -vwx * Zw], [0, Zw, -vwy * Zw]], np.float32), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
