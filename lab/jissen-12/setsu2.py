@@ -23,7 +23,7 @@ M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.8
 #   夜の村：ツバメが右上の月へまっすぐ飛び去って点になる（前座と同じ、後ろ姿で遠ざかる形）→ 月へ寄る → 月の地面で冬を過ごすツバメたち
 from kumi import put, cells
 YORU = load(AI + 'sj04_yoru.png'); CHI = load(AI + 'sj04_tsuki_chijou.png'); MOON = (1219, 379, 60)
-SIDE = cells(load(AI + 'sj01_flap.png'))
+_sf = load(AI + 'sj01_flap.png'); SIDE = cells(_sf); SCW, SCH = _sf.shape[1] / 4, _sf.shape[0] / 3
 T_FLY0, T_FLY1 = T_IN - 0.35, M['冬を越すのだ'] + 0.15
 T_Z0, T_Z1 = M['冬を越すのだ'] - 0.15, M['冬を越すのだ'] + 0.85              # 月へ寄りきる
 T_X0, T_X1 = T_Z1 - 0.4, T_Z1                                             # 月の色から、月の地面へ
@@ -54,10 +54,13 @@ def chijou(t):
     for x, y, ph in TW:                                                   # 星がまたたく
         b = 0.5 + 0.5 * math.sin(t * 2.2 + ph); sx, sy = Mx[0, 0] * x + Mx[0, 2], Mx[1, 1] * y + Mx[1, 2]
         if 0 < sx < W and 0 < sy < H and CHI[int(y), int(x)].sum() < 200: cv2.circle(fr, (int(sx), int(sy)), 3, (int(150 + 90 * b),) * 3, -1, cv2.LINE_AA)
-    for i, (x0, y0, v, s0) in enumerate(((-150, 250, 250, 0.34), (-480, 330, 215, 0.27))):   # 遠くの空を、仲間が2羽横切っていく
-        u = t - T_X0; x = x0 + v * u; y = y0 + 22 * math.sin(u * 1.1 + i * 2) - 12 * u
-        fl = (u * 0.8 + i * 0.4) % 1.0; o, a, off = SIDE[4 if fl > 0.7 else int((u * 5.5 + i) * 12) % 12]
-        put(fr, (o, a), Mx[0, 0] * x + Mx[0, 2], Mx[1, 1] * y + Mx[1, 2], s0 * Z)
+    for i, (x0, y0, v, s0) in enumerate(((-150, 262, 235, 0.34), (-500, 345, 215, 0.27))):   # 遠くの空を、仲間が2羽横切っていく
+        # 3版（作り手「空中で飛んでる燕の動きがおかしい」）：1場面めと同じ飛ばし方にそろえる。羽ばたきは毎秒7.5回でコマを順に送る／
+        #   置く基準はマスのまん中（コマごとにずれない）／ゆるい波の道すじに体の向きを合わせる／打ちおろしで少し浮く
+        u = t - T_X0; w = 0.75 + i * 0.2; x = x0 + v * u; y = y0 - 9 * u + 16 * math.sin(u * w + i * 2)
+        th = math.degrees(math.atan2(-9 + 16 * w * math.cos(u * w + i * 2), v))
+        k = int((u * 7.5 + i * 0.4) * 12) % 12; o, a, off = SIDE[k]
+        put(fr, (o, a), Mx[0, 0] * x + Mx[0, 2], Mx[1, 1] * (y - 5 * s0 * math.sin(2 * math.pi * k / 12)) + Mx[1, 2], s0 * Z, anchor=(SCW / 2 - off[0], SCH / 2 - off[1]), rot=th)
     return fr
 def moon_frame(t):
     if t < T_X0: return S3.kuusou(night(t))
