@@ -1,0 +1,107 @@
+# 説③「冬のあいだだけネズミに姿を変えている」：月の場面から部屋へ戻る → スライドが送られる → ネズミの影絵へ寄って入る → 雪の野原
+# 言葉と画面
+#   （語りの前）     → 月の景色が丸の中へ縮み、幻灯機の部屋に戻る。影絵が横へ送られ、ネズミの影絵に替わる
+#   さらには         → ネズミの影絵へ寄る。影絵が色のついた雪の野原に変わる
+#   冬のあいだだけ   → 雪の上に立つツバメ。雪が降ってきて、寒さに身を縮める
+#   ネズミに姿を変えているのだ → ぴょこ、ぴょこ、と少しずつネズミに変わっていく（耳が出る・しっぽが伸びる・灰色になる）
+#   と言う人まで     → 自分の前足を見てびっくり → 切り株の根元の巣穴へ走りこむ
+import sys, os, math, json, numpy as np, cv2
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import setsu2 as S2
+import zenza3 as Z3, sj03 as S3
+from kumi import load, encode, put, cells, shadow
+from zenza3 import seg, smooth
+from scipy.interpolate import PchipInterpolator as _P
+W, H, FPS = 1920, 1080, 30
+AI = Z3.AI
+N = json.load(open('/tmp/narr_vv/sj05_yukkuri.json'))['all']
+TA, TB, TP = 0.9, 0.55, 1.0
+T_IN = TA + TB + TP; LEAD = TA + TB + 0.15
+M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.7
+
+# ---- 雪の野原 ----
+BG = load(AI + 'sj05_yukihara.png'); BW, BH = BG.shape[1], BG.shape[0]
+CE = cells(load(AI + 'sj05_henshin.png'), 4, 3)
+def _anc(sp):                                                         # 足もと（下の端の、まん中）を基準に置く
+    o, a, off = sp; h = a.shape[0]; xs = np.where(a[int(h * 0.9):].max(axis=0) > 0.3)[0]
+    return (float(xs.mean()), h - 2.0)
+ANC = [_anc(s) for s in CE]
+KS = 0.66                                                             # シートの絵 → 野原の絵の大きさ
+X0, Y0 = 700.0, 872.0; HOLE = (1424.0, 790.0); PM = (1405.0, 886.0)   # 走る道すじ：手前を右へ → 穴の前で奥へ曲がる
+SW = [M['ネズミに'] - 0.02 + 0.25 * i for i in range(5)]               # 変身のコマを送る時刻（コマ 2→3→4→5→6→7）
+T_SHV = M['冬のあいだ'] + 0.45; T_BIK = SW[-1] + 0.4; T_R0 = M['と言う人'] + 0.1; T_R1 = T_R0 + 1.05
+CAM = [(T_IN - 1.2, 770, 690, 1.9), (M['ネズミに'], 745, 730, 2.3), (T_R0, 760, 735, 2.4), (T_R1 - 0.1, 1215, 700, 1.95), (T_END + 0.6, 1240, 692, 1.88)]
+_ct = [k[0] for k in CAM]; _c = [_P(_ct, [k[i] for k in CAM]) for i in (1, 2)]; _cz = _P(_ct, [math.log(k[3]) for k in CAM])
+rng = np.random.RandomState(5); FLK = [(rng.uniform(0, BW), rng.uniform(0, BH), rng.uniform(22, 48), rng.uniform(1.6, 3.6), rng.uniform(0, 6.28)) for _ in range(70)]
+def field(t):
+    tt = min(max(t, _ct[0]), _ct[-1]); Z = math.exp(float(_cz(tt))); cx, cy = float(_c[0](tt)), float(_c[1](tt))
+    vx = min(max(cx - W / 2 / Z, 0), BW - W / Z); vy = min(max(cy - H / 2 / Z, 0), BH - H / Z)
+    Mx = np.array([[Z, 0, -vx * Z], [0, Z, -vy * Z]], np.float32)
+    fr = cv2.warpAffine(BG, Mx, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    S = lambda x, y: ((x - vx) * Z, (y - vy) * Z)
+    # --- 主役 ---
+    x, y, sc, al, hop = X0, Y0, 1.0, 1.0, 0.0; pr = None
+    if t < T_SHV: i = 0
+    elif t < SW[0]: i = 1; x += 1.6 * math.sin(t * 52)                 # 寒さでふるえる
+    elif t < T_BIK:
+        j = max(k for k in range(5) if t >= SW[k]); i = 2 + j; u = (t - SW[j]) / 0.25
+        hop = 13 * math.sin(math.pi * min(u / 0.8, 1)); 
+        if u < 0.35: pr = (i - 1, u / 0.35)
+    elif t < T_R0: i = 7; hop = 9 * math.sin(math.pi * seg(t, T_BIK, T_BIK + 0.18))
+    else:
+        u = seg(t, T_R0, T_R1); d = u ** 1.6; x = (1 - d) ** 2 * X0 + 2 * d * (1 - d) * PM[0] + d * d * HOLE[0]; y = (1 - d) ** 2 * Y0 + 2 * d * (1 - d) * PM[1] + d * d * HOLE[1]
+        sc = 1 - 0.5 * d ** 2.2; i = 8 + int(d * 17) % 4; al = 1 - seg(d, 0.93, 1.0)
+    sx, sy = S(x, y)
+    if al > 0:
+        shadow(fr, sx, sy + 2 * Z, 46 * KS * Z * sc * 1.6, 7 * KS * Z * sc * 1.6, 0.3 * al * (1 - hop / 40), col=(150, 105, 125))
+        if pr: put(fr, CE[pr[0]][:2], sx, sy - hop * Z, KS * sc * Z, anchor=ANC[pr[0]], alpha=1 - pr[1])
+        put(fr, CE[i][:2], sx, sy - hop * Z, KS * sc * Z, anchor=ANC[i], alpha=al if not pr else pr[1])
+    for j in range(5):                                                # 変わるたびに、小さな光のつぶが散る
+        u = (t - SW[j]) / 0.3
+        if 0 <= u < 1:
+            for q in range(6):
+                an = q * 1.047 + j * 0.5; r = (26 + 30 * u) * Z; px, py = sx + r * math.cos(an), sy - 34 * Z - hop * Z + r * math.sin(an) * 0.8
+                ov = fr.copy(); cv2.circle(ov, (int(px), int(py)), max(int(3.2 * Z * (1 - u * 0.6)), 1), (215, 240, 255), -1, cv2.LINE_AA); cv2.addWeighted(ov, 1 - u, fr, u, 0, fr)
+    # --- 雪 ---
+    ov = fr.copy()
+    for fx, fy, v, r, ph in FLK:
+        yy = (fy + v * t) % BH; xx = fx + 9 * math.sin(t * 0.9 + ph); px, py = S(xx, yy)
+        if -5 < px < W + 5 and -5 < py < H + 5: cv2.circle(ov, (int(px), int(py)), max(int(r * Z * 0.55), 1), (255, 250, 250), -1, cv2.LINE_AA)
+    cv2.addWeighted(ov, 0.8, fr, 0.2, 0, fr)
+    return fr
+def mouse_frame(t): return S3.kuusou(field(t))
+
+# ---- 部屋：影絵を2枚（月 → ネズミ） ----
+SIL3 = S2._sil(1477); SR = S2.SR
+def room_img(e):
+    fr = Z3.ON.copy(); x0c = Z3.CIR[0] - SR; y0 = Z3.CIR[1] - SR
+    for sil, dx in ((S2.SIL2, -int(e * 2.1 * Z3.CIR[2])), (SIL3, int((1 - e) * 2.1 * Z3.CIR[2]))):
+        x0 = x0c + dx; xa, xb = max(x0, 0), min(x0 + 2 * SR, Z3.IW)
+        if xb <= xa: continue
+        lay = np.zeros_like(fr); mk = np.zeros((Z3.IH, Z3.IW, 1), np.float32); lay[y0:y0 + 2 * SR, xa:xb] = sil[:, xa - x0:xb - x0]; mk[y0:y0 + 2 * SR, xa:xb] = 1
+        k = Z3.CM * mk; fr = fr * (1 - k) + lay * k
+    return fr
+S2.room_img = room_img
+MOON_END = S2.moon_frame(S2.T_END - 0.04); _IN0 = None
+def frame(t):
+    global _IN0
+    if t < TA:
+        e = 1 - smooth(seg(t, 0, TA)); return S2.room_shot(t, e, 0.0, MOON_END, 1 - smooth(seg(t, TA * 0.35, TA * 0.95)))
+    if t < TA + TB: return S2.room_shot(t, 0.0, smooth(seg(t, TA + 0.05, TA + TB - 0.05)), MOON_END, 0)
+    if t < T_IN:
+        if _IN0 is None: _IN0 = mouse_frame(T_IN)
+        u = t - TA - TB; return S2.room_shot(t, smooth(seg(u, 0, TP)), 1.0, _IN0, smooth(seg(u, 0.1, 0.75)))
+    return mouse_frame(t)
+if __name__ == '__main__':
+    out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/setsu3_v.mp4'
+    if '--stills' in sys.argv:
+        ts = [float(x) for x in sys.argv[sys.argv.index('--stills') + 1].split(',')]
+        ims = [cv2.resize(frame(t), (640, 360)) for t in ts]
+        for im, t in zip(ims, ts): cv2.putText(im, '%.2f' % t, (8, 30), 0, 0.9, (255, 255, 255), 2)
+        while len(ims) % 4: ims.append(np.zeros_like(ims[0]))
+        cv2.imwrite(out, np.vstack([np.hstack(ims[i:i + 4]) for i in range(0, len(ims), 4)])); print(out)
+    else:
+        def fmb(t):
+            if t < T_IN: a = frame(t - 1 / 240).astype(np.uint16) + frame(t).astype(np.uint16) + frame(t + 1 / 240).astype(np.uint16); return (a // 3).astype(np.uint8)
+            return frame(t)
+        encode(fmb, int(T_END * FPS), out); print(out, T_END, LEAD)
