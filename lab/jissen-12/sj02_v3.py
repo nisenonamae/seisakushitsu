@@ -32,7 +32,7 @@ DARK = (34, 22, 28)
 N2 = json.load(open(f'/tmp/narr_vv/sj02_{SPD}.json'))['all']
 LEAD2 = 0.7
 M2 = {w: LEAD2 + v for w, v in N2['marks'].items()}
-T2 = LEAD2 + N2['dur'] + 0.7
+T2 = LEAD2 + N2['dur'] + 1.1
 T0 = V.T_END
 
 MANS = cells(load(AI + 'sj02_man_kasige.png'), cols=3, rows=2)       # 首をかしげる6コマ（1＝まじめな顔 … 6＝あごに手）
@@ -175,15 +175,31 @@ def inside(t):
     Kc = wp(KABE, vx, vy, Z); Ka = wp(KABE_A, vx, vy, Z)[..., None]
     fr = (Kc * Ka + fr * (1 - Ka)).astype(np.uint8)
     fr = sepia(fr, 1.0)
-    ir = smooth(seg(t, M2['謎でした'] + 0.25, T2))
-    if ir > 0:
-        rad = (1 - ir) * 1250; m = np.zeros((H, W), np.float32); Sx, Sy = scr(vx, vy, Z, *HC)
-        if rad > 1: cv2.circle(m, (int(Sx), int(Sy)), int(rad), 1.0, -1, cv2.LINE_AA)
-        m = cv2.GaussianBlur(m, (0, 0), 6)[..., None]
-        fr = (fr * m + np.array(DARK, np.float32) * (1 - m)).astype(np.uint8)
+    # 終わり（5版）：村人の頭から雲の吹き出しが出て、中に湖が見え、雲が画面いっぱいに広がって sj03 へ（作り手・2026-12-16「人をできるだけ入れない A」）
+    tc = M2['謎でした'] + 0.05
+    if t > tc:
+        hx, hy = scr(vx, vy, Z, HC[0] + 70, HC[1] - 150)                       # 村人の頭の右上
+        g = seg(t, tc + 0.3, T2); g = g * g * (3 - 2 * g); s_ = 0.35 * smooth(seg(t, tc + 0.3, tc + 0.6)) + 11.5 * g ** 2.0
+        cx = hx + 330 + (W / 2 - hx - 330) * min(g * 1.6, 1); cy = hy - 170 + (H / 2 - hy + 170) * min(g * 1.6, 1)
+        def cloud(scale):
+            m = np.zeros((H, W), np.uint8)
+            for dx, dy, r in ((-150, 20, 120), (-40, -50, 150), (110, -30, 135), (190, 40, 105), (40, 60, 140), (-90, 70, 110)):
+                cv2.circle(m, (int(cx + dx * scale), int(cy + dy * scale)), int(r * scale), 255, -1, cv2.LINE_AA)
+            return m
+        white = np.zeros((H, W), np.uint8)
+        for i, (px, py, r) in enumerate(((hx + 60, hy - 20, 16), (hx + 130, hy - 70, 26))):   # 小さな丸が2つ、先に出る
+            if t > tc + 0.1 * i: cv2.circle(white, (int(px), int(py)), int(r * smooth(seg(t, tc + 0.1 * i, tc + 0.1 * i + 0.2))), 255, -1, cv2.LINE_AA)
+        if s_ > 0.02:
+            white = np.maximum(white, cloud(s_ * 1.0)); inner = cloud(s_ * 0.9).astype(np.float32)[..., None] / 255
+        else: inner = None
+        wa = white.astype(np.float32)[..., None] / 255
+        fr = (fr * (1 - wa) + np.array((250, 247, 244), np.float32) * wa).astype(np.uint8)
+        if inner is not None: fr = (fr * (1 - inner) + NEXT0 * inner).astype(np.uint8)
     k = smooth(seg(t, T_LIGHT, T_LIGHT + 0.35))
     return cv2.addWeighted(np.full_like(fr, DARK), 1 - k, fr, k, 0) if k < 1 else fr
 
+import sj03 as _N
+_N._FUDA_SAVE = _N._FUDA; _N._FUDA = None; NEXT0 = _N.frame(0.0).astype(np.float32); _N._FUDA = _N._FUDA_SAVE   # 次の場面の最初の絵（札なし）
 def frame2(t): return outside(t) if t < T_LIGHT else inside(t)
 
 if __name__ == '__main__':

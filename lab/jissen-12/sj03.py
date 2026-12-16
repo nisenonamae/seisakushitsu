@@ -17,7 +17,7 @@ AI = '/home/claude/notion-daily/roadmap/apps/seisakushitsu/videos/pine6tf8zd9yt/
 DARK = (34, 22, 28)
 SPD = os.environ.get('SS_VSPEED', 'yukkuri')
 N = json.load(open(f'/tmp/narr_vv/sj03_{SPD}.json'))['all']
-LEAD = 0.9
+LEAD = 0.75
 M = {w: LEAD + v for w, v in N['marks'].items()}
 T_END = LEAD + N['dur'] + 0.75
 
@@ -109,6 +109,25 @@ def dust(fr, t, pan, top):
     lay = cv2.GaussianBlur(lay, (0, 0), 1.2)[..., None]; fr[:] = (fr * (1 - lay) + np.array((235, 225, 200), np.float32) * lay).astype(np.uint8)
 ICE_Y = 330 * SA / 1.0 * (1536 / 1536)                                # 氷の下のふち（広げた絵の y。元の絵で約 330px）
 
+# ---- 説の札（作り手・2026-12-16：画面の上に、色の付いた札で説を出す案）。空想の場面のあいだ出しておく ----
+from PIL import Image as _I, ImageDraw as _D, ImageFont as _F
+sys.path.insert(0, os.path.join(HERE, '../../tools/vis')); import sspaths
+IRIS = bool(os.environ.get('SS_IRIS')); FUDA = os.environ.get('SS_FUDA', '昔の説①　湖の底で冬を越す')
+def _fuda_img(text):
+    f = _F.truetype(sspaths.FONTS + '/BIZ_UDPGothic_wght_700.ttf', 58); w = int(f.getlength(text)) + 96; h = 112
+    im = _I.new('RGBA', (w, h), (0, 0, 0, 0)); d = _D.Draw(im)
+    d.rectangle((0, 0, w, h), fill=(196, 92, 84, 255)); d.text((w / 2, h / 2 + 2), text, font=f, fill=(255, 250, 244, 255), anchor='mm')
+    a = np.array(im).astype(np.float32); return a[..., [2, 1, 0]], a[..., 3:] / 255
+_FUDA = _fuda_img(FUDA) if FUDA else None
+def fuda(fr, t):
+    if _FUDA is None: return fr
+    rgb, al = _FUDA; h, w = rgb.shape[:2]
+    k = smooth(seg(t, 0.05, 0.4)); y = int(-h + (h + 54) * k + 10 * math.sin(min(seg(t, 0.4, 0.7), 1) * math.pi) * 0)   # 上からすっと下りてくる
+    x = (W - w) // 2; y0 = max(y, 0); c = y0 - y
+    if y + h <= 0: return fr
+    reg = fr[y0:y + h, x:x + w].astype(np.float32); fr[y0:y + h, x:x + w] = (reg * (1 - al[c:]) + rgb[c:] * al[c:]).astype(np.uint8)
+    return fr
+
 def frame(t):
     fa = None; fb = None
     if t < T_D1:
@@ -122,7 +141,8 @@ def frame(t):
     elif fa is None: fr = fb
     else: k = smooth(seg(t, T_D0, T_D1)); fr = cv2.addWeighted(fa, 1 - k, fb, k, 0)
     fr = kuusou(fr)
-    op = smooth(seg(t, 0.0, 0.5))                                     # sj02 で閉じた丸が、ここで開く
+    fr = fuda(fr, t)
+    op = 1.0 if not IRIS else smooth(seg(t, 0.0, 0.5))                # 2版：sj02 の雲の吹き出しが広がって入るので、丸は使わない
     if op < 1:
         m = np.zeros((H, W), np.float32); rad = op * 1250
         if rad > 1: cv2.circle(m, (W // 2, H // 2), int(rad), 1.0, -1, cv2.LINE_AA)
