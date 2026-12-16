@@ -79,7 +79,7 @@ def fish_a(fr, t, Mx):
         sx, sy = tp(Mx, x, y)
         if -200 < sx < W + 200 and -200 < sy < H + 200: fish(fr, int(t * 11 + x0), sx, sy, ln * Mx[0, 0], flip=v > 0, tint=0.22)
 # B に寄ってくる魚：右上から来て、ツバメの上で止まり、不思議そうに見る
-FB0, FB1 = T_D0 + 0.15, M['という説'] + 0.35
+FB0, FB1 = T_D0 + 0.15, M.get('という説', M.get('と考える')) + 0.35
 def fish_b(fr, t, Mx):
     u = seg(t, FB0, FB1); e = 1 - (1 - u) ** 2.4                       # だんだんゆっくりになって止まる
     x = 2150 + (1240 - 2150) * e; y = 330 + (500 - 330) * e + 10 * math.sin(t * 2.6)
@@ -114,7 +114,7 @@ ICE_Y = 330 * SA / 1.0 * (1536 / 1536)                                # 氷の�
 # ---- 説の札（作り手・2026-12-16：画面の上に、色の付いた札で説を出す案）。空想の場面のあいだ出しておく ----
 from PIL import Image as _I, ImageDraw as _D, ImageFont as _F
 sys.path.insert(0, os.path.join(HERE, '../../tools/vis')); import sspaths
-IRIS = bool(os.environ.get('SS_IRIS')); FUDA = os.environ.get('SS_FUDA', '湖の底で冬を越す')
+IRIS = bool(os.environ.get('SS_IRIS')); FUDA = os.environ.get('SS_FUDA', '')   # 札は出さない（作り手・2026-12-16）
 import fuda as _fuda
 _FUDA = _fuda.make(FUDA, num=1, style='mizu') if FUDA else None
 def fuda(fr, t): return fr if _FUDA is None else _fuda.put(fr, _FUDA, t, t0=0.1)
