@@ -17,33 +17,53 @@ AI = Z3.AI
 N = json.load(open('/tmp/narr_vv/sj04_yukkuri.json'))['all']
 TA, TB, TP = 0.9, 0.55, 1.0                                          # 戻る・スライドを送る・寄る
 T_IN = TA + TB + TP; LEAD = TA + TB + 0.15                            # 月の場面の始まり・語りの頭
-M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 1.0
+M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.8
 
-# ---- 月の場面（縦に長い絵。下＝夜の村、上＝月と巣） ----
-_a = load(AI + 'sj04_tsuki_tate.png'); SA = W / _a.shape[1]
-TALL = cv2.resize(_a, (W, int(round(_a.shape[0] * SA))), interpolation=cv2.INTER_CUBIC); TH = TALL.shape[0]
-Y_BOT, Y_TOP = TH - H / 2, 650.0; NEST = (940, 330)
-T_UP0, T_UP1 = T_IN - 0.3, M['冬を越すのだ'] + 0.5
-BIRDS3 = [(0, 0, 1.0, 0.0), (-230, 170, 0.8, 0.3), (210, 260, 0.72, 0.55)]
-def moon_view(t):
-    u = smooth(seg(t, T_UP0, T_UP1)); cy = Y_BOT + (Y_TOP - Y_BOT) * u
-    z = 1 + 0.16 * smooth(seg(t, T_UP1 - 0.3, T_END + 0.4)); cx = W / 2 + (NEST[0] - W / 2) * (z - 1) / 0.16 * 0.5
-    cyy = cy + (NEST[1] + 150 - cy) * (z - 1) / 0.16 * 0.6
-    return np.array([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cyy * z]], np.float32), u
+# ---- 月の場面 2版（作り手・2026-12-16「月に飛んでいく動きがおかしい」「月の上にでかい燕を置くのではなく、宇宙の月で過ごしている燕を映す」）
+#   夜の村：ツバメが右上の月へまっすぐ飛び去って点になる（前座と同じ、後ろ姿で遠ざかる形）→ 月へ寄る → 月の地面で冬を過ごすツバメたち
+from kumi import put, cells
+YORU = load(AI + 'sj04_yoru.png'); CHI = load(AI + 'sj04_tsuki_chijou.png'); MOON = (1219, 379, 60)
+SIDE = cells(load(AI + 'sj01_flap.png'))
+T_FLY0, T_FLY1 = T_IN - 0.35, M['冬を越すのだ'] + 0.15
+T_Z0, T_Z1 = M['冬を越すのだ'] - 0.15, M['冬を越すのだ'] + 0.85              # 月へ寄りきる
+T_X0, T_X1 = T_Z1 - 0.4, T_Z1                                             # 月の色から、月の地面へ
+PACK = [(0, 0, 1.0, 0.0), (-190, 120, 0.8, 0.12), (-60, 210, 0.7, 0.2)]
+def night(t):
+    k = smooth(seg(t, T_Z0, T_Z1)); Z = math.exp(math.log(Z3.FULL * (1 + 0.1 * seg(t, T_IN - 1, T_Z0))) * (1 - k) + math.log(22.0) * k)
+    cx = 836 + (MOON[0] - 836) * (0.12 * seg(t, T_IN - 1, T_Z0) * (1 - k) + k); cy = 470.5 + (MOON[1] - 470.5) * (0.12 * seg(t, T_IN - 1, T_Z0) * (1 - k) + k)
+    vx, vy = cx - W / 2 / Z, cy - H / 2 / Z
+    if Z < 3: vx = min(max(vx, 0), 1672 - W / Z); vy = min(max(vy, 0), 941 - H / Z)
+    Mx = np.array([[Z, 0, -vx * Z], [0, Z, -vy * Z]], np.float32)
+    fr = cv2.warpAffine(YORU, Mx, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    for dx, dy, s0, dl in PACK:
+        g = seg(t, T_FLY0 + dl, T_FLY1 + dl); d = (1 - g) ** 2.4
+        if g >= 1: continue
+        x = MOON[0] + (430 + dx - MOON[0]) * d; y = MOON[1] + (600 + dy - MOON[1]) * d - 14 * math.sin(t * 6.0 * 2 * math.pi) * d
+        o, a, off = Z3.FL[Z3.flap_cell(t, dl * 3)]
+        put(fr, (o, a), Mx[0, 0] * x + Mx[0, 2], Mx[1, 1] * y + Mx[1, 2], s0 * (1.25 * d + 0.015) * Z, anchor=(Z3.BC[0] / 2 - off[0], Z3.BC[1] / 2 - off[1]), alpha=min((1 - g) * 8, 1))
+    return fr
+CAMC = [(T_X0 - 0.1, 1130, 760, 2.5), (M['地上の'] + 0.2, 860, 520, Z3.FULL * 1.02), (T_END + 1, 800, 480, Z3.FULL)]
+from scipy.interpolate import PchipInterpolator as _P
+_ct = [k[0] for k in CAMC]; _c = [_P(_ct, [k[i] for k in CAMC]) for i in (1, 2)]; _cz = _P(_ct, [math.log(k[3]) for k in CAMC])
+rngm = np.random.RandomState(3); TW = [(rngm.uniform(0, 1672), rngm.uniform(0, 430), rngm.uniform(0, 6.28)) for _ in range(26)]
+def chijou(t):
+    Z = max(math.exp(float(_cz(t))), Z3.FULL); cx, cy = float(_c[0](t)), float(_c[1](t))
+    vx = min(max(cx - W / 2 / Z, 0), 1672 - W / Z); vy = min(max(cy - H / 2 / Z, 0), 941 - H / Z)
+    Mx = np.array([[Z, 0, -vx * Z], [0, Z, -vy * Z]], np.float32)
+    fr = cv2.warpAffine(CHI, Mx, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    for x, y, ph in TW:                                                   # 星がまたたく
+        b = 0.5 + 0.5 * math.sin(t * 2.2 + ph); sx, sy = Mx[0, 0] * x + Mx[0, 2], Mx[1, 1] * y + Mx[1, 2]
+        if 0 < sx < W and 0 < sy < H and CHI[int(y), int(x)].sum() < 200: cv2.circle(fr, (int(sx), int(sy)), 3, (int(150 + 90 * b),) * 3, -1, cv2.LINE_AA)
+    for i, (x0, y0, v, s0) in enumerate(((-150, 250, 250, 0.34), (-480, 330, 215, 0.27))):   # 遠くの空を、仲間が2羽横切っていく
+        u = t - T_X0; x = x0 + v * u; y = y0 + 22 * math.sin(u * 1.1 + i * 2) - 12 * u
+        fl = (u * 0.8 + i * 0.4) % 1.0; o, a, off = SIDE[4 if fl > 0.7 else int((u * 5.5 + i) * 12) % 12]
+        put(fr, (o, a), Mx[0, 0] * x + Mx[0, 2], Mx[1, 1] * y + Mx[1, 2], s0 * Z)
+    return fr
 def moon_frame(t):
-    Mx, u = moon_view(t)
-    fr = cv2.warpAffine(TALL, Mx, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    g = smooth(seg(t, T_UP0 - 0.2, T_UP1 + 0.25))                     # ツバメ：村の上から月の巣のあたりへ。遠ざかるので小さくなる
-    for dx, dy, s0, ph in BIRDS3:
-        gg = min(max((g - ph * 0.08) / (1 - ph * 0.08), 0), 1)
-        x = 760 + (NEST[0] - 760) * gg + dx * (1 - 0.8 * gg) + 40 * math.sin(t * 1.4 + ph * 5) * (1 - gg)
-        y = (TH - 620) + (NEST[1] - 60 - (TH - 620)) * gg + dy * (1 - 0.85 * gg)
-        sc = s0 * (0.95 * (1 - gg) ** 1.6 + 0.07); al = 1 - seg(gg, 0.86, 0.97)
-        if al <= 0: continue
-        o, a, off = Z3.FL[Z3.flap_cell(t, ph)]
-        from kumi import put
-        put(fr, (o, a), Mx[0, 0] * x + Mx[0, 2], Mx[1, 1] * y + Mx[1, 2], sc * Mx[0, 0], anchor=(Z3.BC[0] / 2 - off[0], Z3.BC[1] / 2 - off[1]), alpha=al, rot=18)
-    return S3.kuusou(fr)
+    if t < T_X0: return S3.kuusou(night(t))
+    if t < T_X1:
+        k = smooth(seg(t, T_X0, T_X1)); return S3.kuusou(cv2.addWeighted(night(t), 1 - k, chijou(t), k, 0))
+    return S3.kuusou(chijou(t))
 
 # ---- 部屋：影絵を2枚（湖 → 月）。スライドを送ると、古い影絵が左へ出て、新しい影絵が右から入る ----
 _g = load(AI + 'zenza_gentou.png'); _k = Z3.CIR[2] / 152
