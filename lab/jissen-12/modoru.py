@@ -22,12 +22,12 @@ AI = Z3.AI; IW, IH = Z3.IW, Z3.IH
 NA = json.load(open('/tmp/narr_vv/sj05b_yukkuri.json'))['all']; NB = json.load(open('/tmp/narr_vv/sj06_yukkuri.json'))['all']
 TA = 0.9; LA = 0.5; LB = LA + NA['dur'] + 0.45
 MA = {w: LA + v for w, v in NA['marks'].items()}; MB = {w: LB + v for w, v in NB['marks'].items()}
-T_OFF = MA['説明の'] + 0.25; T_WIN = MB['学者では'] - 0.15; T_END = LB + NB['dur'] + 1.0
+T_OFF = MA['説明の'] + 0.25; T_WIN = MB['学者では'] + 0.25; T_END = LB + NB['dur'] + 1.0
 
 # ---- 部屋 ----
 ROOM_ON = S3x.room_img(1.0)                                            # ネズミの影絵が映っている部屋
 SOTO = Z3.SOTO; HARU = load(AI + 'sj06_haru.png')
-CAM = [(TA, 836, 470.5, Z3.FULL), (T_OFF + 0.1, 836, 470.5, Z3.FULL), (LB - 0.1, 470, 390, 2.3), (T_WIN, Z3.PANE[0], Z3.PANE[1], 10.6)]
+CAM = [(TA, 836, 470.5, Z3.FULL), (T_OFF + 1.55, 836, 470.5, Z3.FULL), (LB + 0.75, 470, 390, 2.3), (T_WIN, Z3.PANE[0], Z3.PANE[1], 10.6)]
 _ct = [k[0] for k in CAM]; _c = [_P(_ct, [k[i] for k in CAM]) for i in (1, 2)]; _cz = _P(_ct, [math.log(k[3]) for k in CAM])
 SO_IN, SO_OUT = 1.13, 1.17
 def outside2(t, vx, vy, Z):
@@ -35,8 +35,35 @@ def outside2(t, vx, vy, Z):
     wcx, wcy = (Z3.WINC[0] - vx) * Z, (Z3.WINC[1] + 40 - vy) * Z; w = k ** 2.2
     ox, oy = W / 2 + (wcx - W / 2) * w, H / 2 + (wcy - H / 2) * w
     Mo = np.array([[so, 0, ox - 836 * so], [0, so, oy - 470 * so]], np.float32)
-    m = smooth(seg(t, T_OFF + 0.5, LB + 0.2)); img = SOTO if m <= 0 else HARU if m >= 1 else cv2.addWeighted(SOTO, 1 - m, HARU, m, 0)
+    m = smooth(seg(t, T_L0, T_L1)); img = SOTO if m <= 0 else HARU if m >= 1 else cv2.addWeighted(SOTO, 1 - m, HARU, m, 0)
     return cv2.warpAffine(img, Mo, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+# ろうそく（作り手・2026-12-16「幻灯機の光が消えるのと同じくらいで、ろうそくの火もアニメーションで消える。そしたら窓からの光が浮かび上がってくる。そして窓の中を見たら…」）
+T_C0 = T_OFF + 0.12; T_C1 = T_C0 + 0.5                                 # 火が小さくなって消える
+T_L0, T_L1 = T_C1 + 0.3, T_C1 + 1.45                                   # 暗い部屋に、窓の光が浮かび上がる
+_fa = Z3.FLAME_A; FCX = float((_fa.sum(axis=0) * np.arange(_fa.shape[1])).sum() / _fa.sum()) + Z3.FX0
+def candle(fr, t):
+    """火が細く低くなって消え、細い煙が1すじ上がる"""
+    h = 1 - smooth(seg(t, T_C0, T_C1)); base = fr[Z3.FY0:Z3.FY1, Z3.FX0:Z3.FX1] * (1 - _fa[..., None]) + Z3.FLAME_BG * _fa[..., None]
+    if h > 0.02:
+        sway = (11 * math.sin(t * 4.1) + 6 * math.sin(t * 7.3 + 1.3) + 9 * math.sin(t * 31)) * (0.4 + 0.6 * h); st = h * (1 + 0.2 * math.sin(t * 40) * (1 - h))
+        wd = 0.35 + 0.65 * h
+        mx = FCX + (Z3._fx - sway * Z3._fw - FCX) / wd - Z3.FX0; my = Z3.FBASE - (Z3.FBASE - Z3._fy) / st - Z3.FY0
+        al = cv2.remap(_fa, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)[..., None]
+        inner = cv2.remap(_fa, FCX + (Z3._fx - sway * Z3._fw * 0.8 - FCX) / wd - Z3.FX0, Z3.FBASE - (Z3.FBASE - Z3._fy) / (st * 0.55) - Z3.FY0, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)[..., None]
+        base = base * (1 - al) + np.array((65, 176, 247), np.float32) * al; base = base * (1 - inner * al) + np.array((150, 226, 255), np.float32) * inner * al
+    fr[Z3.FY0:Z3.FY1, Z3.FX0:Z3.FX1] = base
+    fr += Z3.GLOW * np.array((16, 34, 52), np.float32) * 0.55 * h
+    u = t - T_C1 + 0.1
+    if 0 < u < 1.6:
+        lay = np.zeros((IH, IW), np.float32)
+        for i in range(14):
+            q = i / 13; y = Z3.FBASE - 62 - q * 150 * min(u / 0.9, 1) - 30 * u; x = FCX + 10 * math.sin(q * 5 + u * 3) * q
+            if u * 1.3 > q * 0.6: cv2.circle(lay, (int(x), int(y)), int(3 + 4 * q), 0.5 * (1 - q * 0.6), -1, cv2.LINE_AA)
+        lay = (cv2.GaussianBlur(lay, (0, 0), 2.5) * (1 - seg(u, 0.5, 1.6)))[..., None]; fr[:] = fr * (1 - lay) + np.array((150, 120, 150), np.float32) * lay
+    return fr
+_sh = np.zeros((IH // 4, IW // 4), np.float32)
+cv2.fillPoly(_sh, [(np.array([(45, 95), (425, 95), (1180, 941), (330, 941)], np.float32) / 4).astype(np.int32)], 1.0)
+SHAFT = cv2.resize(cv2.GaussianBlur(_sh, (0, 0), 9), (IW, IH), interpolation=cv2.INTER_LINEAR)[..., None]   # 窓から部屋へ差しこむ光のすじ
 def room2(t):
     tt = min(max(t, _ct[0]), _ct[-1]); Z = max(math.exp(float(_cz(tt))), Z3.FULL); cx, cy = float(_c[0](tt)), float(_c[1](tt))
     vx = min(max(cx - W / 2 / Z, 0), IW - W / Z); vy = min(max(cy - H / 2 / Z, 0), IH - H / Z)
@@ -45,9 +72,12 @@ def room2(t):
     u = seg(t, T_OFF, T_OFF + 0.45); on = (1 - u) * (1 + 0.25 * math.sin(u * math.pi * 4) * u)    # ふっと消える（消えぎわに1回ゆらぐ）
     on = min(max(on, 0), 1); tz = Z3.T_END + 6 + t
     img = Z3.OFF + (ROOM_ON - Z3.OFF) * on
-    keep = Z3.T_ON
-    if on < 0.7: Z3.T_ON = 1e9                                         # 光が消えたら、光の中のほこりも消える
-    src = np.clip(Z3.ambient(img, tz), 0, 255).astype(np.uint8); Z3.T_ON = keep
+    if t < T_C0: img = Z3.ambient(img, tz)
+    else:
+        img = candle(img, tz - (Z3.T_END + 6)) if False else candle(img, t)
+        dk = 1 - 0.42 * smooth(seg(t, T_C0, T_C1 + 0.1)); wl = smooth(seg(t, T_L0, T_L1))
+        img = img * (dk + 0.22 * wl) + SHAFT * np.array((40, 62, 74), np.float32) * wl       # いったん暗くなり、窓の光で少し明るむ
+    src = np.clip(img, 0, 255).astype(np.uint8)
     Mr = np.array([[Z, 0, -vx * Z], [0, Z, -vy * Z]], np.float32)
     rc = cv2.warpAffine(src, Mr, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
     ra = cv2.warpAffine(Z3.ROOM_A, Mr, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[..., None]
