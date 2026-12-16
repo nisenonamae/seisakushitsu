@@ -107,10 +107,10 @@ YL = YARI[0].shape[1]; YK = 215.0 / YL; YPIV = (YL * 0.45, YARI[0].shape[0] / 2)
 YTURN = 65.0                                                           # 首の向きから、この角度だけ回した向きに穂先
 LNECK = [((95, 32), (-1, -0.15)), ((105, 92), (-1, -0.3)), ((105, 125), (-0.8, -0.5)), ((100, 120), (-0.5, -0.85)), ((88, 60), (-0.2, -1)), ((95, 60), (-0.1, -1)), ((90, 75), (-0.1, -1)), ((85, 70), (-0.3, -1))]
 FNECK = [((_beak(s_)[0] + 105, _beak(s_)[1] + 8), (-1, -0.1)) for s_ in FLP]
-def bird(fr, sp, anc, x, y, sc, neck, rot=0, alpha=1.0, sy=1.0, kk=1.0):
+def bird(fr, sp, anc, x, y, sc, neck, rot=0, alpha=1.0, sy=1.0, kk=1.0, turn=None):
     (nx, ny), (dx, dy) = neck; c, s_ = math.cos(math.radians(rot)), math.sin(math.radians(rot))
     ox, oy = (nx - anc[0]) * sc, (ny - anc[1]) * sc * sy; px, py = x + ox * c - oy * s_, y + ox * s_ + oy * c
-    ang = math.degrees(math.atan2(dy, dx)) + YTURN + rot
+    ang = math.degrees(math.atan2(dy, dx)) + (YTURN if turn is None else turn) + rot
     put(fr, YARI, px, py, YK * sc * kk, anchor=YPIV, rot=ang - 180, alpha=alpha, sy=max(1.0, 3.4 / (14 * YK * sc)))   # 小さく映るときも、棒が線1本ぶんは見える太さに
     put(fr, sp, x, y, sc, anchor=anc, rot=rot, alpha=alpha, sy=sy)
 T_B0 = MB['1羽の'] - 0.3; T_TD = MB['降りて'] + 0.3
