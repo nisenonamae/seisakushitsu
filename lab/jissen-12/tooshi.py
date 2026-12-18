@@ -22,19 +22,20 @@ SEG = [('/home/claude/out/sj01_vv_yukkuri.mp4', None, 0, [(0, '空になった�
 if __name__ == '__main__':
     head = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/out/jo_tooshi'
     ins, fc, lab, t0, k, n = [], [], [], 0.0, 0, 0
+    KUGIRI = {1: 1, 7: 2, 13: 3}; dan, ban = 0, 0                       # 通し番号 → 段（1＝つかみ・2＝証拠・3＝予告）。番号は「段-その中の順」
     for i, (v, w, lead, subs) in enumerate(SEG):
         d = dur(v); vi = len(ins) // 2; ins += ['-i', v]
         fc.append(f'[{vi}:v]fps=30,setpts=PTS-STARTPTS,trim=0:{d}[v{i}]')
         if w: ai = len(ins) // 2; ins += ['-i', w]; ms = int(lead * 1000); fc.append(f'[{ai}:a]adelay={ms}|{ms},aresample=44100,aformat=channel_layouts=stereo,apad,atrim=0:{d}[a{i}]')
         else: fc.append(f'[{vi}:a]aresample=44100,aformat=channel_layouts=stereo,apad,atrim=0:{d}[a{i}]')
         for j, (s, name) in enumerate(subs):
-            n += 1; e = subs[j + 1][0] if j + 1 < len(subs) else d; lab.append((n, name, t0 + s, t0 + e))
+            n += 1; dan, ban = (KUGIRI[n], 1) if n in KUGIRI else (dan, ban + 1); e = subs[j + 1][0] if j + 1 < len(subs) else d; lab.append(('%d-%d' % (dan, ban), name, t0 + s, t0 + e))
         t0 += d
     fc.append(''.join(f'[v{i}][a{i}]' for i in range(len(SEG))) + f'concat=n={len(SEG)}:v=1:a=1[v][a]')
     FONT = subprocess.check_output(['fc-match', '-f', '%{file}', 'Noto Sans CJK JP:bold'], text=True)
-    dt = ','.join(f"drawtext=fontfile='{FONT}':text='序-{n}  {name}  %{{eif\\:t-{a:.3f}\\:d}}秒':x=28:y=24:fontsize=40:fontcolor=white:box=1:boxcolor=0x2A1026@0.78:boxborderw=14:enable='between(t,{a:.3f},{b:.3f})'" for n, name, a, b in lab)
+    dt = ','.join(f"drawtext=fontfile='{FONT}':text='{n}  %{{eif\\:t-{a:.3f}\\:d}}秒':x=28:y=24:fontsize=54:fontcolor=white:box=1:boxcolor=0x2A1026@0.78:boxborderw=14:enable='between(t,{a:.3f},{b:.3f})'" for n, name, a, b in lab)
     fc.append(f'[v]split[vc][vb0];[vb0]{dt}[vb];[a]asplit[a1x][a2x]')
     enc = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p']
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error'] + ins + ['-filter_complex', ';'.join(fc), '-map', '[vc]', '-map', '[a1x]'] + enc + ['-c:a', 'aac', '-b:a', '192k', head + '.mp4',
                     '-map', '[vb]', '-map', '[a2x]'] + enc + ['-c:a', 'aac', '-b:a', '192k', head + '_bangou.mp4'], check=True)
-    for n, name, a, b in lab: print('序-%d %s %.1f〜%.1f' % (n, name, a, b))
+    for n, name, a, b in lab: print('%s %s %d:%02d' % (n, name, a // 60, a % 60))
