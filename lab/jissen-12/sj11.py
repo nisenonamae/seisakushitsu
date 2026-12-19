@@ -50,7 +50,7 @@ def chizu(t):
 ZK = cv2.resize(cv2.imread(AI + 'tori_zukan.png'), (W, H), interpolation=cv2.INTER_CUBIC); KAMI = np.median(ZK[:40].reshape(-1, 3), axis=0)
 _d = (np.abs(ZK.astype(np.int16) - KAMI).max(2) > 14).astype(np.uint8); _n, _l, _s, _c = cv2.connectedComponentsWithStats(cv2.dilate(_d, np.ones((31, 31), np.uint8)))
 TORI = sorted([tuple(int(v) for v in _s[i][:4]) for i in range(1, _n) if _s[i][4] > 9000], key=lambda r: (r[1] + r[3] / 2 > H / 2, r[0]))
-T_ZK = M['変わって'] - 0.35; T_END = T_ZK + 1.6
+T_ZK = 1e9; T_END = LEAD + N['dur'] + 0.35   # 鳥の一覧はやめた（作り手・2026-12-19「とり一覧の場面を無くして」）
 _m = np.zeros((H, W), np.uint8); _cs, _ = cv2.findContours(cv2.dilate(_d, np.ones((13, 13), np.uint8)), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE); cv2.drawContours(_m, _cs, -1, 255, -1)
 ZM = cv2.GaussianBlur(_m, (0, 0), 5).astype(np.float32)[..., None] / 255          # 鳥の形だけを切り出す（白い体の中もうめる）。四角い跡を出さない
 ZS = 0.84                                                                           # 全体を少し小さく置く（端の鳥が切れないように）

@@ -68,8 +68,33 @@ def kusa(t):
     cv2.rectangle(lay, (x0, yb - int(hh * 0.62)), (x0 + ww, yb - int(hh * 0.36)), (190, 222, 240), -1); cv2.rectangle(lay, (x0 + int(ww * 0.62), yb - int(hh * 0.62)), (x0 + ww, yb - int(hh * 0.36)), (160, 196, 220), -1)
     cv2.rectangle(lay, (x0 - 3, yb - hh - 10), (x0 + ww + 3, yb - hh + 8), (200, 204, 210), -1, cv2.LINE_AA); cv2.rectangle(lay, (x0 - 3, yb - 12), (x0 + ww + 3, yb + 4), (170, 176, 184), -1, cv2.LINE_AA)
     return S12.kusa_view(z, cx, cy, cv2.addWeighted(im, 1 - min(c * 2, 1), lay, min(c * 2, 1), 0))
+# ---- はじめに牧草地の風景（作り手・2026-12-19「アニメとは言っても手抜き感がある。凝ってるという感じがない。まずは牧草地の風景を見せる感じで」）----
+#   奥（丘・防風林・牛舎とサイロ・道・雪の山）／雲／手前の草と花、の3層。ゆっくり横へ動いて、層ごとに動く量を変える（奥行き）。手前の草は風でゆれる
+FK = cv2.resize(cv2.imread(S11.AI + 'sj13_fukei.png'), (int(W * 1.14), int(H * 1.14)), interpolation=cv2.INTER_CUBIC)
+_t = cv2.imread(S11.AI + 'sj13_temae.png').astype(np.float32); _al = np.clip(1 - (np.minimum(_t[..., 0], _t[..., 2]) - _t[..., 1]) / 120.0, 0, 1)
+_col = np.clip((_t - (1 - _al[..., None]) * np.array((255, 0, 255), np.float32)) / np.maximum(_al[..., None], 0.25), 0, 255)
+_sc = W * 1.3 / _t.shape[1]; TE = cv2.resize(_col, None, fx=_sc, fy=_sc, interpolation=cv2.INTER_CUBIC); TA = cv2.GaussianBlur(cv2.resize(_al, None, fx=_sc, fy=_sc, interpolation=cv2.INTER_CUBIC), (0, 0), 0.8)
+def kumo(im, x, y, s):
+    lay = im.copy(); base = tuple(int(v) for v in im[int(y + 75 * s), int(min(max(x, 0), W - 1))])
+    for dx, dy, r in ((0, 0, 46), (58, -18, 60), (126, -6, 50), (182, 8, 36), (-52, 10, 32)): cv2.circle(lay, (int(x + dx * s), int(y + dy * s)), int(r * s), (246, 250, 255), -1, cv2.LINE_AA)
+    cv2.rectangle(lay, (int(x - 90 * s), int(y + 16 * s)), (int(x + 224 * s), int(y + 62 * s)), base, -1)
+    return cv2.addWeighted(im, 0.08, lay, 0.92, 0)
+T_POLE = M['春'] - 0.25
+def fukei(t):
+    g = t / max(T_POLE, 1); px = -70 + 140 * g                                                   # ゆっくり右へ
+    x0 = int((FK.shape[1] - W) / 2 + px * 0.5); y0 = int((FK.shape[0] - H) * 0.55); im = FK[y0:y0 + H, x0:x0 + W].copy()
+    for cx, cy, s, v in ((300, 150, 1.0, 16), (1050, 95, 0.7, 11), (1650, 210, 1.25, 20)): im = kumo(im, cx - v * t - px * 0.25, cy, s)
+    th, tw = TE.shape[:2]; sx = int((tw - W) / 2 + px * 1.5); yy = H - th + 70
+    sh = 9 * math.sin(t * 1.7)                                                                    # 手前の草が風でゆれる（上ほど大きく）
+    Msh = np.float32([[1, -sh / th, sh - sx], [0, 1, 0]]); col = cv2.warpAffine(TE, Msh, (W, th), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); al = cv2.warpAffine(TA, Msh, (W, th), flags=cv2.INTER_LINEAR, borderValue=0)[..., None]
+    y1 = min(yy + th, H); reg = im[yy:y1].astype(np.float32); im[yy:y1] = (reg * (1 - al[:y1 - yy]) + col[:y1 - yy] * al[:y1 - yy]).astype(np.uint8)
+    return im
 def frame(t):
-    if t < 0.35: k = seg(t, 0, 0.35); return cv2.addWeighted(np.full((H, W, 3), 255, np.uint8), 1 - k, bokujou(t), k, 0)   # 飛びこんだ白い光が引くと、牧草地
+    if t < T_POLE + 0.3:
+        fr = fukei(t)
+        if t < 0.35: k = seg(t, 0, 0.35); fr = cv2.addWeighted(np.full((H, W, 3), 255, np.uint8), 1 - k, fr, k, 0)   # 飛びこんだ白い光が引くと、牧草地
+        if t >= T_POLE: k = smooth(seg(t, T_POLE, T_POLE + 0.3)); fr = cv2.addWeighted(fr, 1 - k, bokujou(t), k, 0)
+        return fr
     if t < T_OUT: return bokujou(t)
     k = smooth(seg(t, T_OUT, T_OUT + 0.5))
     return kusa(t) if k >= 1 else cv2.addWeighted(bokujou(t), 1 - k, kusa(t), k, 0)

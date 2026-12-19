@@ -58,7 +58,7 @@ def kusa(u):
     return im
 # ---- 夜の村の空（作り手・2026-12-19「あなたたちの頭の上にも今こうして渡り鳥が…を戻して、その場面を洗練させて。前の旅への流入は良かった」）----
 #   鳥の一覧 → 夜の村と月（sj04 の夜の絵）。高い空を、月明かりの鳥の群れが右から左へ渡っていく（月の前を横切る）→ 夜の日本の上空 → 北海道の1点 → 飛びこむ → 白
-MURA = cv2.resize(cv2.imread(S11.AI + 'sj04_yoru.png'), (W, H), interpolation=cv2.INTER_CUBIC)
+MURA = cv2.resize(cv2.imread(S11.AI + 'sj12_machi.png'), (W, H), interpolation=cv2.INTER_CUBIC)   # 今の日本の夜の町（構図は ChatGPT。歩いて帰る人・スマホ・自転車・窓・店の前。空が広い）
 _s = cv2.imread(S11.AI + 'sj13_tori.png'); _g = ((_s[..., 1] > 150) & (_s[..., 2] < 110) & (_s[..., 0] < 150)).astype(np.uint8); _a = cv2.erode(1 - _g, np.ones((3, 3), np.uint8))
 _n, _l, _st, _c = cv2.connectedComponentsWithStats(cv2.dilate(_a, np.ones((15, 15), np.uint8))); _bx = sorted([tuple(int(v) for v in _st[i][:4]) for i in range(1, _n) if _st[i][4] > 8000], key=lambda r: r[0])
 KAGE = [cv2.resize(_a[y:y + h, x:x + w].astype(np.float32), None, fx=0.15, fy=0.15, interpolation=cv2.INTER_AREA) for x, y, w, h in _bx[1:3]]   # 羽ばたきの2コマ（影の形だけ使う）
@@ -79,8 +79,10 @@ def frame(t):
     if t >= T_DV: return np.full((H, W, 3), 255, np.uint8)
     if t < T_IN: k = smooth(seg(t, 0, T_IN)); return cv2.addWeighted(PREV, 1 - k, mura(t), k, 0)   # 鳥の一覧から、夜の村の空へ
     if t < T_MAP: return mura(t)
-    k = smooth(seg(t, T_MAP, T_MAP + 0.45))
-    return yoru(t) if k >= 1 else cv2.addWeighted(mura(t), 1 - k, yoru(t), k, 0)                    # 村の空から、夜の日本の上空へ
+    k = smooth(seg(t, T_MAP, T_MAP + 0.5))                                                          # 町から空へ上がる（町が下へ流れて、夜の日本の上空に変わる）
+    if k >= 1: return yoru(t)
+    m = cv2.warpAffine(mura(t), np.float32([[1, 0, 0], [0, 1, 620 * k]]), (W, H), borderMode=cv2.BORDER_REPLICATE)
+    return cv2.addWeighted(m, 1 - k, yoru(t), k, 0)
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj12_v.mp4'
     if '--stills' in sys.argv:
