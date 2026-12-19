@@ -40,14 +40,10 @@ def chizu(t):
                 p = pts[jb]; o, a_, off = Z3.FL[Z3.flap_cell(t, i * 0.3 + b * 0.17)]
                 put(im, (o, a_), p[0], p[1] - 6, 0.15 - 0.02 * b, anchor=(Z3.BC[0] / 2 - off[0], Z3.BC[1] / 2 - off[1]), alpha=min((1 - g) * 6, 1) if g < 1 else 0)
     r = seg(t, M['こうして'] + 0.1, M['初めて'] + 0.2)                      # 赤い線を光が走る
-    if 0 < r < 1:
-        j = int(smooth(r) * (len(RPS) - 1)); p = RPS[j]; ov = im.copy()
-        cv2.circle(ov, (int(p[0]), int(p[1])), 34, (255, 255, 255), -1, cv2.LINE_AA); cv2.addWeighted(ov, 0.55, im, 0.45, 0, im); cv2.circle(im, (int(p[0]), int(p[1])), 13, (255, 255, 255), -1, cv2.LINE_AA)
-    q = seg(t, M['初めて'] + 0.15, M['秋に'] - 0.1)                          # ドイツの点から輪が広がる
-    if 0 < q < 1:
-        dx, dy = P(*S9.DE)
-        for w in (0.0, 0.33):
-            u = (q * 1.6 - w) % 1.0; ov = im.copy(); cv2.circle(ov, (int(dx), int(dy)), int(20 + 130 * u), (95, 80, 210), 7, cv2.LINE_AA); cv2.addWeighted(ov, 0.7 * (1 - u), im, 1 - 0.7 * (1 - u), 0, im)
+    if 0 < r < 1:                                                      # 破線の上を、明るいすじが走る
+        j = int(smooth(r) * (len(RPS) - 1)); q = RPS[max(j - 70, 0):j + 1].round().astype(np.int32)
+        if len(q) > 1: ov = im.copy(); cv2.polylines(ov, [q], False, (255, 255, 255), 20, cv2.LINE_AA); cv2.addWeighted(ov, 0.85, im, 0.15, 0, im)
+    dx, dy = P(*S9.DE); S9.SH.burst(im, dx, dy - 62, seg(t, M['初めて'] + 0.15, M['初めて'] + 0.75)); S9.SH.burst(im, dx, dy - 62, seg(t, M['確かな証拠'] + 0.1, M['確かな証拠'] + 0.7))   # ドイツのピンから光のすじ
     z = 1 + 0.035 * smooth(seg(t, 0, T_F1)); return cv2.warpAffine(im, np.array([[z, 0, W / 2 * (1 - z)], [0, z, H / 2 * (1 - z) - 14 * (z - 1) / 0.035]], np.float32), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 # ---- はく製 ----
 _o, _a = keyG(load(AI + 'sj09_hakusei.png')); _c = comps(_o, _a, minA=5000)
@@ -59,18 +55,15 @@ T_H0 = M['このコウノトリは'] - 0.3
 _yy, _xx = np.mgrid[0:H, 0:W].astype(np.float32)
 CONE = np.clip(1 - np.abs(_xx - W / 2) / (150 + (_yy + 60) * 0.42), 0, 1) ** 0.8; CONE = cv2.GaussianBlur(CONE, (0, 0), 14)[..., None]
 rng = np.random.RandomState(8); DUST = [(rng.uniform(-1, 1), rng.uniform(0, 1), rng.uniform(1.5, 3.2), rng.uniform(0, 6.28), rng.uniform(0.01, 0.03)) for _ in range(46)]
+HK2 = load(AI + 'sj09_hakusei2.png')                                    # 実物（ロストック大学のはく製）を調べて描かせた絵（作り手・2026-12-19「現実のはく製を忠実に絵で再現した感じに」）
 def hakusei(t):
-    fr = (S8.WALL * 0.78 * (1 - CONE * 0.0) + np.array((70, 58, 62), np.float32) * CONE * 0.55).astype(np.float32)
-    fr = np.clip(fr, 0, 255).astype(np.uint8); u = t - T_H0; z = 1.0 + 0.10 * smooth(seg(u, 0, T_END - T_H0 + 0.5)); sc = 0.86 * z
-    cx, cy = W / 2 + 10, 955 - 40 * (z - 1) / 0.1 * 0 ; dk = sc * 0.9
-    put(fr, DAI, cx, cy, dk, anchor=(DAI[0].shape[1] / 2, DAI[0].shape[0] * 0.30))
-    MO.bird(fr, TORI, FEET, cx - 20, cy - 4 * sc, sc, NECK, kk=KF)
+    u = t - T_H0; g = smooth(seg(u, 0, T_END - T_H0 + 0.6)); z = 1.2 + 0.2 * g; cx, cy = 840 + 10 * g, 560 - 130 * g
+    fr = cv2.warpAffine(HK2, np.float32([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
     lay = np.zeros((H, W), np.float32)
     for dx, y0, r, ph, v in DUST:                                       # 光の中のほこり
         y = (y0 + v * t) % 1.0; yy = y * H; x = W / 2 + dx * (150 + (yy + 60) * 0.40) + 12 * math.sin(t * 0.7 + ph)
         cv2.circle(lay, (int(x), int(yy)), int(r + 1), 0.55 + 0.3 * math.sin(t * 1.3 + ph), -1, cv2.LINE_AA)
-    lay = lay[..., None]; fr = (fr * (1 - lay * 0.6) + np.array((205, 232, 250), np.float32) * lay * 0.6).astype(np.uint8)
-    return fr
+    lay = lay[..., None]; return (fr * (1 - lay * 0.45) + np.array((205, 232, 250), np.float32) * lay * 0.45).astype(np.uint8)
 def frame(t):
     if t < T_H0: return chizu(t)
     if t < T_H0 + 0.45: k = smooth(seg(t, T_H0, T_H0 + 0.45)); return cv2.addWeighted(chizu(t), 1 - k, hakusei(t), k, 0)

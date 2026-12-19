@@ -11,6 +11,7 @@ import sys, os, math, json, numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import modoru as MO
 import chizu_e as CE_
+import shirushi as SH
 import zenza3 as Z3
 from kumi import encode, put, load, keyG, comps
 from zenza3 import seg, smooth
@@ -101,14 +102,15 @@ def mapview(t):
         for line in NILE:
             pts = [P(*p) for p in line if p[1] >= lim]
             if len(pts) > 1: cv2.polylines(im, [np.array(pts, np.float32).round().astype(np.int32)], False, CN.tolist(), 7, cv2.LINE_AA)
-    r1 = smooth(seg(t, M['上流'] + 0.1, M['上流'] + 0.7))               # 上流のあたりの輪
+    r1 = smooth(seg(t, M['上流'] + 0.05, M['上流'] + 0.6))              # 上流のあたり：川のその部分が太く光り、ピンが落ちる（丸い輪はやめた）
     if r1 > 0:
-        ux, uy = P(*UP); ov = im.copy(); pul = 1 + 0.08 * math.sin((t - M['上流']) * 3.2)
-        cv2.circle(ov, (int(ux), int(uy)), int(5.2 * s * pul * r1), (120, 190, 255), -1, cv2.LINE_AA); cv2.addWeighted(ov, 0.38 * r1, im, 1 - 0.38 * r1, 0, im)
-        cv2.circle(im, (int(ux), int(uy)), int(5.2 * s * pul * r1), (90, 160, 250), 5, cv2.LINE_AA)
-    dx, dy = P(*DE); pd = smooth(seg(t, TM0 + 0.35, TM0 + 0.7))          # ドイツの点（鳥が降りた所）
-    if pd > 0 and -20 < dy < PH + 20:
-        cv2.circle(im, (int(dx), int(dy)), int(13 * pd), (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(im, (int(dx), int(dy)), int(8 * pd), (95, 80, 210), -1, cv2.LINE_AA)
+        pul = 0.8 + 0.2 * math.sin((t - M['上流']) * 5)
+        for line in NILE:
+            pts = [P(*p) for p in line if 2.5 <= p[1] <= 12.5]
+            if len(pts) > 1:
+                q = np.array(pts, np.float32).round().astype(np.int32); ov = im.copy(); cv2.polylines(ov, [q], False, SH.OUT, 21, cv2.LINE_AA); cv2.polylines(ov, [q], False, (255, 255, 255), 12, cv2.LINE_AA); cv2.addWeighted(ov, r1 * pul, im, 1 - r1 * pul, 0, im)
+    SH.pin(im, *P(*UP), t - (M['上流'] + 0.15), col=(60, 170, 255), col2=(40, 130, 235))
+    SH.pin(im, *P(*DE), t - (TM0 + 0.45))
     return im, P
 # ---- 槍 ----
 YL = MO.YL; YH = MO.YARI[0].shape[0]
@@ -138,15 +140,18 @@ _n, _lab, _cst, _ = cv2.connectedComponentsWithStats(cv2.dilate((_a2 > 0.3).asty
 _ys, _xs = np.where(np.maximum(_a1, _a2) > 0.3); _bx0, _by0, _bx1, _by1 = _xs.min() - 4, _ys.min() - 4, _xs.max() + 5, _ys.max() + 5
 ANT = (_o1[_by0:_by1, _bx0:_bx1].copy(), _a1[_by0:_by1, _bx0:_bx1].copy()); KAI = (_o2[_by0:_by1, _bx0:_bx1].copy(), _a2[_by0:_by1, _bx0:_bx1].copy())
 _red = (KAI[0][..., 2] > 200) & (KAI[0][..., 1] < 110) & (KAI[0][..., 0] < 110) & (KAI[1] > 0.7); _ry, _rx = np.where(_red); KEN = (float(_rx.mean()), float(_ry.mean()))
+REDM = cv2.dilate(_red.astype(np.uint8) * 255, np.ones((5, 5), np.uint8))
 _ah, _aw = ANT[1].shape; T_I0 = M['動物の腱'] - 0.3; T_AN = T_I0 + 0.95; T_MK = T_AN + 0.6; T_I1 = M['ヨーロッパの'] - 1.05
 PAGE = np.array((206, 233, 244), np.uint8)
-def mado(fr, t, bind):
+def mado(fr, t, bind, z=2.5):
     e = smooth(seg(t, T_I0, T_I0 + 0.4)) * (1 - smooth(seg(t, T_I1, T_I1 + 0.35)))
-    w = seg(t, T_I1 + 0.25, T_I1 + 0.95)                                # 閉じたあと、巻きが光る
+    w = seg(t, T_I1 + 0.2, T_I1 + 1.0)                                  # 閉じたあと、巻きのひもの上を光がすべる（丸い輪はやめた）
     if 0 < w < 1:
-        for d in (0.0, 0.35):
-            u = (w * 1.35 - d)
-            if 0 < u < 1: ov = fr.copy(); cv2.circle(ov, (int(bind[0]), int(bind[1])), int(40 + 150 * u), (176, 222, 246), 9, cv2.LINE_AA); cv2.addWeighted(ov, 0.8 * (1 - u), fr, 1 - 0.8 * (1 - u), 0, fr)
+        x0, x1, y0, y1 = int(bind[0] - 80 * z), int(bind[0] + 80 * z), int(bind[1] - 46 * z), int(bind[1] + 46 * z); x0, y0 = max(x0, 0), max(y0, 0); roi = fr[y0:y1, x0:x1]
+        if roi.size:
+            bg = (np.abs(roi.astype(np.int16) - np.array((150, 200, 235), np.int16)).sum(axis=2) < 120).astype(np.float32)
+            xs = np.arange(roi.shape[1], dtype=np.float32); band = np.exp(-((xs - w * 1.3 * roi.shape[1] + 0.15 * roi.shape[1]) / (22 * z)) ** 2)[None, :]
+            g = (bg * np.clip(band * 0.95 + 0.3 * math.sin(math.pi * w), 0, 1))[..., None]; roi[:] = (roi * (1 - g) + 255 * g).astype(np.uint8)
     if e <= 0.01: return
     lay = np.empty_like(fr); lay[:] = PAGE
     cv2.circle(lay, (960, 560), 470, (190, 222, 238), -1, cv2.LINE_AA)
@@ -157,11 +162,13 @@ def mado(fr, t, bind):
     sh = lay.copy(); cv2.ellipse(sh, (int(kx + (_aw * 0.45 - KEN[0]) * k), int(ky + (_ah - 6 - KEN[1]) * k)), (int(_aw * 0.42 * k), int(16 * k)), 0, 0, 360, (150, 190, 215), -1, cv2.LINE_AA); cv2.addWeighted(sh, 0.8, lay, 0.2, 0, lay)
     if x < 1: put(lay, ANT, kx, ky, k, anchor=KEN, alpha=1 - x)
     if x > 0: put(lay, KAI, kx, ky, k, anchor=KEN, alpha=x)
-    m_ = seg(t, T_MK, T_MK + 0.35)
-    if m_ > 0:                                                         # 腱に輪のマーク
-        pop = m_ + 0.25 * math.sin(m_ * math.pi); pul = 1 + 0.06 * math.sin((t - T_MK) * 7); R = 92 * (k / k0) ** 0.5 * pop * pul
-        cv2.circle(lay, (int(kx), int(ky)), int(R), (255, 255, 255), 16, cv2.LINE_AA); cv2.circle(lay, (int(kx), int(ky)), int(R), (60, 60, 235), 8, cv2.LINE_AA)
-        u = ((t - T_MK) * 0.9) % 1.0; ov = lay.copy(); cv2.circle(ov, (int(kx), int(ky)), int(R * (1 + 0.9 * u)), (60, 60, 235), 5, cv2.LINE_AA); cv2.addWeighted(ov, 0.7 * (1 - u), lay, 1 - 0.7 * (1 - u), 0, lay)
+    m_ = smooth(seg(t, T_MK, T_MK + 0.45))
+    if m_ > 0:                                                         # 腱だけを残して、まわりを暗くする。腱はふちが白く光り、光のすじが走る（丸い輪はやめた）
+        A_ = np.float32([[k, 0, kx - KEN[0] * k], [0, k, ky - KEN[1] * k]]); tm = cv2.warpAffine(REDM, A_, (W, H), flags=cv2.INTER_LINEAR)
+        gl = (cv2.dilate(tm, np.ones((19, 19), np.uint8)).astype(np.float32) / 255 * m_)[..., None]; tf = (tm.astype(np.float32) / 255)[..., None]
+        dk = cv2.addWeighted(lay, 1 - 0.66 * m_, np.full_like(lay, SH.OUT), 0.66 * m_, 0).astype(np.float32)
+        yb = ky + (((t - T_MK) * 0.8) % 1.0 - 0.5) * 300 * k / k0; band = np.exp(-((np.arange(H, dtype=np.float32) - yb) / (16 * k / k0)) ** 2)[:, None, None]
+        out = dk * (1 - gl) + 255 * gl; red = np.array((70, 70, 245), np.float32) * (1 - band * 0.8) + 255 * band * 0.8; lay[:] = np.clip(out * (1 - tf) + red * tf, 0, 255).astype(np.uint8)
     mk = np.zeros(fr.shape[:2], np.uint8); Rw = int(e * 2350); cv2.circle(mk, (int(bind[0]), int(bind[1])), Rw, 255, -1, cv2.LINE_AA)
     cv2.copyTo(lay, mk, fr)
     if e < 0.999: cv2.circle(fr, (int(bind[0]), int(bind[1])), Rw, (110, 58, 96), 14, cv2.LINE_AA)
@@ -183,7 +190,7 @@ def frame(t):
             cv2.line(lay, (int(hx + 60), int(c[1] - 120)), (int(hx - 60), int(c[1] + 120)), 1.0, int(26 * z / 2.4), cv2.LINE_AA)
             iron = (np.abs(fr.astype(np.int16) - np.array((113, 107, 112), np.int16)).sum(axis=2) < 70).astype(np.float32)
             lay = (lay * iron * math.sin(math.pi * g) * 0.55)[..., None]; fr = (fr * (1 - lay) + 255 * lay).astype(np.uint8)
-    if t < TM0 + 0.3: mado(fr, t, (c[0] + (YL / 2 - 190) * z, c[1]))
+    if t < TM0 + 0.3: mado(fr, t, (c[0] + (YL / 2 - 190) * z, c[1]), z)
     return fr
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj08_v.mp4'
