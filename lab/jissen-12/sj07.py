@@ -14,7 +14,7 @@ from scipy.interpolate import PchipInterpolator as _P
 W, H, FPS = 1920, 1080, 30
 AI = Z3.AI
 N = json.load(open('/tmp/narr_vv/sj07_yukkuri.json'))['all']; LEAD = 0.35
-M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.7
+M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.3
 TB = M['首から'] - 0.15; TD = M['首を縦に'] - 0.2; XF = 0.3
 
 # ---- a：野原で寄る（sj06 の終わりのカメラから続ける） ----

@@ -30,9 +30,9 @@ AI = '/home/claude/notion-daily/roadmap/apps/seisakushitsu/videos/pine6tf8zd9yt/
 DARK = (34, 22, 28)
 
 N2 = json.load(open(f'/tmp/narr_vv/sj02_{SPD}.json'))['all']
-LEAD2 = 0.7
+LEAD2 = 0.35
 M2 = {w: LEAD2 + v for w, v in N2['marks'].items()}
-T2 = LEAD2 + N2['dur'] + 0.7
+T2 = LEAD2 + N2['dur'] + 0.3
 T0 = V.T_END
 
 MANS = cells(load(AI + 'sj02_man_kasige.png'), cols=3, rows=2)       # 首をかしげる6コマ（1＝まじめな顔 … 6＝あごに手）

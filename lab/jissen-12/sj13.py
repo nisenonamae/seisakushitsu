@@ -8,7 +8,7 @@
 # 要確認：オオジシギの全長 約30センチ・缶の高さ 約10センチ（縮尺の目安）
 import sys, os, math, json, numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import sj12 as S12
+import sj12 as S12, sj11 as S11
 from kumi import encode
 from zenza3 import seg, smooth
 W, H, FPS = 1920, 1080, 30
@@ -24,7 +24,9 @@ def cam(t):
 def rr(im, x0, y0, x1, y1, r, col):
     cv2.rectangle(im, (x0 + r, y0), (x1 - r, y1), col, -1, cv2.LINE_AA); cv2.rectangle(im, (x0, y0 + r), (x1, y1 - r), col, -1, cv2.LINE_AA)
     for cx, cy in ((x0 + r, y0 + r), (x1 - r, y0 + r), (x0 + r, y1 - r), (x1 - r, y1 - r)): cv2.circle(im, (cx, cy), r, col, -1, cv2.LINE_AA)
+PREV = S11.frame(S11.T_END - 0.04)
 def frame(t):
+    if t < 0.3: k = smooth(seg(t, 0, 0.3)); return cv2.addWeighted(PREV, 1 - k, frame(0.3), k, 0)   # 鳥の一覧から、すっと草むらへ
     z, cx, cy = cam(t)
     if t < T_R0 - 0.05 or t > T_X + 0.6: return S12.kusa_view(z, cx, cy)
     im = S12.KUSA.copy(); out = seg(t, T_X, T_X + 0.4)

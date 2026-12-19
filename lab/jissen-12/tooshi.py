@@ -7,24 +7,23 @@ _a = json.load(open(NV + 'sj05b_yukkuri.json'))['all']; _b = json.load(open(NV +
 T_WIN = 0.5 + _a['dur'] + 0.45 + _b['marks']['学者では'] + 0.25          # modoru.py：窓を抜ける時刻
 # （映像, 声, 声の頭の秒, [(場面の中の始まり, 名前), …]）
 SEG = [('/home/claude/out/sj01_vv_yukkuri.mp4', None, 0, [(0, '空になった巣')]),
-       ('/tmp/sj02_v3_v.mp4', NV + 'sj02_yukkuri.wav', 0.65, [(0, '今の子ども・昔の村人')]),
-       ('/tmp/zenza3_v.mp4', NV + 'zenza2_yukkuri.wav', 0.55, [(0, '窓の外・幻灯機の部屋')]),
+       ('/tmp/sj02_v3_v.mp4', NV + 'sj02_yukkuri.wav', 0.30, [(0, '今の子ども・昔の村人')]),
+       ('/tmp/zenza3_v.mp4', NV + 'zenza2_yukkuri.wav', 0.30, [(0, '窓の外・幻灯機の部屋')]),
        ('/tmp/hairu1_v.mp4', NV + 'sj03_yukkuri.wav', 0.75, [(0, '説① 湖の底')]),
-       ('/tmp/setsu2_v.mp4', NV + 'sj04_yukkuri.wav', 1.55, [(0, '説② 月')]),
-       ('/tmp/setsu3_v.mp4', NV + 'sj05_yukkuri.wav', 1.55, [(0, '説③ ネズミ')]),
-       ('/tmp/modoru_v.mp4', NV + 'modoru_all.wav', 0.45, [(0, '光が消える・窓へ'), (T_WIN, 'コウノトリが降りる')]),
+       ('/tmp/setsu2_v.mp4', NV + 'sj04_yukkuri.wav', 1.10, [(0, '説② 月')]),
+       ('/tmp/setsu3_v.mp4', NV + 'sj05_yukkuri.wav', 1.10, [(0, '説③ ネズミ')]),
+       ('/tmp/modoru_v.mp4', NV + 'modoru_all.wav', 0.25, [(0, '光が消える・窓へ'), (T_WIN, 'コウノトリが降りる')]),
        ('/tmp/sj07_v.mp4', NV + 'sj07_yukkuri.wav', 0.30, [(0, '首の槍')]),
        ('/tmp/sj08_v.mp4', NV + 'sj08g.wav', 0.35, [(0, '穂先と地図')]),
        ('/tmp/sj09_v.mp4', NV + 'sj09_yukkuri.wav', 0.25, [(0, '帰ってきた線')]),
        ('/tmp/sj09b_v.mp4', NV + 'sj09b_yukkuri.wav', 0.30, [(0, '分かったこと・はく製')]),
-       ('/tmp/sj10_v.mp4', NV + 'sj10_yukkuri.wav', 0.90, [(0, '200年後・記録計')]),
+       ('/tmp/sj10_v.mp4', NV + 'sj10_yukkuri.wav', 0.55, [(0, '200年後・記録計')]),
        ('/tmp/sj11_v.mp4', NV + 'sj11_yukkuri.wav', 0.40, [(0, '記録が集まる・3羽の予告')]),
-       ('/tmp/sj12_v.mp4', NV + 'sj12_yukkuri.wav', 0.50, [(0, '頭の上・1羽について行く')]),
        ('/tmp/sj13_v.mp4', NV + 'sj13_yukkuri.wav', 0.40, [(0, 'オオジシギ・草むらの鳥')])]
 if __name__ == '__main__':
     head = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/out/jo_tooshi'
     ins, fc, lab, t0, k, n = [], [], [], 0.0, 0, 0
-    KUGIRI = {1: 1, 7: 2, 13: 3, 16: 4}; dan, ban = 0, 0                       # 通し番号 → 段（1＝つかみ・2＝証拠・3＝予告）。番号は「段-その中の順」
+    KUGIRI = {1: 1, 7: 2, 13: 3, 15: 4}; dan, ban = 0, 0                       # 通し番号 → 段（1＝つかみ・2＝証拠・3＝予告）。番号は「段-その中の順」
     for i, (v, w, lead, subs) in enumerate(SEG):
         d = dur(v); vi = len(ins) // 2; ins += ['-i', v]
         fc.append(f'[{vi}:v]fps=30,setpts=PTS-STARTPTS,trim=0:{d}[v{i}]')

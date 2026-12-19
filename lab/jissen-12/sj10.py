@@ -17,8 +17,8 @@ from sj01_v6 import catmull
 from scipy.interpolate import PchipInterpolator as _P
 W, H, FPS = 1920, 1080, 30
 AI = Z3.AI
-N = json.load(open('/tmp/narr_vv/sj10_yukkuri.json'))['all']; LEAD = 0.95   # 年の札を見せる間を、語りの前に少し取る
-M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.9
+N = json.load(open('/tmp/narr_vv/sj10_yukkuri.json'))['all']; LEAD = 0.6   # 年の札を見せる間を、語りの前に少し取る
+M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.35
 HARU = MO.HARU; IMA = load(AI + 'sj10_ima.png')
 # ---- ツバメの大写し・記録計・1円玉 ----
 _o, _a = keyG(load(AI + 'sj10_tsubame_yori.png')); _o, _a = _o[:, :768], _a[:, :768].copy()

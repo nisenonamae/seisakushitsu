@@ -15,7 +15,7 @@ from sj01_v6 import catmull
 W, H, FPS = 1920, 1080, 30
 AI = Z3.AI
 N = json.load(open('/tmp/narr_vv/sj09b_yukkuri.json'))['all']; LEAD = 0.35
-M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.8
+M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.45
 # ---- 地図（sj09 の終わりの絵の上に重ねる） ----
 BASEMAP = S9.frame(S9.T_END)
 _tt = S9.T_END; _lon, _lat = float(S9._mc[0](_tt)), float(S9._mc[1](_tt)); _s = math.exp(float(S9._mc[2](_tt))); K = _s / S9.PD

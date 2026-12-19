@@ -19,7 +19,7 @@ from sj01_v6 import catmull
 from scipy.interpolate import PchipInterpolator as _P
 W, H, FPS = 1920, 1080, 30
 N = json.load(open('/tmp/narr_vv/sj09_yukkuri.json'))['all']; LEAD = 0.3
-M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = max(LEAD + N['dur'] + 1.0, LEAD + N['marks']['帰ってきた'] + 0.25 + 1.9)
+M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = max(LEAD + N['dur'] + 0.4, LEAD + N['marks']['帰ってきた'] + 0.25 + 1.35)
 NE = S8.NE; L0, L1, B0, B1, PD = -50.0, 92.0, -18.0, 68.0, 30.0; KX = S8.KX
 MW, MH = int((L1 - L0) * PD * KX), int((B1 - B0) * PD)
 def XY(lon, lat): return ((lon - L0) * PD * KX, (B1 - lat) * PD)

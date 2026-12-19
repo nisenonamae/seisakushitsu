@@ -19,7 +19,7 @@ from scipy.interpolate import PchipInterpolator as _P
 W, H, FPS = 1920, 1080, 30
 N = json.load(open('/tmp/narr_vv/sj08_yukkuri.json'))['all']; LEAD = 0.4
 GAP = 1.3                                                              # 腱の図を見せるぶん、「ヨーロッパの」の前に語りの間を足す（画面は動いている）
-M = {w: LEAD + v + (GAP if v >= N['marks']['ヨーロッパの'] else 0) for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + GAP + 0.8
+M = {w: LEAD + v + (GAP if v >= N['marks']['ヨーロッパの'] else 0) for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + GAP + 0.35
 def _gapwav():
     import soundfile as sf
     a, sr = sf.read('/tmp/narr_vv/sj08_yukkuri.wav'); c = int((N['marks']['ヨーロッパの'] + 0.05 - 0.1) * sr)

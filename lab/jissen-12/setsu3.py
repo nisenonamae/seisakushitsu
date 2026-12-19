@@ -15,9 +15,9 @@ from scipy.interpolate import PchipInterpolator as _P
 W, H, FPS = 1920, 1080, 30
 AI = Z3.AI
 N = json.load(open('/tmp/narr_vv/sj05_yukkuri.json'))['all']
-TA, TB, TP = 0.9, 0.55, 1.0
+TA, TB, TP = 0.6, 0.4, 0.8
 T_IN = TA + TB + TP; LEAD = TA + TB + 0.15
-M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.7
+M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.35
 
 # ---- 雪の野原 ----
 BG = load(AI + 'sj05_yukihara.png'); BW, BH = BG.shape[1], BG.shape[0]

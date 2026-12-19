@@ -15,8 +15,8 @@ from scipy.interpolate import PchipInterpolator
 W, H, FPS = 1920, 1080, 30
 AI = '/home/claude/notion-daily/roadmap/apps/seisakushitsu/videos/pine6tf8zd9yt/ai/'
 DARK = (34, 22, 28)
-N = json.load(open('/tmp/narr_vv/zenza2_yukkuri.json'))['all']; LEAD = 0.6
-M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.4      # 「考えられました」のあと、すぐ次へ（作り手：間が長い）
+N = json.load(open('/tmp/narr_vv/zenza2_yukkuri.json'))['all']; LEAD = 0.35
+M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.3      # 「考えられました」のあと、すぐ次へ（作り手：間が長い）
 def seg(t, a, b): return min(max((t - a) / (b - a), 0.0), 1.0)
 def smooth(u): return u * u * u * (u * (6 * u - 15) + 10)
 
@@ -95,8 +95,8 @@ def ambient(fr, t):
     return fr
 # ---- カメラ ----
 T_PULL = M['消えてしまうのか'] + 0.75
-CAM = [(-0.5, PANE[0], PANE[1], 10.6), (T_PULL, PANE[0], PANE[1], 10.6), (M['分かりませんでした'] + 0.95, 400, 400, 2.3),
-       (M['そこで'] + 0.45, 640, 455, 1.55), (M['さまざまな'] + 0.1, 836, 470.5, FULL), (T_END + 1, 836, 470.5, FULL)]
+CAM = [(-0.5, PANE[0], PANE[1], 10.6), (T_PULL, PANE[0], PANE[1], 10.6), (M['分かりませんでした'] + 0.75, 400, 400, 2.3),
+       (M['そこで'] + 0.25, 640, 455, 1.55), (M['さまざまな'] + 0.35, 836, 470.5, FULL), (T_END + 1, 836, 470.5, FULL)]
 _t = [k[0] for k in CAM]; _cx, _cy = (PchipInterpolator(_t, [k[i] for k in CAM]) for i in (1, 2)); _cz = PchipInterpolator(_t, [math.log(k[3]) for k in CAM])
 def view(t):
     Z = max(math.exp(float(_cz(t))), FULL); cx, cy = float(_cx(t)), float(_cy(t))

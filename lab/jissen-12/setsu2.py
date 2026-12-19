@@ -15,9 +15,9 @@ from zenza3 import seg, smooth
 W, H, FPS = 1920, 1080, 30
 AI = Z3.AI
 N = json.load(open('/tmp/narr_vv/sj04_yukkuri.json'))['all']
-TA, TB, TP = 0.9, 0.55, 1.0                                          # 戻る・スライドを送る・寄る
+TA, TB, TP = 0.6, 0.4, 0.8                                          # 戻る・スライドを送る・寄る
 T_IN = TA + TB + TP; LEAD = TA + TB + 0.15                            # 月の場面の始まり・語りの頭
-M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.8
+M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.35
 
 # ---- 月の場面 2版（作り手・2026-12-16「月に飛んでいく動きがおかしい」「月の上にでかい燕を置くのではなく、宇宙の月で過ごしている燕を映す」）
 #   夜の村：ツバメが右上の月へまっすぐ飛び去って点になる（前座と同じ、後ろ姿で遠ざかる形）→ 月へ寄る → 月の地面で冬を過ごすツバメたち

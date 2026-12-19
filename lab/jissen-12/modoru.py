@@ -21,9 +21,9 @@ from scipy.interpolate import PchipInterpolator as _P
 W, H, FPS = 1920, 1080, 30
 AI = Z3.AI; IW, IH = Z3.IW, Z3.IH
 NA = json.load(open('/tmp/narr_vv/sj05b_yukkuri.json'))['all']; NB = json.load(open('/tmp/narr_vv/sj06_yukkuri.json'))['all']
-TA = 0.9; LA = 0.5; LB = LA + NA['dur'] + 0.45
+TA = 0.9; LA = 0.3; LB = LA + NA['dur'] + 0.3
 MA = {w: LA + v for w, v in NA['marks'].items()}; MB = {w: LB + v for w, v in NB['marks'].items()}
-T_OFF = MA['説明の'] + 0.25; T_WIN = MB['学者では'] + 0.25; T_END = LB + NB['dur'] + 1.0
+T_OFF = MA['説明の'] + 0.25; T_WIN = MB['学者では'] + 0.25; T_END = LB + NB['dur'] + 0.4
 
 # ---- 部屋 ----
 ROOM_ON = S3x.room_img(1.0)                                            # ネズミの影絵が映っている部屋
