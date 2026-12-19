@@ -19,11 +19,12 @@ SEG = [('/home/claude/out/sj01_vv_yukkuri.mp4', None, 0, [(0, '空になった�
        ('/tmp/sj09b_v.mp4', NV + 'sj09b_yukkuri.wav', 0.30, [(0, '分かったこと・はく製')]),
        ('/tmp/sj10_v.mp4', NV + 'sj10_yukkuri.wav', 0.90, [(0, '200年後・記録計')]),
        ('/tmp/sj11_v.mp4', NV + 'sj11_yukkuri.wav', 0.40, [(0, '記録が集まる・3羽の予告')]),
-       ('/tmp/sj12_v.mp4', NV + 'sj12_yukkuri.wav', 0.50, [(0, '頭の上・1羽について行く')])]
+       ('/tmp/sj12_v.mp4', NV + 'sj12_yukkuri.wav', 0.50, [(0, '頭の上・1羽について行く')]),
+       ('/tmp/sj13_v.mp4', NV + 'sj13_yukkuri.wav', 0.40, [(0, 'オオジシギ・草むらの鳥')])]
 if __name__ == '__main__':
     head = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/out/jo_tooshi'
     ins, fc, lab, t0, k, n = [], [], [], 0.0, 0, 0
-    KUGIRI = {1: 1, 7: 2, 13: 3}; dan, ban = 0, 0                       # 通し番号 → 段（1＝つかみ・2＝証拠・3＝予告）。番号は「段-その中の順」
+    KUGIRI = {1: 1, 7: 2, 13: 3, 16: 4}; dan, ban = 0, 0                       # 通し番号 → 段（1＝つかみ・2＝証拠・3＝予告）。番号は「段-その中の順」
     for i, (v, w, lead, subs) in enumerate(SEG):
         d = dur(v); vi = len(ins) // 2; ins += ['-i', v]
         fc.append(f'[{vi}:v]fps=30,setpts=PTS-STARTPTS,trim=0:{d}[v{i}]')

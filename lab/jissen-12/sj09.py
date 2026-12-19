@@ -19,7 +19,7 @@ from sj01_v6 import catmull
 from scipy.interpolate import PchipInterpolator as _P
 W, H, FPS = 1920, 1080, 30
 N = json.load(open('/tmp/narr_vv/sj09_yukkuri.json'))['all']; LEAD = 0.3
-M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 1.0
+M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = max(LEAD + N['dur'] + 1.0, LEAD + N['marks']['帰ってきた'] + 0.25 + 1.9)
 NE = S8.NE; L0, L1, B0, B1, PD = -50.0, 92.0, -18.0, 68.0, 30.0; KX = S8.KX
 MW, MH = int((L1 - L0) * PD * KX), int((B1 - B0) * PD)
 def XY(lon, lat): return ((lon - L0) * PD * KX, (B1 - lat) * PD)
@@ -163,7 +163,12 @@ def frame(t):
                 MO.bird(im, (sp[0][:, ::-1].copy(), sp[1][:, ::-1].copy()), (w_ - anc[0], anc[1]), p[0], p[1] - 10, bs * 1.2, ((w_ - nx, ny), (-ddx, ddy)), rot=rot, turn=-MO.YTURN)
             elif abs(sx) > 0.08: put(im, sp, p[0], p[1] - 10, bs * 1.2, anchor=anc, rot=rot, sx=sx)
         else:
-            MO.bird(im, MO.LND[6], MO.LA_[6], dx + 4, dy - 22, bs * 1.25, MO.LNECK[6])
+            u = seg(t, T_AR, T_AR + 1.0)                                # 着陸（作り手・2026-12-19「たどり着く時の切り替わりが急すぎる。定位置に着くまでのアニメーションが欲しい」）
+            if u < 1:                                                  # 道の終わりから、ふわっと浮いて、脚を下ろして、定位置へ
+                pe = RP[-1] * k + np.array([A[0, 2], A[1, 2]]); v = smooth(u); i6 = min(int(u * 7), 6)
+                x_ = pe[0] + (dx + 4 - pe[0]) * v; y_ = (pe[1] - 10) + (dy - 22 - (pe[1] - 10)) * v - 46 * math.sin(math.pi * u) * (1 - u) ** 0.6
+                MO.bird(im, MO.LND[i6], MO.LA_[i6], x_, y_, bs * (1.2 + 0.05 * v), MO.LNECK[i6])
+            else: MO.bird(im, MO.LND[6], MO.LA_[6], dx + 4, dy - 22, bs * 1.25, MO.LNECK[6])
     if e >= 1: return im
     # 窓が広がる（sj08 の終わりから）
     fr = S8.BASE.copy(); x0 = S8.PX0 * (1 - e); y0 = S8.PY0 * (1 - e); x1 = (S8.PX0 + S8.PW) + (W - S8.PX0 - S8.PW) * e; y1 = (S8.PY0 + S8.PH) + (H - S8.PY0 - S8.PH) * e

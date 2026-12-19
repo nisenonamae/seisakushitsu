@@ -11,7 +11,7 @@ def _polys(g):
     if not g: return []
     return [g['coordinates']] if g['type'] == 'Polygon' else g['coordinates'] if g['type'] == 'MultiPolygon' else []
 def make(L0, L1, B0, B1, PD):
-    key = hashlib.md5(repr((L0, L1, B0, B1, PD, 6)).encode()).hexdigest()[:10]; fn = f'/tmp/chizu_e_{key}.npy'
+    key = hashlib.md5(repr((L0, L1, B0, B1, PD, 7)).encode()).hexdigest()[:10]; fn = f'/tmp/chizu_e_{key}.npy'
     if os.path.exists(fn): return np.load(fn)
     W, H = int((L1 - L0) * PD * KX), int((B1 - B0) * PD); XY = lambda lo, la: ((lo - L0) * PD * KX, (B1 - la) * PD)
     def mask(file, cond=lambda p: True, holes=True):
@@ -46,14 +46,20 @@ def make(L0, L1, B0, B1, PD):
     cold = L & (lat + (n3 - 0.5) * 9 > 61); im[cold] = TUN; im[cold & (n1 > 0.62)] = (150, 190, 128)
     D = (des > 0) & ~cold; im[D] = DES; im[D & (n2 > 0.7)] = DES2; im[D & (n1 < 0.3)] = DES3
     I = (ice > 0) | (L & (lat + (n3 - 0.5) * 6 > 73)); im[I] = ICE; im[I & (n2 > 0.64)] = ICE2
-    M = (mtn > 0) & ~I; step = PD * 3.0; sz = PD * 1.5
-    for yy in np.arange(step / 2, H, step * 0.8):                                               # 山：小さな三角（上が雪）
+    # 山（作り手・2026-12-19「山だけなんか違和感がある。山に注目して再度作って」）：とがった小さな三角をばらまくのをやめた。
+    #   山地そのものを、野や砂漠と同じ「まだらの色の面」（赤茶）で塗り、その上に、低くて幅の広い峰をまばらに置く（上はうすい桃色の雪）
+    M = (cv2.dilate(mtn, ell(0.5)) > 0) & L & ~I; MB1, MB2, MB3 = (58, 88, 172), (78, 116, 200), (46, 62, 138); n4 = noise(2.0)
+    im[M] = MB1; im[M & (n4 > 0.62)] = MB2; im[M & (n1 < 0.34)] = MB3
+    Mi = cv2.erode(M.astype(np.uint8), ell(0.9)) > 0; step = PD * 4.6; sz = PD * 1.9
+    for yy in np.arange(step / 2, H, step * 0.62):
         for xx in np.arange(step / 2, W, step):
-            x, y = int(xx + rng.uniform(-.3, .3) * step), int(yy + rng.uniform(-.25, .25) * step)
-            if not (0 <= x < W and 0 <= y < H and M[y, x]): continue
-            s = sz * rng.uniform(0.8, 1.25); tri = np.array([(x - s, y + s * 0.6), (x, y - s * 0.75), (x + s, y + s * 0.6)], np.int32)
-            cv2.fillPoly(im, [tri], MTN, cv2.LINE_AA); cv2.fillPoly(im, [np.array([(x, y - s * 0.75), (x + s, y + s * 0.6), (x + s * 0.15, y + s * 0.6)], np.int32)], MTN2, cv2.LINE_AA)
-            cv2.fillPoly(im, [np.array([(x - s * 0.36, y - s * 0.27), (x, y - s * 0.75), (x + s * 0.36, y - s * 0.27), (x + s * 0.12, y - s * 0.4), (x - s * 0.1, y - s * 0.22)], np.int32)], SNOW, cv2.LINE_AA)
+            x, y = int(xx + rng.uniform(-.4, .4) * step), int(yy + rng.uniform(-.2, .2) * step)
+            if not (0 <= x < W and 0 <= y < H and Mi[y, x]): continue
+            s = sz * rng.uniform(0.8, 1.3); hgt = s * rng.uniform(0.62, 0.8); px = x + s * rng.uniform(-0.18, 0.18); top = (px, y - hgt); bl, br = (x - s, y + s * 0.3), (x + s, y + s * 0.3)
+            cv2.fillPoly(im, [np.array([bl, top, br], np.int32)], (40, 48, 112), cv2.LINE_AA)                                  # 影の側
+            cv2.fillPoly(im, [np.array([bl, top, (px + s * 0.12, y + s * 0.3)], np.int32)], (64, 78, 158), cv2.LINE_AA)        # 日の当たる側
+            f = 0.42; pl = (top[0] + (bl[0] - top[0]) * f, top[1] + (bl[1] - top[1]) * f); pr = (top[0] + (br[0] - top[0]) * f, top[1] + (br[1] - top[1]) * f)
+            cv2.fillPoly(im, [np.array([pl, top, pr, (px + s * 0.2, pr[1] - hgt * 0.1), (px + s * 0.02, pr[1] + hgt * 0.06), (px - s * 0.2, pl[1] - hgt * 0.08)], np.int32)], (236, 222, 250), cv2.LINE_AA)
     rim = L & (cv2.erode(land, ell(0.34)) == 0); im[rim] = RIMC                                 # 陸のふち
     im[~L & (cv2.dilate(land, ell(0.5)) == 0) & (cv2.dilate(land, ell(2.9)) == 0) & (noise(3.0) > 0.86) & (np.abs((np.arange(H)[:, None] % int(PD * 2.2)) - PD) < PD * 0.12)] = H3   # 海の小さな波の線
     im = cv2.GaussianBlur(im, (0, 0), 0.8); np.save(fn, im); return im

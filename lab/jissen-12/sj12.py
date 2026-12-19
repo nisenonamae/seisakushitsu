@@ -13,7 +13,7 @@ from zenza3 import seg, smooth
 W, H, FPS = 1920, 1080, 30
 N = json.load(open('/tmp/narr_vv/sj12_yukkuri.json'))['all']; LEAD = 0.5
 M = {w: LEAD + v for w, v in N['marks'].items()}
-T_DV = M['ついて'] + 0.55; T_END = T_DV + 3.0                      # 飛びこむ時刻／草むらで3秒
+T_DV = M['ついて'] + 0.55; T_END = T_DV + 1.9                      # 飛びこむ時刻／草むらで3秒
 L0, L1, B0, B1, PD = 100.0, 180.0, 12.0, 64.0, 30.0; KX = S8.KX
 def XY(lon, lat): return ((lon - L0) * PD * KX, (B1 - lat) * PD)
 ART = S8.CE_.make(L0, L1, B0, B1, PD)
@@ -47,10 +47,12 @@ def yoru(t):
     fl = seg(v, 0.55, 1.0) ** 2
     if fl > 0: im = cv2.addWeighted(im, 1 - fl, np.full_like(im, 255), fl, 0)
     return im
-def kusa(u):
-    z = 1.42 - 0.3 * smooth(seg(u, 0, 2.4)); cx, cy = 1190 - 170 * smooth(seg(u, 0, 2.4)), 660 - 90 * smooth(seg(u, 0, 2.4))
+KZ0, KC0 = 2.5, (384.0, 640.0)                                    # 草むらに降りた所（鳥はまだ画面の外。次の sj13 がここから始まる）
+def kusa_view(z, cx, cy, img=None):
     cx = min(max(cx, W / 2 / z), W - W / 2 / z); cy = min(max(cy, H / 2 / z), H - H / 2 / z)
-    im = cv2.warpAffine(KUSA, np.float32([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    return cv2.warpAffine(KUSA if img is None else img, np.float32([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+def kusa(u):
+    im = kusa_view(KZ0 + 0.7 * (1 - smooth(seg(u, 0, 1.7))), *KC0)
     fl = 1 - seg(u, 0, 0.35)
     if fl > 0: im = cv2.addWeighted(im, 1 - fl, np.full_like(im, 255), fl, 0)
     return im
