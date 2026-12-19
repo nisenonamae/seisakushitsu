@@ -28,8 +28,21 @@ def _anc(sp):                                                         # 足も�
 ANC = [_anc(s) for s in CE]
 KS = 0.66                                                             # シートの絵 → 野原の絵の大きさ
 X0, Y0 = 700.0, 872.0; HOLE = (1424.0, 790.0); PM = (1405.0, 886.0)   # 走る道すじ：手前を右へ → 穴の前で奥へ曲がる
+# なめらかな変身：コマとコマの間を、形の「ふちからの距離」を混ぜてつなぐ（輪郭が少しずつ動く）。色は溶かす
+MCW, MCH = 440, 400; MANC = (220.0, 384.0)
+def _prep(i):
+    o, a_ = CE[i][:2]; Mx = np.float32([[1, 0, MANC[0] - ANC[i][0]], [0, 1, MANC[1] - ANC[i][1]]])
+    A = cv2.warpAffine(a_, Mx, (MCW, MCH)); O = cv2.warpAffine(o, Mx, (MCW, MCH)); m = (A > 0.5).astype(np.uint8)
+    sd = cv2.distanceTransform(m, cv2.DIST_L2, 5) - cv2.distanceTransform(1 - m, cv2.DIST_L2, 5)
+    _, lab = cv2.distanceTransformWithLabels(1 - m, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+    idx = np.zeros(lab.max() + 1, np.int64); idx[lab[m == 1]] = np.flatnonzero(m.ravel() == 1)
+    return sd.astype(np.float32), O.reshape(-1, 3)[idx[lab]].astype(np.float32)   # 距離の場・外まで塗りのばした色
+MOR = {i: _prep(i) for i in range(1, 8)}
+def henshin(p):
+    i = min(int(p), 6); f = min(max(p - i, 0.0), 1.0); (s0, c0), (s1, c1) = MOR[i], MOR[i + 1]
+    sd = s0 * (1 - f) + s1 * f; return (np.clip(c0 * (1 - f) + c1 * f, 0, 255).astype(np.uint8), np.clip(sd * 0.8 + 0.5, 0, 1))
 SW = [M['ネズミに'] - 0.02 + 0.25 * i for i in range(5)]               # 変身のコマを送る時刻（コマ 2→3→4→5→6→7）
-T_SHV = M['冬のあいだ'] + 0.45; T_BIK = SW[-1] + 0.4; T_R0 = M['と言う人'] + 0.1; T_R1 = T_R0 + 1.05
+T_SHV = M['冬のあいだ'] + 0.45; T_M0 = M['ネズミに'] - 0.25; T_M1 = SW[-1] + 0.45; T_BIK = T_M1 + 0.2; T_R0 = M['と言う人'] + 0.1; T_R1 = T_R0 + 1.05
 CAM = [(T_IN - 1.2, 770, 690, 1.9), (M['ネズミに'], 745, 730, 2.3), (T_R0, 760, 735, 2.4), (T_R1 - 0.1, 1215, 700, 1.95), (T_END + 0.6, 1240, 692, 1.88)]
 _ct = [k[0] for k in CAM]; _c = [_P(_ct, [k[i] for k in CAM]) for i in (1, 2)]; _cz = _P(_ct, [math.log(k[3]) for k in CAM])
 rng = np.random.RandomState(5); FLK = [(rng.uniform(0, BW), rng.uniform(0, BH), rng.uniform(22, 48), rng.uniform(1.6, 3.6), rng.uniform(0, 6.28)) for _ in range(70)]
@@ -39,29 +52,20 @@ def field(t):
     Mx = np.array([[Z, 0, -vx * Z], [0, Z, -vy * Z]], np.float32)
     fr = cv2.warpAffine(BG, Mx, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
     S = lambda x, y: ((x - vx) * Z, (y - vy) * Z)
-    # --- 主役 ---
-    x, y, sc, al, hop = X0, Y0, 1.0, 1.0, 0.0; pr = None
+    # --- 主役 ---（2版：作り手・2026-12-19「もっとぬるぬるっと。跳ねるやつをやめて」→ 跳ねない。形は少しずつ変わり、色は溶ける）
+    x, y, sc, al = X0, Y0, 1.0, 1.0; sp, anc = None, None
     if t < T_SHV: i = 0
-    elif t < SW[0]: i = 1; x += 1.6 * math.sin(t * 52)                 # 寒さでふるえる
-    elif t < T_BIK:
-        j = max(k for k in range(5) if t >= SW[k]); i = 2 + j; u = (t - SW[j]) / 0.25
-        hop = 13 * math.sin(math.pi * min(u / 0.8, 1)); 
-        if u < 0.35: pr = (i - 1, u / 0.35)
-    elif t < T_R0: i = 7; hop = 9 * math.sin(math.pi * seg(t, T_BIK, T_BIK + 0.18))
+    elif t < T_M0: i = 1; x += 1.6 * math.sin(t * 52) * (1 - seg(t, T_M0 - 0.3, T_M0))   # 寒さでふるえる
+    elif t < T_M1: sp, anc = henshin(1 + 5 * smooth(seg(t, T_M0, T_M1)) ), MANC
+    elif t < T_R0: sp, anc = henshin(6 + smooth(seg(t, T_BIK, T_BIK + 0.35))), MANC
     else:
         u = seg(t, T_R0, T_R1); d = u ** 1.6; x = (1 - d) ** 2 * X0 + 2 * d * (1 - d) * PM[0] + d * d * HOLE[0]; y = (1 - d) ** 2 * Y0 + 2 * d * (1 - d) * PM[1] + d * d * HOLE[1]
         sc = 1 - 0.5 * d ** 2.2; i = 8 + int(d * 17) % 4; al = 1 - seg(d, 0.93, 1.0)
+    if sp is None: sp, anc = CE[i][:2], ANC[i]
     sx, sy = S(x, y)
     if al > 0:
-        shadow(fr, sx, sy + 2 * Z, 46 * KS * Z * sc * 1.6, 7 * KS * Z * sc * 1.6, 0.3 * al * (1 - hop / 40), col=(150, 105, 125))
-        if pr: put(fr, CE[pr[0]][:2], sx, sy - hop * Z, KS * sc * Z, anchor=ANC[pr[0]], alpha=1 - pr[1])
-        put(fr, CE[i][:2], sx, sy - hop * Z, KS * sc * Z, anchor=ANC[i], alpha=al if not pr else pr[1])
-    for j in range(5):                                                # 変わるたびに、小さな光のつぶが散る
-        u = (t - SW[j]) / 0.3
-        if 0 <= u < 1:
-            for q in range(6):
-                an = q * 1.047 + j * 0.5; r = (26 + 30 * u) * Z; px, py = sx + r * math.cos(an), sy - 34 * Z - hop * Z + r * math.sin(an) * 0.8
-                ov = fr.copy(); cv2.circle(ov, (int(px), int(py)), max(int(3.2 * Z * (1 - u * 0.6)), 1), (215, 240, 255), -1, cv2.LINE_AA); cv2.addWeighted(ov, 1 - u, fr, u, 0, fr)
+        shadow(fr, sx, sy + 2 * Z, 46 * KS * Z * sc * 1.6, 7 * KS * Z * sc * 1.6, 0.3 * al, col=(150, 105, 125))
+        put(fr, sp, sx, sy, KS * sc * Z, anchor=anc, alpha=al)
     # --- 雪 ---
     ov = fr.copy()
     for fx, fy, v, r, ph in FLK:

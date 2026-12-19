@@ -55,7 +55,7 @@ def frame(t):
     cx, cy = XY(lon, lat); A = np.array([[k, 0, pcx - cx * k], [0, k, pcy - cy * k]], np.float32)
     wp = lambda m: cv2.warpAffine(m, A, (W, H), flags=cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0).astype(np.float32)[..., None] / 255
     land, afr = wp(LAND), wp(AFR)
-    im = S8.SEA * (1 - land) + S8.CL * land; im = im * (1 - afr) + S8.CA * afr; im = np.clip(im, 0, 255).astype(np.uint8)
+    im = S8.nuri(land, XY, A); im = im * (1 - afr * 0.9) + S8.CA * afr * 0.9; im = np.clip(im, 0, 255).astype(np.uint8)
     P = lambda lon_, lat_: (XY(lon_, lat_)[0] * k + A[0, 2], XY(lon_, lat_)[1] * k + A[1, 2])
     for line in S8.NILE: cv2.polylines(im, [np.array([P(*p) for p in line], np.float32).round().astype(np.int32)], False, S8.CN.tolist(), max(int(5 * s / 17), 3), cv2.LINE_AA)
     ux, uy = P(*UP); pul = 1 + 0.08 * math.sin((t + 3) * 3.2); rr = 5.2 * s * pul; ra = 1 - 0.6 * smooth(seg(t, T_GO, T_GO + 0.8))

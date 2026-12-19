@@ -114,13 +114,33 @@ def bird(fr, sp, anc, x, y, sc, neck, rot=0, alpha=1.0, sy=1.0, kk=1.0, turn=Non
     ang = math.degrees(math.atan2(dy, dx)) + (YTURN if turn is None else turn) + rot
     put(fr, YARI, px, py, YK * sc * kk, anchor=YPIV, rot=ang - 180, alpha=alpha, sy=max(1.0, 3.4 / (14 * YK * sc)))   # 小さく映るときも、棒が線1本ぶんは見える太さに
     put(fr, sp, x, y, sc, anchor=anc, rot=rot, alpha=alpha, sy=sy)
-T_B0 = MB['1羽の'] - 0.3; T_TD = MB['降りて'] + 0.3
-PTS = [(1700, 118), (1580, 165), (1390, 250), (1230, 375), (1110, 520), (1040, 640), PEND]
-PP, PL = catmull(PTS); SCS = [(0, 0.14), (0.25, 0.2), (0.5, 0.3), (0.75, 0.45), (0.92, 0.57), (1, SC1)]
-_d = np.linspace(0, 1, 2001); _sc = np.interp(_d, [a for a, _ in SCS], [b for _, b in SCS]); _vm = np.interp(_d, [0, 0.7, 0.93, 1], [10, 9, 5.5, 2.5])
-_tt = np.concatenate([[0], np.cumsum(1 / ((_sc ** 0.55 * _vm)[:-1]))]); _tt = _tt / _tt[-1] * (T_TD - T_B0)      # 進み具合 → 時刻（速さ＝大きさ×現実の速さ）
-FLAPS = [(0, 1.5), (2.35, 3.5), (4.2, 4.75)]                           # 羽ばたく区間（あとは翼を広げて滑る）
-HZ = 2.5
+# --- 飛んでくる道すじ 2版（作り手・2026-12-19「本物の鳥が飛んでるように見えない」）---
+#   前：画面の上で線を引いて、大きさを道のりで決めていた → 近づき方が現実とちがう（遠いのに速く大きくなる・近いのにゆっくり）
+#   今：奥行きのある空間（横 X・高さ Y・奥行き z。単位は m）をほぼ一定の速さ 10 m/秒で飛ばし、それを遠近法で画面に映す。
+#       遠いうちは小さくゆっくり、近づくほど急に大きく速くなる。まず横へ飛んでから、こちらへ回りこんで降りる。降りる手前で 3 m/秒まで落とす
+T_TD = MB['降りて'] + 0.3; HY, CX0 = 545.0, 836.0; Z1 = 12.0; PPM1 = 300.0 * SC1; HC = (LP[1] - HY) / PPM1
+X1, Y1 = (PEND[0] - CX0) / PPM1, HC - (PEND[1] - HY) / PPM1
+def _traj(z0):
+    p0 = PPM1 * Z1 / z0; Xs, Ys = (1705 - CX0) / p0, HC - (150 - HY) / p0; s_ = np.linspace(0, 1, 1601)
+    X = Xs + (X1 - Xs) * (1 - (1 - s_) ** 1.6); Y = Y1 + (Ys - Y1) * (1 - (3 * s_ ** 2 - 2 * s_ ** 3)); z = z0 + (Z1 - z0) * s_ ** 1.15
+    L = np.concatenate([[0], np.cumsum(np.sqrt(np.diff(X) ** 2 + np.diff(Y) ** 2 + np.diff(z) ** 2))])
+    v = np.minimum(10.0, np.sqrt(3.0 ** 2 + 2 * 3.0 * (L[-1] - L))); tt = np.concatenate([[0], np.cumsum(np.diff(L) / ((v[:-1] + v[1:]) / 2))])
+    return tt, X, Y, z
+_want = T_TD - (MB['1羽の'] - 0.35); _lo, _hi = 20.0, 200.0
+for _ in range(40):
+    _z0 = (_lo + _hi) / 2
+    if _traj(_z0)[0][-1] < _want: _lo = _z0
+    else: _hi = _z0
+TR = _traj(_z0); T_FL = float(TR[0][-1]); T_B0 = T_TD - T_FL
+def fly_at(u):
+    X, Y, z = (float(np.interp(u, TR[0], TR[k])) for k in (1, 2, 3)); ppm = PPM1 * Z1 / z
+    return CX0 + X * ppm, HY + (HC - Y) * ppm, SC1 * Z1 / z, Y
+HZ = 2.3; FLAPS = [(0.0, 0.26), (0.33, 0.58)]                         # 羽ばたく区間（全体の割合）。あいだは翼を広げて滑る。0.58 からは降りる滑空
+def _eye(sp):
+    o, a_ = sp; m = (o.astype(int).sum(axis=2) < 150) & (a_ > 0.8); m[:, o.shape[1] // 2:] = False; ys, xs = np.where(m)
+    return (float(xs.mean()), float(ys.mean())) if len(xs) > 3 else None
+_ev = [_eye(s_) for s_ in FLP]; _dv = np.mean([(FA[i][0] - e[0], FA[i][1] - e[1]) for i, e in enumerate(_ev) if e], axis=0)
+FA = [((e[0] + _dv[0], e[1] + _dv[1]) if e else FA[i]) for i, e in enumerate(_ev)]     # 置く基準は「目」から一定（コマごとに体がずれない）
 LSEQ = [(-0.62, 0), (-0.42, 1), (-0.2, 2), (0.0, 3), (0.16, 4), (0.34, 5), (0.54, 6), (1.3, 7), (1.9, 6)]   # 着地のコマ（降りる瞬間＝0）
 def stork(fr, t, S, z):
     if t < T_B0: return
@@ -132,17 +152,16 @@ def stork(fr, t, S, z):
         sx, sy = S(*LP); br = 1 + 0.012 * math.sin(t * 2.2)
         shadow(fr, sx - 4 * z, sy + 3 * z, 70 * SC1 * z, 10 * SC1 * z, 0.3, col=(60, 110, 90))
         bird(fr, LND[li], LA_[li], sx, sy, SC1 * z, LNECK[li], sy=br if li >= 6 else 1.0); return
-    d = float(np.interp(u, _tt, _d)); i = min(int(np.searchsorted(PL, d * PL[-1])), len(PP) - 1); p = PP[i]
-    j, k = min(i + 30, len(PP) - 1), max(i - 30, 0); tg = PP[j] - PP[k]; th = math.degrees(math.atan2(tg[1], tg[0])); rot = max(-22, min(22, ((th - 180) + 180) % 360 - 180))
-    sc = float(np.interp(d, [a for a, _ in SCS], [b for _, b in SCS])); sx, sy = S(*p)
-    hgt = LP[1] - 60 * sc / SC1 - p[1]
-    if hgt < 260:                                                      # 地面が近づくと、草の上に影が見えてくる
-        gx, gy = S(p[0], LP[1]); shadow(fr, gx, gy + 3 * z, 70 * sc * z, 10 * sc * z, 0.3 * (1 - hgt / 260), col=(60, 110, 90))
+    uu = min(u, T_FL); px, py, sc, hgt = fly_at(uu); qx, qy, _, _ = fly_at(max(uu - 0.12, 0)); rx, ry, _, _ = fly_at(min(uu + 0.12, T_FL))
+    th = math.degrees(math.atan2(ry - qy, rx - qx)); rot = max(-13, min(13, (((th - 180) + 180) % 360 - 180) * 0.6)); sx, sy = S(px, py)
+    if hgt < 4.5:                                                      # 地面が近づくと、草の上に影が見えてくる
+        gx, gy = S(px, HY + HC * PPM1 * sc / SC1); shadow(fr, gx, gy + 3 * z, 70 * sc * z, 10 * sc * z, 0.3 * (1 - hgt / 4.5), col=(60, 110, 90))
     if li is not None: bird(fr, LND[li], LA_[li], sx, sy, sc * z, LNECK[li], rot=rot * 0.3); return
-    fl = any(a <= u < b for a, b in FLAPS)
-    c = int(u * HZ * 12) % 12 if fl else 3                             # 滑るときは、翼を水平に広げたコマ
-    lift = -5 * sc * z * math.sin(2 * math.pi * (c - 1) / 12) if fl else 0
-    bird(fr, FLP[c], FA[c], sx, sy + lift, sc * z, FNECK[c], rot=rot, alpha=min(u * 3, 1))
+    f = u / T_FL; fl = any(a <= f < b for a, b in FLAPS)
+    if fl:
+        c = int(u * HZ * 12) % 12; lift = -6 * sc * z * math.sin(2 * math.pi * (c - 1) / 12)     # 打ちおろしで体が少し浮く
+    else: c = 3; lift = 2.5 * sc * z * math.sin(u * 2.4); rot += 1.6 * math.sin(u * 1.7)           # 滑空：翼を水平に広げ、ゆっくり揺れる
+    bird(fr, FLP[c], FA[c], sx, sy + lift, sc * z, FNECK[c], rot=rot)
 FC = [(T_WIN, 836, 470, SO_OUT), (T_B0 + 1.5, 900, 470, 1.2), (T_TD, 985, 600, 1.45), (T_END + 0.5, 975, 610, 1.5)]
 _ft = [k[0] for k in FC]; _f = [_P(_ft, [k[i] for k in FC]) for i in (1, 2, 3)]
 def field(t):

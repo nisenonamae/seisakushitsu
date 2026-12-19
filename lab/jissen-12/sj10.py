@@ -115,12 +115,12 @@ def chizu(t):
     tt = min(max(t, _kt[0]), _kt[-1]); lon, lat = float(_kc[0](tt)), float(_kc[1](tt)); s = math.exp(float(_kc[2](tt))); k = s / GPD
     cx, cy = GXY(lon, lat); A = np.array([[k, 0, W / 2 - cx * k], [0, k, H / 2 - cy * k]], np.float32)
     land = cv2.warpAffine(LAND10, A, (W, H), flags=cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0).astype(np.float32)[..., None] / 255
-    im = np.clip(S8.SEA * (1 - land) + S8.CL * land, 0, 255).astype(np.uint8)
+    im = np.clip(S8.nuri(land, GXY, A), 0, 255).astype(np.uint8)
     g = seg(t, T_D0, T_D1); nd = g * ND
     for i in range(ND):
         if i > nd: break
         a = min(nd - i, 1.0); p = TP[int(i / (ND - 1) * (len(TP) - 1))] * k + np.array([A[0, 2], A[1, 2]]); r = max(9 * s / 14, 6) * (a + 0.4 * math.sin(a * math.pi))
-        cv2.circle(im, (int(p[0]), int(p[1])), int(r + 4), (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(im, (int(p[0]), int(p[1])), int(r), (150, 128, 36), -1, cv2.LINE_AA)
+        cv2.circle(im, (int(p[0]), int(p[1])), int(r + 4), (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(im, (int(p[0]), int(p[1])), int(r), (90, 220, 255), -1, cv2.LINE_AA)
     p0 = TP[0] * k + np.array([A[0, 2], A[1, 2]]); put(im, TB, p0[0], p0[1] - 14, 0.16 * (s / 14) ** 0.5, anchor=FEET)
     return im
 import sj09b as S9B

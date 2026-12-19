@@ -32,7 +32,7 @@ def chizu(t):
         g = seg(t, T_F0 + 0.13 * i, T_F1 - 0.5 + 0.08 * i); d = smooth(g) * 0.5 + g * 0.5; n = int(d * (len(pts) - 1))
         if n > 1:
             for j in range(0, n, 9):
-                a = pts[j]; cv2.circle(im, (int(a[0]), int(a[1])), 7, (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(im, (int(a[0]), int(a[1])), 4, (110, 60, 90), -1, cv2.LINE_AA)
+                a = pts[j]; cv2.circle(im, (int(a[0]), int(a[1])), 7, (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(im, (int(a[0]), int(a[1])), 4, (90, 220, 255), -1, cv2.LINE_AA)
         if 0 < g < 1 or (g >= 1 and t < T_F1 + 0.2):
             for b in range(3):
                 jb = n - b * 22
