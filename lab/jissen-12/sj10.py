@@ -82,7 +82,7 @@ def nohara(t):
         sc = KS * z; al = smooth(seg(g, 0.75, 1.0)); br = 1 + 0.012 * math.sin(t * 2.4)
         sp = TB2 if any(0 <= t - b < 0.13 for b in BLINK) else TB
         put(fr, sp, px, py + 2, sc, anchor=FEET, alpha=al, sy=br)
-        if t >= T_KEI:                                                  # 記録計が背中にぽんと付く
+        if False:
             a = seg(t, T_KEI, T_KEI + 0.3); pop = a * (1 + 0.35 * math.sin(a * math.pi)); kk = 150.0 / KEI[0].shape[1] * sc
             bx, by = px + (BACK[0] - FEET[0]) * sc, py + 2 + (BACK[1] - FEET[1]) * sc * br
             put(fr, KEI, bx - 4 * sc, by - 6 * sc - (1 - a) * 60, kk * pop, rot=-38)
@@ -121,16 +121,28 @@ def chizu(t):
     for i in range(ND):
         if i > nd: break
         a = min(nd - i, 1.0); p = TP[int(i / (ND - 1) * (len(TP) - 1))] * k + np.array([A[0, 2], A[1, 2]]); r = max(9 * s / 14, 6) * (a + 0.4 * math.sin(a * math.pi))
-        cv2.circle(im, (int(p[0]), int(p[1])), int(r + 4), (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(im, (int(p[0]), int(p[1])), int(r), (70, 50, 235), -1, cv2.LINE_AA)
+        S8.SH.dot(im, p[0], p[1], r, (120, 235, 255))
     p0 = TP[0] * k + np.array([A[0, 2], A[1, 2]]); put(im, TB, p0[0], p0[1] - 14, 0.16 * (s / 14) ** 0.5, anchor=FEET)
     return im
 import sj09b as S9B
 MAP_END = S9B.frame(S9B.T_END - 0.04)                                   # 前の場面（はく製）の終わりの絵
 TXB = M['どこを'] - 0.2
+GEO = load(AI + 'sj10_geo.png'); T_G0 = M['1グラム'] - 0.75              # 実物どおりに描かせた記録計の大写し（作り手・2026-12-19「ちゃんと現実みたいな感じに。拡大して詳細がわかるように」）
+def geo(t):
+    g = smooth(seg(t, T_G0, TXB + 0.4)); z = 1.16 + 0.75 * g; cx, cy = 836 + (770 - 836) * g, 470 + (500 - 470) * g
+    fr = cv2.warpAffine(GEO, np.float32([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    w = seg(t, M['記録計'] - 0.1, M['記録計'] + 0.7)
+    if 0 < w < 1:                                                      # 記録計の上を光がすべる
+        xs = np.arange(W, dtype=np.float32)[None, :] + np.arange(H, dtype=np.float32)[:, None] * 0.4; band = np.exp(-((xs - (500 + 1300 * w)) / 60) ** 2)
+        dx, dy = (770 - cx) * z + W / 2, (505 - cy) * z + H / 2; mk = np.zeros((H, W), np.float32); cv2.ellipse(mk, (int(dx), int(dy)), (int(150 * z), int(70 * z)), 0, 0, 360, 1.0, -1); mk = cv2.GaussianBlur(mk, (0, 0), 20)
+        g2 = (band * mk * 0.6)[..., None]; fr = (fr * (1 - g2) + 255 * g2).astype(np.uint8)
+    return fr
 def frame(t):
     if t < 0.5: k = smooth(seg(t, 0.0, 0.5)); return cv2.addWeighted(MAP_END, 1 - k, nohara(t), k, 0)
-    if t < TXB: return nohara(t)
-    if t < TXB + 0.35: k = smooth(seg(t, TXB, TXB + 0.35)); return cv2.addWeighted(nohara(t), 1 - k, chizu(t), k, 0)
+    if t < T_G0: return nohara(t)
+    if t < T_G0 + 0.4: k = smooth(seg(t, T_G0, T_G0 + 0.4)); return cv2.addWeighted(nohara(t), 1 - k, geo(t), k, 0)
+    if t < TXB: return geo(t)
+    if t < TXB + 0.35: k = smooth(seg(t, TXB, TXB + 0.35)); return cv2.addWeighted(geo(t), 1 - k, chizu(t), k, 0)
     if t < T_S0: return chizu(t)
     if t < T_S0 + 0.3: k = smooth(seg(t, T_S0, T_S0 + 0.3)); return cv2.addWeighted(chizu(t), 1 - k, tenbin(t), k, 0)
     return tenbin(t)

@@ -45,27 +45,51 @@ def chizu(t):
             p = pts[j] * k + np.array([A[0, 2], A[1, 2]]); a = min((n - j) / 18, 1.0)
             cv2.circle(im, (int(p[0]), int(p[1])), int((r + 3) * a), (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(im, (int(p[0]), int(p[1])), int(r * a), col, -1, cv2.LINE_AA)
     return im
-# ---- 3枚の絵 ----
-_o, _a = keyG(load(AI + 'sj11_3mai.png')); PAN = sorted(comps(_o, _a, minA=50000), key=lambda s: 0)[:3]
-PT = [M['10日間'] - 0.15, M['飛ぶ前に'] - 0.15, M['渡るのを'] - 0.15]; T_DK = M['変わって'] + 0.3
-SR = S9.SR
+# ---- 3つの世界へ飛びこむ（作り手・2026-12-19「kurzgesagt の旅動画は、惑星から惑星に移ったり別の世界に行ったりインパクトが大きい。この説明だとインパクトとワクワク感が足りない」）----
+#   カードを並べるのをやめる。地図の1点へ急に寄って、白く光って、画面いっぱいの「別の世界」に出る。それを3回（大洋のまん中 → 鳥の体の中 → 夕焼けの空）
+UMI, NAKA, MURE = (load(AI + n) for n in ('sj11_umi.png', 'sj11_naka.png', 'sj11_mure.png'))
+PT = [M['10日間'] - 0.25, M['飛ぶ前に'] - 0.25, M['渡るのを'] - 0.25]; T_DK = M['変わって'] + 0.3
+DIVE = [(165.0, 22.0), (122.0, 36.0), (-5.0, 39.5)]                      # 飛びこむ先：太平洋のまん中／黄海／スペイン
+def _warp(img, z, cx, cy): return cv2.warpAffine(img, np.float32([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+def w_umi(u):                                                          # 昼と夜が何度もめぐる。鳥はずっと飛んでいる
+    z = 1.34 - 0.16 * smooth(seg(u, 0, 2.6)); im = _warp(UMI, z, 760 + 26 * u, 470 + 6 * math.sin(u * 2.2)).astype(np.float32)
+    ph = 0.12 + u * 1.25; n = min(max(0.5 - 1.6 * math.sin(ph * 2 * math.pi), 0), 1)   # 0＝昼・1＝夜
+    im = im * (1 - 0.74 * n) + np.array((92, 34, 30), np.float32) * 0.74 * n
+    a = ph * 2 * math.pi; sx, sy = 960 - 1180 * math.cos(a), 640 - 560 * math.sin(a); mx, my = 960 + 1180 * math.cos(a), 640 + 560 * math.sin(a)
+    im = np.clip(im, 0, 255).astype(np.uint8)
+    if sy < 650: cv2.circle(im, (int(sx), int(sy)), 62, (120, 225, 255), -1, cv2.LINE_AA)
+    if my < 650: cv2.circle(im, (int(mx), int(my)), 50, (226, 240, 250), -1, cv2.LINE_AA); cv2.circle(im, (int(mx + 22), int(my - 10)), 44, tuple(int(v) for v in im[max(int(my) - 120, 0), int(min(max(mx, 0), W - 1))]), -1, cv2.LINE_AA)
+    if n > 0.5:
+        for i in range(40): cv2.circle(im, ((i * 397) % W, (i * 173) % 560), 2, (240, 240, 250), -1, cv2.LINE_AA)
+    return im
+def w_naka(u):                                                         # 脂肪の洞くつの奥、小さな胃腸へ
+    g = smooth(seg(u, 0, 2.3)); z = 1.2 + 1.5 * g ** 1.6; return _warp(NAKA, z, 836 + 4 * math.sin(u * 3), 470 + 26 * g)
+def w_mure(u):                                                         # 飛び去る群れ → 巣に残った1羽
+    g = smooth(seg(u, 0.1, 2.2)); z = 1.9 - 0.72 * g; return _warp(MURE, z, 1180 - 330 * g, 300 + 160 * g)
+WFN = [w_umi, w_naka, w_mure]
 def frame(t):
+    i = max([j for j in range(3) if t >= PT[j]] or [-1])
+    if i >= 0 and t >= PT[i]:
+        u = t - PT[i]; fr = WFN[i](u); fl = 1 - seg(u, 0, 0.3)                  # 別の世界に出る（白い光が引いていく）
+        if fl > 0: fr = cv2.addWeighted(fr, 1 - fl, np.full_like(fr, 255), fl, 0)
+        if i < 2:
+            v = seg(t, PT[i + 1] - 0.4, PT[i + 1])                       # 次の世界へ：ぐっと寄って白く光る
+            if v > 0: z = 1 + 2.2 * v ** 2.4; fr = cv2.warpAffine(fr, np.float32([[z, 0, W / 2 * (1 - z)], [0, z, H / 2 * (1 - z)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); fr = cv2.addWeighted(fr, 1 - v ** 2, np.full_like(fr, 255), v ** 2, 0)
+        return fr
     im = chizu(t)
-    t0 = M['月へ行く'] - 0.1; tx = M['よほど'] + 0.05                     # 月の影絵
+    t0 = M['月へ行く'] - 0.1; tx = M['よほど'] + 0.05                     # 月の影絵（空想のしるし）
     if t0 <= t < tx + 1.2:
         a = seg(t, t0, t0 + 0.25); sc = 0.8 * (a + 0.18 * math.sin(a * math.pi)); f = seg(t, tx, tx + 0.9); y = 330 + 1000 * f ** 2; o, m = S9.DISC[1]
         if f > 0: o = cv2.addWeighted(o, 1 - 0.55 * min(f * 4, 1), np.full_like(o, (150, 140, 150)), 0.55 * min(f * 4, 1), 0)
         cv2.circle(im, (360, int(y)), int(SR * sc + 10), (76, 37, 67), -1, cv2.LINE_AA); put(im, (o, m), 360, y, sc, rot=10 * f * 3)
-    d = smooth(seg(t, T_DK, T_DK + 0.6))
-    if d > 0: im = cv2.addWeighted(im, 1 - 0.62 * d, np.full_like(im, (70, 34, 62)), 0.62 * d, 0)
-    for i, sp in enumerate(PAN):
-        if t < PT[i]: continue
-        a = seg(t, PT[i], PT[i] + 0.4); e = 1 - (1 - a) ** 3; sc = (0.9 + 0.1 * e + 0.035 * math.sin(a * math.pi)) * (1 + 0.012 * seg(t, PT[i], T_END))
-        x = 960 + (i - 1) * 598; y = 545 + (1 - e) * 260 + 5 * math.sin(t * 1.1 + i * 2)
-        sh = im.copy(); put(sh, (np.full_like(sp[0], (48, 20, 42)), sp[1]), x + 10, y + 16, sc, alpha=e); cv2.addWeighted(sh, 0.5, im, 0.5, 0, im)
-        put(im, sp, x, y, sc, alpha=min(a * 3, 1))
-    if t < 0.4: k = smooth(seg(t, 0, 0.4)); return cv2.addWeighted(PREV, 1 - k, im, k, 0)
+    if t >= PT[0] - 0.55:                                               # 地図の1点へ急に寄って、白く光る
+        i = 0; v = seg(t, PT[0] - 0.55, PT[0]); k = math.exp(float(_kc[2](_kt[-1]))); cx, cy = XY(float(_kc[0](_kt[-1])), float(_kc[1](_kt[-1])))
+        px, py = XY(*DIVE[i]); sx, sy = (px - cx) * k + W / 2, (py - cy) * k + H / 2; z = 1 + 13 * v ** 2.6
+        im = cv2.warpAffine(im, np.float32([[z, 0, W / 2 - (sx + (W / 2 - sx) * 0) * z + (W / 2 - sx) * (1 - v) * 0], [0, z, H / 2 - sy * z]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) if False else cv2.warpAffine(im, np.float32([[z, 0, (sx + (W / 2 - sx) * smooth(v)) - sx * z], [0, z, (sy + (H / 2 - sy) * smooth(v)) - sy * z]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        fl = seg(v, 0.55, 1.0) ** 2; im = cv2.addWeighted(im, 1 - fl, np.full_like(im, 255), fl, 0)
+    if t < 0.4: kk = smooth(seg(t, 0, 0.4)); return cv2.addWeighted(PREV, 1 - kk, im, kk, 0)
     return im
+SR = S9.SR
 PREV = S10.frame(S10.T_END - 0.04)
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj11_v.mp4'

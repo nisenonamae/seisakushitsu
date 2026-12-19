@@ -111,24 +111,24 @@ def frame(t):
     P = lambda lon_, lat_: (XY(lon_, lat_)[0] * k + A[0, 2], XY(lon_, lat_)[1] * k + A[1, 2])
     for line in S8.NILE: cv2.polylines(im, [np.array([P(*p) for p in line], np.float32).round().astype(np.int32)], False, S8.CN.tolist(), max(int(5 * s / 17), 3), cv2.LINE_AA)
     ux, uy = P(*UP); rr = 5.2 * s
-    SH.pin(im, ux, uy, 9.0, col=(60, 170, 255), col2=(40, 130, 235), s=1 - smooth(seg(t, T_ST - 0.25, T_ST)))    # 上流のピン（コウノトリが出たら引っこむ）
+    SH.mark(im, ux, uy, 'ki', 9.0)    # 上流のピン（コウノトリが出たら引っこむ）
     # 道すじの線
     g = seg(t, T_GO, T_AR); d = smooth(g) * 0.3 + g * 0.7; n = int(d * (len(RP) - 1))
     if n > 1:
         pts = (RP[:n + 1] * k + np.array([A[0, 2], A[1, 2]])).round().astype(np.int32)
-        SH.dashes(im, pts, dash=44 * k, gap=30 * k, w=max(int(15 * k), 8))                 # 角の丸い破線（ただの線はやめた）
+        SH.dots(im, pts, step=44 * k, r=max(10 * k, 6))                 # 角の丸い破線（ただの線はやめた）
     dx, dy = P(*DE); ar = smooth(seg(t, T_AR, T_AR + 0.4)); dp = 1 + 0.5 * ar * (1 + 0.25 * math.sin((t - T_AR) * 4))
-    SH.pin(im, dx, dy, 9.0 if t < T_AR else (t - T_AR) + 0.28)          # ドイツのピン（着いたときに はずむ）
+    SH.mark(im, dx, dy, 'ie', 9.0, s=1 + 0.18 * math.exp(-max(t - T_AR, 0) * 5) * math.sin(max(t - T_AR, 0) * 20) * (t > T_AR))          # ドイツのピン（着いたときに はずむ）
     # コウノトリ
     bs = 0.52 * (s / 17) ** 0.5
     if T_ST <= t < T_GO:
         a = seg(t, T_ST, T_ST + 0.3); pop = min(a * 1.15, 1.0) if a < 1 else 1.0; pop = pop * (1 + 0.15 * math.sin(a * math.pi))
         sp, anc = MO.LND[6], MO.LA_[6]; wob = 9 * math.exp(-(t - T_HIT) * 5) * math.sin((t - T_HIT) * 26) if t >= T_HIT else 0
-        if t >= T_HIT: MO.bird(im, sp, anc, ux, uy + rr * 0.45, bs, MO.LNECK[6], rot=wob)
+        if t >= T_HIT: MO.bird(im, sp, anc, ux - 70, uy + 8, bs, MO.LNECK[6], rot=wob)
         else:
-            put(im, sp, ux, uy + rr * 0.45, bs * pop, anchor=anc)
+            put(im, sp, ux - 70, uy + 8, bs * pop, anchor=anc)
             if t >= T_YA:                                              # 槍が左から飛んでくる
-                q = seg(t, T_YA, T_HIT) ** 1.5; (nx, ny) = MO.LNECK[6][0]; tx = ux + (nx - anc[0]) * bs; ty = uy + rr * 0.45 + (ny - anc[1]) * bs
+                q = seg(t, T_YA, T_HIT) ** 1.5; (nx, ny) = MO.LNECK[6][0]; tx = ux - 70 + (nx - anc[0]) * bs; ty = uy + 8 + (ny - anc[1]) * bs
                 put(im, MO.YARI, tx - (1 - q) * 900, ty + (1 - q) * 160, MO.YK * bs, anchor=MO.YPIV, rot=-12, sy=2.2)
     elif t >= T_GO:
         if g < 1:
@@ -143,7 +143,7 @@ def frame(t):
                 MO.bird(im, (sp[0][:, ::-1].copy(), sp[1][:, ::-1].copy()), (w_ - anc[0], anc[1]), p[0], p[1] - 10, bs * 1.2, ((w_ - nx, ny), (-ddx, ddy)), rot=rot, turn=-MO.YTURN)
             elif abs(sx) > 0.08: put(im, sp, p[0], p[1] - 10, bs * 1.2, anchor=anc, rot=rot, sx=sx)
         else:
-            MO.bird(im, MO.LND[6], MO.LA_[6], dx - 62, dy + 6, bs * 1.25, MO.LNECK[6])
+            MO.bird(im, MO.LND[6], MO.LA_[6], dx - 78, dy + 10, bs * 1.25, MO.LNECK[6])
     panels(im, t)
     if e >= 1: return im
     # 窓が広がる（sj08 の終わりから）

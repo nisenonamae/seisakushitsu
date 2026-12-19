@@ -32,7 +32,7 @@ def chizu(t):
         g = seg(t, T_F0 + 0.13 * i, T_F1 - 0.5 + 0.08 * i); d = smooth(g) * 0.5 + g * 0.5; n = int(d * (len(pts) - 1))
         if n > 1:
             for j in range(0, n, 9):
-                a = pts[j]; cv2.circle(im, (int(a[0]), int(a[1])), 7, (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(im, (int(a[0]), int(a[1])), 4, (90, 220, 255), -1, cv2.LINE_AA)
+                a = pts[j]; S9.SH.dot(im, a[0], a[1], 4, (120, 235, 255))
         if 0 < g < 1 or (g >= 1 and t < T_F1 + 0.2):
             for b in range(3):
                 jb = n - b * 22
@@ -43,7 +43,7 @@ def chizu(t):
     if 0 < r < 1:                                                      # 破線の上を、明るいすじが走る
         j = int(smooth(r) * (len(RPS) - 1)); q = RPS[max(j - 70, 0):j + 1].round().astype(np.int32)
         if len(q) > 1: ov = im.copy(); cv2.polylines(ov, [q], False, (255, 255, 255), 20, cv2.LINE_AA); cv2.addWeighted(ov, 0.85, im, 0.15, 0, im)
-    dx, dy = P(*S9.DE); S9.SH.burst(im, dx, dy - 62, seg(t, M['初めて'] + 0.15, M['初めて'] + 0.75)); S9.SH.burst(im, dx, dy - 62, seg(t, M['確かな証拠'] + 0.1, M['確かな証拠'] + 0.7))   # ドイツのピンから光のすじ
+    dx, dy = P(*S9.DE); S9.SH.burst(im, dx, dy - 40, seg(t, M['初めて'] + 0.15, M['初めて'] + 0.75)); S9.SH.burst(im, dx, dy - 40, seg(t, M['確かな証拠'] + 0.1, M['確かな証拠'] + 0.7))   # ドイツのピンから光のすじ
     z = 1 + 0.035 * smooth(seg(t, 0, T_F1)); return cv2.warpAffine(im, np.array([[z, 0, W / 2 * (1 - z)], [0, z, H / 2 * (1 - z) - 14 * (z - 1) / 0.035]], np.float32), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 # ---- はく製 ----
 _o, _a = keyG(load(AI + 'sj09_hakusei.png')); _c = comps(_o, _a, minA=5000)
@@ -55,15 +55,17 @@ T_H0 = M['このコウノトリは'] - 0.3
 _yy, _xx = np.mgrid[0:H, 0:W].astype(np.float32)
 CONE = np.clip(1 - np.abs(_xx - W / 2) / (150 + (_yy + 60) * 0.42), 0, 1) ** 0.8; CONE = cv2.GaussianBlur(CONE, (0, 0), 14)[..., None]
 rng = np.random.RandomState(8); DUST = [(rng.uniform(-1, 1), rng.uniform(0, 1), rng.uniform(1.5, 3.2), rng.uniform(0, 6.28), rng.uniform(0.01, 0.03)) for _ in range(46)]
-HK2 = load(AI + 'sj09_hakusei2.png')                                    # 実物（ロストック大学のはく製）を調べて描かせた絵（作り手・2026-12-19「現実のはく製を忠実に絵で再現した感じに」）
+# 実物の写真をそのまま使う（作り手・2026-12-19「やっぱり剥製の画像そのまま使いたい。権利が大丈夫なら」）
+#   Wikimedia Commons「Rostocker Pfeilstorch.jpg」／作者：Zoologische Sammlung der Universität Rostock／CC BY-SA 3.0 → **概要欄にクレジットが必須**
+PHO = load(AI + 'sj09_hakusei_photo.png'); _ph, _pw = PHO.shape[:2]
+_bgk = cv2.GaussianBlur(cv2.resize(cv2.resize(PHO, (96, 54)), (W, H)), (0, 0), 30); BGP = cv2.addWeighted(_bgk, 0.35, np.full_like(_bgk, (58, 27, 50)), 0.65, 0)
 def hakusei(t):
-    u = t - T_H0; g = smooth(seg(u, 0, T_END - T_H0 + 0.6)); z = 1.2 + 0.2 * g; cx, cy = 840 + 10 * g, 560 - 130 * g
-    fr = cv2.warpAffine(HK2, np.float32([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    lay = np.zeros((H, W), np.float32)
-    for dx, y0, r, ph, v in DUST:                                       # 光の中のほこり
-        y = (y0 + v * t) % 1.0; yy = y * H; x = W / 2 + dx * (150 + (yy + 60) * 0.40) + 12 * math.sin(t * 0.7 + ph)
-        cv2.circle(lay, (int(x), int(yy)), int(r + 1), 0.55 + 0.3 * math.sin(t * 1.3 + ph), -1, cv2.LINE_AA)
-    lay = lay[..., None]; return (fr * (1 - lay * 0.45) + np.array((205, 232, 250), np.float32) * lay * 0.45).astype(np.uint8)
+    u = t - T_H0; g = smooth(seg(u, 0, T_END - T_H0 + 0.6)); fr = BGP.copy()
+    k = (1010.0 / _ph) * (1 + 0.42 * g); cx, cy = _pw * 0.5 + 60 * g, _ph * 0.5 - _ph * 0.19 * g           # 全身 → 首と槍へゆっくり寄る
+    A_ = np.float32([[k, 0, W / 2 - cx * k], [0, k, H / 2 - cy * k]]); x0, y0 = int(A_[0, 2]), int(A_[1, 2]); x1, y1 = int(x0 + _pw * k), int(y0 + _ph * k)
+    sh = fr.copy(); cv2.rectangle(sh, (x0 + 16, y0 + 22), (x1 + 16, y1 + 22), (30, 12, 26), -1); cv2.addWeighted(sh, 0.55, fr, 0.45, 0, fr)
+    ph = cv2.warpAffine(PHO, A_, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0)); mk = np.zeros((H, W), np.uint8); cv2.rectangle(mk, (x0, y0), (x1, y1), 255, -1)
+    cv2.copyTo(ph, mk, fr); cv2.rectangle(fr, (x0, y0), (x1, y1), (226, 240, 250), 10); return fr
 def frame(t):
     if t < T_H0: return chizu(t)
     if t < T_H0 + 0.45: k = smooth(seg(t, T_H0, T_H0 + 0.45)); return cv2.addWeighted(chizu(t), 1 - k, hakusei(t), k, 0)

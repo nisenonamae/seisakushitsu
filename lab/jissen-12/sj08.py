@@ -108,9 +108,9 @@ def mapview(t):
         for line in NILE:
             pts = [P(*p) for p in line if 2.5 <= p[1] <= 12.5]
             if len(pts) > 1:
-                q = np.array(pts, np.float32).round().astype(np.int32); ov = im.copy(); cv2.polylines(ov, [q], False, SH.OUT, 21, cv2.LINE_AA); cv2.polylines(ov, [q], False, (255, 255, 255), 12, cv2.LINE_AA); cv2.addWeighted(ov, r1 * pul, im, 1 - r1 * pul, 0, im)
-    SH.pin(im, *P(*UP), t - (M['上流'] + 0.15), col=(60, 170, 255), col2=(40, 130, 235))
-    SH.pin(im, *P(*DE), t - (TM0 + 0.45))
+                q = np.array(pts, np.float32).round().astype(np.int32); ov = im.copy(); cv2.polylines(ov, [q], False, SH.DK, 23, cv2.LINE_AA); cv2.polylines(ov, [q], False, SH.B1, 15, cv2.LINE_AA); cv2.polylines(ov, [q], False, (255, 255, 255), 7, cv2.LINE_AA); cv2.addWeighted(ov, r1 * pul, im, 1 - r1 * pul, 0, im)
+    SH.mark(im, *P(*UP), 'ki', t - (M['上流'] + 0.15))
+    SH.mark(im, *P(*DE), 'ie', t - (TM0 + 0.45))
     return im, P
 # ---- 槍 ----
 YL = MO.YL; YH = MO.YARI[0].shape[0]
