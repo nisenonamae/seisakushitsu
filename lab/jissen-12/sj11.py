@@ -50,14 +50,14 @@ def chizu(t):
 ZK = cv2.resize(cv2.imread(AI + 'tori_zukan.png'), (W, H), interpolation=cv2.INTER_CUBIC); KAMI = np.median(ZK[:40].reshape(-1, 3), axis=0)
 _d = (np.abs(ZK.astype(np.int16) - KAMI).max(2) > 14).astype(np.uint8); _n, _l, _s, _c = cv2.connectedComponentsWithStats(cv2.dilate(_d, np.ones((31, 31), np.uint8)))
 TORI = sorted([tuple(int(v) for v in _s[i][:4]) for i in range(1, _n) if _s[i][4] > 9000], key=lambda r: (r[1] + r[3] / 2 > H / 2, r[0]))
-T_ZK = M['今回の'] - 0.5; T_END = LEAD + N['dur'] + 0.75
+T_ZK = M['変わって'] - 0.35; T_END = T_ZK + 1.6
 _m = np.zeros((H, W), np.uint8); _cs, _ = cv2.findContours(cv2.dilate(_d, np.ones((13, 13), np.uint8)), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE); cv2.drawContours(_m, _cs, -1, 255, -1)
 ZM = cv2.GaussianBlur(_m, (0, 0), 5).astype(np.float32)[..., None] / 255          # 鳥の形だけを切り出す（白い体の中もうめる）。四角い跡を出さない
 ZS = 0.84                                                                           # 全体を少し小さく置く（端の鳥が切れないように）
 def zukan(t):
     im = np.full((H, W, 3), KAMI, np.float32); zz = ZS
     for i, (x, y, w, h) in enumerate(TORI):
-        a = seg(t, T_ZK + 0.3 + 0.11 * i, T_ZK + 0.3 + 0.11 * i + 0.28)
+        a = seg(t, T_ZK + 0.3 + 0.07 * i, T_ZK + 0.3 + 0.07 * i + 0.26)
         if a <= 0: continue
         sc = zz * (0.72 + 0.28 * (a + 0.28 * math.sin(a * math.pi))); nw, nh = max(int(w * sc), 2), max(int(h * sc), 2)
         p = cv2.resize(ZK[y:y + h, x:x + w], (nw, nh), interpolation=cv2.INTER_AREA).astype(np.float32); m = cv2.resize(ZM[y:y + h, x:x + w], (nw, nh), interpolation=cv2.INTER_AREA)[..., None] * min(a * 1.6, 1)

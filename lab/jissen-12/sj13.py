@@ -68,9 +68,8 @@ def kusa(t):
     cv2.rectangle(lay, (x0, yb - int(hh * 0.62)), (x0 + ww, yb - int(hh * 0.36)), (190, 222, 240), -1); cv2.rectangle(lay, (x0 + int(ww * 0.62), yb - int(hh * 0.62)), (x0 + ww, yb - int(hh * 0.36)), (160, 196, 220), -1)
     cv2.rectangle(lay, (x0 - 3, yb - hh - 10), (x0 + ww + 3, yb - hh + 8), (200, 204, 210), -1, cv2.LINE_AA); cv2.rectangle(lay, (x0 - 3, yb - 12), (x0 + ww + 3, yb + 4), (170, 176, 184), -1, cv2.LINE_AA)
     return S12.kusa_view(z, cx, cy, cv2.addWeighted(im, 1 - min(c * 2, 1), lay, min(c * 2, 1), 0))
-PREV = S11.frame(S11.T_END - 0.04)
 def frame(t):
-    if t < 0.3: k = smooth(seg(t, 0, 0.3)); return cv2.addWeighted(PREV, 1 - k, bokujou(t), k, 0)
+    if t < 0.35: k = seg(t, 0, 0.35); return cv2.addWeighted(np.full((H, W, 3), 255, np.uint8), 1 - k, bokujou(t), k, 0)   # 飛びこんだ白い光が引くと、牧草地
     if t < T_OUT: return bokujou(t)
     k = smooth(seg(t, T_OUT, T_OUT + 0.5))
     return kusa(t) if k >= 1 else cv2.addWeighted(bokujou(t), 1 - k, kusa(t), k, 0)

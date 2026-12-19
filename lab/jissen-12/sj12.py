@@ -11,7 +11,7 @@ import sj11 as S11, sj08 as S8
 from kumi import load, encode
 from zenza3 import seg, smooth
 W, H, FPS = 1920, 1080, 30
-N = json.load(open('/tmp/narr_vv/sj12_yukkuri.json'))['all']; LEAD = 0.5
+N = json.load(open('/tmp/narr_vv/sj12_yukkuri.json'))['all']; LEAD = 0.3
 M = {w: LEAD + v for w, v in N['marks'].items()}
 T_DV = M['ついて'] + 0.55; T_END = T_DV + 1.9                      # 飛びこむ時刻／草むらで3秒
 L0, L1, B0, B1, PD = 100.0, 180.0, 12.0, 64.0, 30.0; KX = S8.KX
@@ -56,11 +56,31 @@ def kusa(u):
     fl = 1 - seg(u, 0, 0.35)
     if fl > 0: im = cv2.addWeighted(im, 1 - fl, np.full_like(im, 255), fl, 0)
     return im
-T_IN = 0.6
+# ---- 夜の村の空（作り手・2026-12-19「あなたたちの頭の上にも今こうして渡り鳥が…を戻して、その場面を洗練させて。前の旅への流入は良かった」）----
+#   鳥の一覧 → 夜の村と月（sj04 の夜の絵）。高い空を、月明かりの鳥の群れが右から左へ渡っていく（月の前を横切る）→ 夜の日本の上空 → 北海道の1点 → 飛びこむ → 白
+MURA = cv2.resize(cv2.imread(S11.AI + 'sj04_yoru.png'), (W, H), interpolation=cv2.INTER_CUBIC)
+_s = cv2.imread(S11.AI + 'sj13_tori.png'); _g = ((_s[..., 1] > 150) & (_s[..., 2] < 110) & (_s[..., 0] < 150)).astype(np.uint8); _a = cv2.erode(1 - _g, np.ones((3, 3), np.uint8))
+_n, _l, _st, _c = cv2.connectedComponentsWithStats(cv2.dilate(_a, np.ones((15, 15), np.uint8))); _bx = sorted([tuple(int(v) for v in _st[i][:4]) for i in range(1, _n) if _st[i][4] > 8000], key=lambda r: r[0])
+KAGE = [cv2.resize(_a[y:y + h, x:x + w].astype(np.float32), None, fx=0.15, fy=0.15, interpolation=cv2.INTER_AREA) for x, y, w, h in _bx[1:3]]   # 羽ばたきの2コマ（影の形だけ使う）
+_r = np.random.RandomState(3); MURE = []
+for gx, gy, n_, v in ((2050, 150, 7, 330), (2500, 330, 5, 290), (2950, 90, 9, 360), (3500, 260, 6, 310), (2250, 470, 4, 270)):   # くの字の群れ
+    for j in range(n_): d = (j + 1) // 2; sgn = 1 if j % 2 else -1; MURE.append((gx + 62 * d, gy + sgn * 30 * d + _r.uniform(-6, 6), v, _r.uniform(0, 1)))
+def mura(t):
+    im = MURA.astype(np.float32); col = np.array((236, 226, 214), np.float32)
+    for x0, y0, v, ph in MURE:
+        x = x0 - v * (t + 2.2); y = y0 - 0.03 * v * (t + 2.2) + 5 * math.sin(t * 2 + ph * 6)
+        if not (-80 < x < W + 20): continue
+        k = KAGE[int((t * 7 + ph) * 2) % 2]; h, w = k.shape; xa, ya = int(x), int(y)
+        if xa < 0 or ya < 0 or xa + w > W or ya + h > H: continue
+        m = k[..., None] * 0.9; im[ya:ya + h, xa:xa + w] = im[ya:ya + h, xa:xa + w] * (1 - m) + col * m
+    return im.astype(np.uint8)
+T_IN = 0.5; T_MAP = M['そのうちの'] - 0.4; T_END = T_DV + 0.15
 def frame(t):
-    if t >= T_DV: return kusa(t - T_DV)
-    if t < T_IN: k = smooth(seg(t, 0, T_IN)); return cv2.addWeighted(PREV, 1 - k, yoru(t), k, 0)   # 鳥の一覧（紙の色）から、夜の空へ溶ける
-    return yoru(t)
+    if t >= T_DV: return np.full((H, W, 3), 255, np.uint8)
+    if t < T_IN: k = smooth(seg(t, 0, T_IN)); return cv2.addWeighted(PREV, 1 - k, mura(t), k, 0)   # 鳥の一覧から、夜の村の空へ
+    if t < T_MAP: return mura(t)
+    k = smooth(seg(t, T_MAP, T_MAP + 0.45))
+    return yoru(t) if k >= 1 else cv2.addWeighted(mura(t), 1 - k, yoru(t), k, 0)                    # 村の空から、夜の日本の上空へ
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj12_v.mp4'
     if '--stills' in sys.argv:
