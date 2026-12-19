@@ -106,6 +106,7 @@ def _gfill(geom, v):
 for f in json.load(open(S8.NE + 'ne_50m_land.geojson'))['features']: _gfill(f['geometry'], 255)
 for f in json.load(open(S8.NE + 'ne_50m_lakes.geojson'))['features']:
     if (f['properties'].get('scalerank') or 9) <= 1: _gfill(f['geometry'], 0)
+ART10 = S8.CE_.make(GL0, GL1, GB0, GB1, GPD)
 TRK = [S9.DE, (6.5, 47.5), (1.5, 42.5), (-3.0, 37.0), (-4.0, 31.0), (0.0, 22.0), (5.0, 13.0), (11.0, 5.0), (16.0, -3.0), (21.0, -11.0)]
 TP, TL = catmull([GXY(*p) for p in TRK], n=900); ND = 34
 T_M0 = M['どこを'] - 0.15; T_D0, T_D1 = M['どこを'] + 0.15, M['1円玉'] - 1.0
@@ -115,12 +116,12 @@ def chizu(t):
     tt = min(max(t, _kt[0]), _kt[-1]); lon, lat = float(_kc[0](tt)), float(_kc[1](tt)); s = math.exp(float(_kc[2](tt))); k = s / GPD
     cx, cy = GXY(lon, lat); A = np.array([[k, 0, W / 2 - cx * k], [0, k, H / 2 - cy * k]], np.float32)
     land = cv2.warpAffine(LAND10, A, (W, H), flags=cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0).astype(np.float32)[..., None] / 255
-    im = np.clip(S8.nuri(land, GXY, A), 0, 255).astype(np.uint8)
+    im = cv2.warpAffine(ART10, A, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=S8.CE_.SEA)
     g = seg(t, T_D0, T_D1); nd = g * ND
     for i in range(ND):
         if i > nd: break
         a = min(nd - i, 1.0); p = TP[int(i / (ND - 1) * (len(TP) - 1))] * k + np.array([A[0, 2], A[1, 2]]); r = max(9 * s / 14, 6) * (a + 0.4 * math.sin(a * math.pi))
-        cv2.circle(im, (int(p[0]), int(p[1])), int(r + 4), (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(im, (int(p[0]), int(p[1])), int(r), (90, 220, 255), -1, cv2.LINE_AA)
+        cv2.circle(im, (int(p[0]), int(p[1])), int(r + 4), (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(im, (int(p[0]), int(p[1])), int(r), (70, 50, 235), -1, cv2.LINE_AA)
     p0 = TP[0] * k + np.array([A[0, 2], A[1, 2]]); put(im, TB, p0[0], p0[1] - 14, 0.16 * (s / 14) ** 0.5, anchor=FEET)
     return im
 import sj09b as S9B

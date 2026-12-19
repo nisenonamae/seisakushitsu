@@ -14,7 +14,7 @@ SEG = [('/home/claude/out/sj01_vv_yukkuri.mp4', None, 0, [(0, '空になった�
        ('/tmp/setsu3_v.mp4', NV + 'sj05_yukkuri.wav', 1.55, [(0, '説③ ネズミ')]),
        ('/tmp/modoru_v.mp4', NV + 'modoru_all.wav', 0.45, [(0, '光が消える・窓へ'), (T_WIN, 'コウノトリが降りる')]),
        ('/tmp/sj07_v.mp4', NV + 'sj07_yukkuri.wav', 0.30, [(0, '首の槍')]),
-       ('/tmp/sj08_v.mp4', NV + 'sj08_yukkuri.wav', 0.35, [(0, '穂先と地図')]),
+       ('/tmp/sj08_v.mp4', NV + 'sj08g.wav', 0.35, [(0, '穂先と地図')]),
        ('/tmp/sj09_v.mp4', NV + 'sj09_yukkuri.wav', 0.25, [(0, '帰ってきた線')]),
        ('/tmp/sj09b_v.mp4', NV + 'sj09b_yukkuri.wav', 0.30, [(0, '分かったこと・はく製')]),
        ('/tmp/sj10_v.mp4', NV + 'sj10_yukkuri.wav', 0.90, [(0, '200年後・記録計')]),

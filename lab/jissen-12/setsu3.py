@@ -57,7 +57,7 @@ def field(t):
     if t < T_SHV: i = 0
     elif t < T_M0: i = 1; x += 1.6 * math.sin(t * 52) * (1 - seg(t, T_M0 - 0.3, T_M0))   # 寒さでふるえる
     elif t < T_M1: sp, anc = henshin(1 + 5 * smooth(seg(t, T_M0, T_M1)) ), MANC
-    elif t < T_R0: sp, anc = henshin(6 + smooth(seg(t, T_BIK, T_BIK + 0.35))), MANC
+    elif t < T_R0: sp, anc = henshin(6.0), MANC                         # 白目でびっくりするコマは使わない（作り手・2026-12-19）
     else:
         u = seg(t, T_R0, T_R1); d = u ** 1.6; x = (1 - d) ** 2 * X0 + 2 * d * (1 - d) * PM[0] + d * d * HOLE[0]; y = (1 - d) ** 2 * Y0 + 2 * d * (1 - d) * PM[1] + d * d * HOLE[1]
         sc = 1 - 0.5 * d ** 2.2; i = 8 + int(d * 17) % 4; al = 1 - seg(d, 0.93, 1.0)

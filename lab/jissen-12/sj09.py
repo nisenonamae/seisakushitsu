@@ -35,6 +35,7 @@ for f in json.load(open(NE + 'ne_50m_lakes.geojson'))['features']:
 for f in json.load(open(NE + 'ne_110m_admin_0_countries.geojson'))['features']:
     if f['properties']['CONTINENT'] == 'Africa': _fill(AFR, f['geometry'])
 AFR = cv2.min(cv2.dilate(AFR, np.ones((7, 7), np.uint8)), LAND)
+ART = S8.CE_.make(L0, L1, B0, B1, PD)
 DE, UP = S8.DE, S8.UP
 ROUTE = [UP, (32.4, 12.0), (32.6, 16.5), (31.5, 21.5), (31.6, 26.5), (31.3, 30.6), (33.2, 34.6), (32.3, 37.6), (29.2, 41.0), (24.5, 44.0), (18.0, 48.2), (13.5, 51.5), DE]
 RP, RL = catmull([XY(*p) for p in ROUTE], n=1200)
@@ -55,7 +56,7 @@ def frame(t):
     cx, cy = XY(lon, lat); A = np.array([[k, 0, pcx - cx * k], [0, k, pcy - cy * k]], np.float32)
     wp = lambda m: cv2.warpAffine(m, A, (W, H), flags=cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0).astype(np.float32)[..., None] / 255
     land, afr = wp(LAND), wp(AFR)
-    im = S8.nuri(land, XY, A); im = im * (1 - afr * 0.9) + S8.CA * afr * 0.9; im = np.clip(im, 0, 255).astype(np.uint8)
+    im = cv2.warpAffine(ART, A, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=S8.CE_.SEA).astype(np.float32); im = np.clip(im, 0, 255).astype(np.uint8)
     P = lambda lon_, lat_: (XY(lon_, lat_)[0] * k + A[0, 2], XY(lon_, lat_)[1] * k + A[1, 2])
     for line in S8.NILE: cv2.polylines(im, [np.array([P(*p) for p in line], np.float32).round().astype(np.int32)], False, S8.CN.tolist(), max(int(5 * s / 17), 3), cv2.LINE_AA)
     ux, uy = P(*UP); pul = 1 + 0.08 * math.sin((t + 3) * 3.2); rr = 5.2 * s * pul; ra = 1 - 0.6 * smooth(seg(t, T_GO, T_GO + 0.8))
