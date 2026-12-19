@@ -18,7 +18,8 @@ SEG = [('/home/claude/out/sj01_vv_yukkuri.mp4', None, 0, [(0, '空になった�
        ('/tmp/sj09_v.mp4', NV + 'sj09_yukkuri.wav', 0.25, [(0, '帰ってきた線')]),
        ('/tmp/sj09b_v.mp4', NV + 'sj09b_yukkuri.wav', 0.30, [(0, '分かったこと・はく製')]),
        ('/tmp/sj10_v.mp4', NV + 'sj10_yukkuri.wav', 0.90, [(0, '200年後・記録計')]),
-       ('/tmp/sj11_v.mp4', NV + 'sj11_yukkuri.wav', 0.40, [(0, '記録が集まる・3羽の予告')])]
+       ('/tmp/sj11_v.mp4', NV + 'sj11_yukkuri.wav', 0.40, [(0, '記録が集まる・3羽の予告')]),
+       ('/tmp/sj12_v.mp4', NV + 'sj12_yukkuri.wav', 0.50, [(0, '頭の上・1羽について行く')])]
 if __name__ == '__main__':
     head = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/out/jo_tooshi'
     ins, fc, lab, t0, k, n = [], [], [], 0.0, 0, 0

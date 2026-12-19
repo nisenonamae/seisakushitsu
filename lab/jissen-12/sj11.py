@@ -32,7 +32,7 @@ TRK = [(S10.TRK, (70, 50, 235), -9), ([(11, 54), (20, 46), (29, 41), (33, 34), (
        ([(-66, 45), (-63, 30), (-60, 16), (-58, 6)], (255, 80, 200), 1.5), ([(-72, 66), (-45, 62), (-18, 58), (-4, 50), (-4, 36), (-8, 16)], (40, 30, 40), 1.9),
        ([(124, 37), (140, 50), (165, 60), (178, 62)], (70, 50, 235), 2.3)]
 TPS = [(catmull([XY(*p) for p in pts], n=600)[0], col, t0) for pts, col, t0 in TRK]
-s0 = 12.4; KC = [(0.0, 10, 22, s0 / PD), (0.45, 10, 22, s0 / PD), (M['渡りの実際は'] + 0.3, 42, 9, H / MH), (T_END + 1, 42, 9, H / MH)]
+s0 = 12.4; KC = [(0.0, 10, 22, s0 / PD), (0.45, 10, 22, s0 / PD), (M['渡り鳥の実際は'] + 0.3, 42, 9, H / MH), (T_END + 1, 42, 9, H / MH)]
 _kt = [k[0] for k in KC]; _kc = [_P(_kt, [k[i] for k in KC]) for i in (1, 2)] + [_P(_kt, [math.log(k[3]) for k in KC])]
 def chizu(t):
     tt = min(max(t, 0), _kt[-1]); k = math.exp(float(_kc[2](tt))); cx, cy = XY(float(_kc[0](tt)), float(_kc[1](tt)))
@@ -77,11 +77,14 @@ def frame(t):
             if v > 0: z = 1 + 2.2 * v ** 2.4; fr = cv2.warpAffine(fr, np.float32([[z, 0, W / 2 * (1 - z)], [0, z, H / 2 * (1 - z)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); fr = cv2.addWeighted(fr, 1 - v ** 2, np.full_like(fr, 255), v ** 2, 0)
         return fr
     im = chizu(t)
-    t0 = M['月へ行く'] - 0.1; tx = M['よほど'] + 0.05                     # 月の影絵（空想のしるし）
-    if t0 <= t < tx + 1.2:
-        a = seg(t, t0, t0 + 0.25); sc = 0.8 * (a + 0.18 * math.sin(a * math.pi)); f = seg(t, tx, tx + 0.9); y = 330 + 1000 * f ** 2; o, m = S9.DISC[1]
-        if f > 0: o = cv2.addWeighted(o, 1 - 0.55 * min(f * 4, 1), np.full_like(o, (150, 140, 150)), 0.55 * min(f * 4, 1), 0)
-        cv2.circle(im, (360, int(y)), int(SR * sc + 10), (76, 37, 67), -1, cv2.LINE_AA); put(im, (o, m), 360, y, sc, rot=10 * f * 3)
+    t0 = M['今までの'] - 0.1; tx = M['変わって'] - 0.15                    # 今までの空想のしるし（湖・月・ネズミの丸が左から順にぽん）。作り手・2026-12-19「今までの空想に負けないくらい」
+    if t0 <= t < tx + 1.3:
+        for j in range(3):
+            a = seg(t, t0 + 0.16 * j, t0 + 0.16 * j + 0.25)
+            if a <= 0: continue
+            sc = 0.62 * (a + 0.18 * math.sin(a * math.pi)); f = seg(t, tx + 0.08 * j, tx + 0.08 * j + 0.9); y = 300 + 1000 * f ** 2; x = 300 + 330 * j; o, m = KUU[j]
+            if f > 0: o = cv2.addWeighted(o, 1 - 0.55 * min(f * 4, 1), np.full_like(o, (150, 140, 150)), 0.55 * min(f * 4, 1), 0)
+            cv2.circle(im, (x, int(y)), int(SR * sc + 9), (76, 37, 67), -1, cv2.LINE_AA); put(im, (o, m), x, y, sc, rot=10 * f * 3 * (j - 1))
     if t >= PT[0] - 0.55:                                               # 地図の1点へ急に寄って、白く光る
         i = 0; v = seg(t, PT[0] - 0.55, PT[0]); k = math.exp(float(_kc[2](_kt[-1]))); cx, cy = XY(float(_kc[0](_kt[-1])), float(_kc[1](_kt[-1])))
         px, py = XY(*DIVE[i]); sx, sy = (px - cx) * k + W / 2, (py - cy) * k + H / 2; z = 1 + 13 * v ** 2.6
@@ -90,6 +93,7 @@ def frame(t):
     if t < 0.4: kk = smooth(seg(t, 0, 0.4)); return cv2.addWeighted(PREV, 1 - kk, im, kk, 0)
     return im
 SR = S9.SR
+KUU = [(cv2.resize(S9.PIM[j][y0:y0 + 800], (2 * SR, 2 * SR), interpolation=cv2.INTER_AREA), S9._dm) for j, y0 in enumerate((400, 110, 300))]   # 2-5 の3分割の絵（湖・月・ネズミ）を丸く切った物
 PREV = S10.frame(S10.T_END - 0.04)
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj11_v.mp4'
