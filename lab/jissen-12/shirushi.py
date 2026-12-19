@@ -83,3 +83,21 @@ def wa(im, x, y, R, a=1.0, col=(60, 150, 255)):
     if a <= 0.02: return
     r = int(R * (a + 0.2 * math.sin(min(a, 1) * math.pi)))
     cv2.circle(im, (int(x), int(y)), r, DK, 19, cv2.LINE_AA); cv2.circle(im, (int(x), int(y)), r, B1, 13, cv2.LINE_AA); cv2.circle(im, (int(x), int(y)), r, col, 7, cv2.LINE_AA)
+
+# ===== 元のしるしに戻す（作り手・2026-12-19「やっぱり元のやつに戻そう。元のやつが一番よかった」）=====
+#   白ふちの赤い点／白ふちの赤い線／うすい赤の波紋／だいだいの半透明の輪。**これが決まり。もう変えない**
+def ten(im, x, y, r=13, col=(95, 80, 210)):
+    cv2.circle(im, (int(x), int(y)), int(r), (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(im, (int(x), int(y)), int(r * 0.62), col, -1, cv2.LINE_AA)
+def sen(im, pts, w=9, col=(80, 92, 226)):
+    q = np.asarray(pts, np.float32).round().astype(np.int32)
+    if len(q) > 1: cv2.polylines(im, [q], False, (255, 255, 255), max(int(w * 2.1), 9), cv2.LINE_AA); cv2.polylines(im, [q], False, col, max(int(w * 1.1), 5), cv2.LINE_AA)
+def hamon(im, x, y, u, R=130, col=(95, 80, 210), n=2):
+    if not 0 < u < 1: return
+    for w0 in (0.0, 0.33):
+        v = (u * 1.6 - w0) % 1.0; ov = im.copy(); cv2.circle(ov, (int(x), int(y)), int(20 + R * v), col, 7, cv2.LINE_AA); cv2.addWeighted(ov, 0.7 * (1 - v), im, 1 - 0.7 * (1 - v), 0, im)
+def wa(im, x, y, R, a=1.0, col=None):
+    if a <= 0.02: return
+    ov = im.copy(); cv2.circle(ov, (int(x), int(y)), int(R * a), (120, 190, 255), -1, cv2.LINE_AA); cv2.addWeighted(ov, 0.38 * a, im, 1 - 0.38 * a, 0, im)
+    cv2.circle(im, (int(x), int(y)), int(R * a), (90, 160, 250), 5, cv2.LINE_AA)
+def dot(im, x, y, r, col=(250, 240, 236)):
+    cv2.circle(im, (int(x), int(y)), int(r + 4), (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(im, (int(x), int(y)), int(r), col, -1, cv2.LINE_AA)

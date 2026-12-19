@@ -42,8 +42,8 @@ def chizu(t):
     r = seg(t, M['こうして'] + 0.1, M['初めて'] + 0.2)                      # 赤い線を光が走る
     if 0 < r < 1:                                                      # 破線の上を、明るいすじが走る
         j = int(smooth(r) * (len(RPS) - 1)); q = RPS[max(j - 70, 0):j + 1].round().astype(np.int32)
-        if len(q) > 1: S9.SH.sen(im, q, w=13, col=(255, 255, 255))
-    dx, dy = P(*S9.DE); S9.SH.hamon(im, dx, dy, seg(t, M['初めて'] + 0.15, M['秋に'] - 0.1), R=170); S9.SH.ten(im, dx, dy, 14)   # ドイツのピンから光のすじ
+        p = RPS[j]; ov = im.copy(); cv2.circle(ov, (int(p[0]), int(p[1])), 34, (255, 255, 255), -1, cv2.LINE_AA); cv2.addWeighted(ov, 0.55, im, 0.45, 0, im); cv2.circle(im, (int(p[0]), int(p[1])), 13, (255, 255, 255), -1, cv2.LINE_AA)
+    dx, dy = P(*S9.DE); S9.SH.hamon(im, dx, dy, seg(t, M['初めて'] + 0.15, M['秋に'] - 0.1)); S9.SH.ten(im, dx, dy, 14)   # ドイツのピンから光のすじ
     z = 1 + 0.035 * smooth(seg(t, 0, T_F1)); return cv2.warpAffine(im, np.array([[z, 0, W / 2 * (1 - z)], [0, z, H / 2 * (1 - z) - 14 * (z - 1) / 0.035]], np.float32), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 # ---- はく製 ----
 _o, _a = keyG(load(AI + 'sj09_hakusei.png')); _c = comps(_o, _a, minA=5000)

@@ -8,6 +8,7 @@
 #   1円玉、1枚ぶんの重さです → 暗い台の上のてんびん。左の皿に記録計がのって傾き、右の皿に1円玉がのって、つり合う
 import sys, os, math, json, numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import os
 import sj09 as S9, sj08 as S8, modoru as MO, zenza3 as Z3
 import nen as NEN
 from kumi import load, encode, put, keyG, comps
@@ -109,8 +110,8 @@ for f in json.load(open(S8.NE + 'ne_50m_lakes.geojson'))['features']:
 ART10 = S8.CE_.make(GL0, GL1, GB0, GB1, GPD)
 TRK = [S9.DE, (6.5, 47.5), (1.5, 42.5), (-3.0, 37.0), (-4.0, 31.0), (0.0, 22.0), (5.0, 13.0), (11.0, 5.0), (16.0, -3.0), (21.0, -11.0)]
 TP, TL = catmull([GXY(*p) for p in TRK], n=900); ND = 34
-T_M0 = M['どこを'] - 0.15; T_D0, T_D1 = M['どこを'] + 0.15, M['1円玉'] - 1.0
-KC = [(T_M0 - 0.2, 9, 47, 19.0), (T_D0, 9, 46, 19.0), (T_D1, 10, 23, 12.6), (T_S0 + 1, 10, 22, 12.4)]
+T_M0 = M['これで'] - 0.15; T_D0, T_D1 = M['これで'] + 0.3, T_END - 0.6
+KC = [(T_M0 - 0.2, 9, 47, 19.0), (T_D0, 9, 46, 19.0), (T_D1, 10, 23, 12.6), (T_END + 1, 10, 22, 12.4)]
 _kt = [k[0] for k in KC]; _kc = [_P(_kt, [k[i] for k in KC]) for i in (1, 2)] + [_P(_kt, [math.log(k[3]) for k in KC])]
 def chizu(t):
     tt = min(max(t, _kt[0]), _kt[-1]); lon, lat = float(_kc[0](tt)), float(_kc[1](tt)); s = math.exp(float(_kc[2](tt))); k = s / GPD
@@ -126,17 +127,25 @@ def chizu(t):
     return im
 import sj09b as S9B
 MAP_END = S9B.frame(S9B.T_END - 0.04)                                   # 前の場面（はく製）の終わりの絵
-TXB = M['どこを'] - 0.2
-GEO = load(AI + 'sj10_geo.png'); T_G0 = M['鳥の背中に'] - 0.35; T_GZ = M['1グラム'] - 0.15   # 2版（作り手・2026-12-19「全体像を見せたまま少し停止して、その後ぐいっと計測器に拡大して光る」）
+TXB = M['これで'] - 0.15
+GEO = load(AI + 'sj10_geo.png'); T_G0 = M['鳥の背中に'] - 0.35
+# 3版（作り手・2026-12-19「完全に止まってほしい。光るのは1個前のに戻して。てんびんはやめて 3-1 に統合：左上に1円玉を出す。ぐいっと寄るのはやめる。1円玉はリアルに」）
+GEOF = cv2.warpAffine(GEO, np.float32([[1.16, 0, W / 2 - 836 * 1.16], [0, 1.16, H / 2 - 470 * 1.16]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)   # 動かさない
+_xs = np.arange(W, dtype=np.float32)[None, :] + np.arange(H, dtype=np.float32)[:, None] * 0.4
+_gm = np.zeros((H, W), np.float32); cv2.ellipse(_gm, (883, 581), (174, 81), 0, 0, 360, 1.0, -1); _gm = cv2.GaussianBlur(_gm, (0, 0), 20)
+def _coin():
+    p = AI + 'sj10_1en.png'
+    if not os.path.exists(p): return None
+    o = load(p); g = ((o[..., 1] > 170) & (o[..., 2] < 110) & (o[..., 0] < 110)).astype(np.uint8); a_ = cv2.GaussianBlur(cv2.erode(1 - g, np.ones((5, 5), np.uint8)).astype(np.float32), (0, 0), 1.0); ys, xs = np.where(a_ > 0.3); return (o[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy(), a_[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy())
+EN1 = _coin(); T_EN = M['1円玉'] - 0.15
 def geo(t):
-    g = seg(t, T_GZ, T_GZ + 0.42); g = 1 - (1 - g) ** 3; z = 1.16 + 0.012 * seg(t, T_G0, T_GZ) + 1.15 * g; cx, cy = 836 + (765 - 836) * g, 470 + (505 - 470) * g
-    fr = cv2.warpAffine(GEO, np.float32([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    for w0 in (T_GZ + 0.4, T_GZ + 1.25):                               # 記録計の上を光がすべる（2回）
-        w = seg(t, w0, w0 + 0.6)
-        if 0 < w < 1:
-            xs = np.arange(W, dtype=np.float32)[None, :] + np.arange(H, dtype=np.float32)[:, None] * 0.4; band = np.exp(-((xs - (500 + 1300 * w)) / 70) ** 2)
-            dx, dy = (770 - cx) * z + W / 2, (505 - cy) * z + H / 2; mk = np.zeros((H // 4, W // 4), np.float32); cv2.ellipse(mk, (int(dx / 4), int(dy / 4)), (int(150 * z / 4), int(70 * z / 4)), 0, 0, 360, 1.0, -1); mk = cv2.resize(cv2.GaussianBlur(mk, (0, 0), 5), (W, H))
-            g2 = (band * mk * 0.75)[..., None]; fr = (fr * (1 - g2) + 255 * g2).astype(np.uint8)
+    fr = GEOF.copy(); w = seg(t, M['記録計'] - 0.1, M['記録計'] + 0.7)
+    if 0 < w < 1:                                                      # 記録計の上を光がすべる（1個前の形）
+        g2 = (np.exp(-((_xs - (500 + 1300 * w)) / 60) ** 2) * _gm * 0.6)[..., None]; fr = (fr * (1 - g2) + 255 * g2).astype(np.uint8)
+    if EN1 is not None and t >= T_EN:                                   # 左上に1円玉
+        a = seg(t, T_EN, T_EN + 0.3); pop = a + 0.18 * math.sin(a * math.pi); k = 330.0 / EN1[0].shape[1] * pop; cx, cy = 330, 290
+        sh = fr.copy(); cv2.ellipse(sh, (cx + 14, cy + 20), (int(165 * pop), int(165 * pop)), 0, 0, 360, (60, 40, 50), -1, cv2.LINE_AA); cv2.addWeighted(sh, 0.3, fr, 0.7, 0, fr)
+        put(fr, EN1, cx, cy, k)
     return fr
 def frame(t):
     if t < 0.5: k = smooth(seg(t, 0.0, 0.5)); return cv2.addWeighted(MAP_END, 1 - k, nohara(t), k, 0)
@@ -144,9 +153,7 @@ def frame(t):
     if t < T_G0 + 0.4: k = smooth(seg(t, T_G0, T_G0 + 0.4)); return cv2.addWeighted(nohara(t), 1 - k, geo(t), k, 0)
     if t < TXB: return geo(t)
     if t < TXB + 0.35: k = smooth(seg(t, TXB, TXB + 0.35)); return cv2.addWeighted(geo(t), 1 - k, chizu(t), k, 0)
-    if t < T_S0: return chizu(t)
-    if t < T_S0 + 0.3: k = smooth(seg(t, T_S0, T_S0 + 0.3)); return cv2.addWeighted(chizu(t), 1 - k, tenbin(t), k, 0)
-    return tenbin(t)
+    return chizu(t)                                                    # てんびんの場面はやめた
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj10_v.mp4'
     if '--stills' in sys.argv:

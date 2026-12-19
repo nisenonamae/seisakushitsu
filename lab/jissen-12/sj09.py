@@ -105,20 +105,22 @@ def panels(im, t):
 #   絵は ChatGPT に構図から考えさせて描かせた縦長の3枚（ai/sj09_p1〜3.png）。語りに合わせて右から1枚ずつ入り、「ありません」のあと左へ順に出ていく
 PIM = [cv2.resize(cv2.imread(Z3.AI + 'sj09_p%d.png' % i), (800, 1200), interpolation=cv2.INTER_AREA) for i in (1, 2, 3)] if os.path.exists(Z3.AI + 'sj09_p3.png') else None
 def panels(im, t):
+    """3版（作り手・2026-12-19「ぞろぞろ＝個別ではなく、つながって右から出てくる。隙間も気になる」）：3枚がすき間なくつながった1本の帯で、右から入り、左へ抜ける"""
     if PIM is None: return
-    T0 = [T_K1 - 0.45, T_K2 - 0.45, T_K3 - 0.45]
+    T0 = T_K1 - 0.5
+    if t < T0: return
+    ex = seg(t, T_KX, T_KX + 0.75) ** 2
+    if ex >= 1: return
+    en = 1 - (1 - seg(t, T0, T0 + 0.85)) ** 3; ox = int(2050 * (1 - en) - 2050 * ex); u = t - T0; z = 1.0 + 0.04 * min(u / 6.0, 1)
     for i in range(3):
-        if t < T0[i]: continue
-        ex = seg(t, T_KX + 0.14 * i, T_KX + 0.55 + 0.14 * i) ** 2.2
-        if ex >= 1: continue
-        en = 1 - (1 - seg(t, T0[i], T0[i] + 0.5)) ** 3; ox = int(2000 * (1 - en) - 2700 * ex)             # 右から入って、左へ出る
-        u = t - T0[i]; z = 1.0 + 0.045 * min(u / 5.0, 1); dy = -30 * min(u / 5.0, 1)                       # 絵はゆっくり寄りつづける
-        c = cv2.warpAffine(PIM[i], np.float32([[z * 0.9, 0, 352 - 400 * z * 0.9], [0, z * 0.9, 540 - 600 * z * 0.9 + dy]]), (704, 1080), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        x0, x1, sl = i * 640 + 10 - (60 if i == 0 else 0), (i + 1) * 640 - 10 + (60 if i == 2 else 0), 26
+        c = cv2.warpAffine(PIM[i], np.float32([[z * 0.9, 0, 352 - 400 * z * 0.9], [0, z * 0.9, 540 - 600 * z * 0.9 - 20 * min(u / 6.0, 1)]]), (704, 1080), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        x0, x1, sl = i * 640 - (60 if i == 0 else 0), (i + 1) * 640 + (60 if i == 2 else 0), 26
         quad = np.array([(x0 + sl + ox, -20), (x1 + sl + ox, -20), (x1 - sl + ox, 1100), (x0 - sl + ox, 1100)], np.int32)
-        mk = np.zeros((H, W), np.uint8); cv2.fillPoly(mk, [quad], 255, cv2.LINE_AA)
-        full = cv2.warpAffine(c, np.float32([[1, 0, i * 640 - 32 + ox], [0, 1, 0]]), (W, H), borderMode=cv2.BORDER_REPLICATE)
-        cv2.copyTo(full, mk, im); cv2.polylines(im, [quad], True, SH.OUT, 16, cv2.LINE_AA)
+        mk = np.zeros((H, W), np.uint8); cv2.fillPoly(mk, [quad], 255)
+        full = cv2.warpAffine(c, np.float32([[1, 0, i * 640 - 32 + ox], [0, 1, 0]]), (W, H), borderMode=cv2.BORDER_REPLICATE); cv2.copyTo(full, mk, im)
+    for i in (0, 1, 2, 3):                                              # 仕切りは細い線1本だけ（すき間なし）
+        if i in (0, 3) and abs(ox) < 4: continue
+        xx = i * 640 + ox + (-60 if i == 0 else 60 if i == 3 else 0); cv2.line(im, (xx + 26, -20), (xx - 26, 1100), SH.OUT, 7, cv2.LINE_AA)
 def frame(t):
     tt = min(max(t, _mt[0]), _mt[-1]); lon, lat = float(_mc[0](tt)), float(_mc[1](tt)); s = math.exp(float(_mc[2](tt))); k = s / PD
     e = smooth(seg(t, 0.05, TX)); pcx = PC0[0] + (W / 2 - PC0[0]) * e; pcy = PC0[1] + (H / 2 - PC0[1]) * e
@@ -129,7 +131,7 @@ def frame(t):
     P = lambda lon_, lat_: (XY(lon_, lat_)[0] * k + A[0, 2], XY(lon_, lat_)[1] * k + A[1, 2])
     for line in S8.NILE: cv2.polylines(im, [np.array([P(*p) for p in line], np.float32).round().astype(np.int32)], False, S8.CN.tolist(), max(int(5 * s / 17), 3), cv2.LINE_AA)
     ux, uy = P(*UP); rr = 5.2 * s
-    SH.wa(im, ux, uy, 4.6 * s * (1 + 0.04 * math.sin((t + 3) * 3.2)), 1.0)    # 上流のピン（コウノトリが出たら引っこむ）
+    SH.wa(im, ux, uy, 5.2 * s * (1 + 0.08 * math.sin((t + 3) * 3.2)), 1 - 0.6 * smooth(seg(t, T_GO, T_GO + 0.8)))    # 上流のピン（コウノトリが出たら引っこむ）
     # 道すじの線
     g = seg(t, T_GO, T_AR); d = smooth(g) * 0.3 + g * 0.7; n = int(d * (len(RP) - 1))
     if n > 1:

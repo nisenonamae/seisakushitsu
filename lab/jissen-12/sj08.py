@@ -105,7 +105,7 @@ def mapview(t):
     r1 = smooth(seg(t, M['上流'] + 0.05, M['上流'] + 0.6))              # 上流のあたり：川のその部分が太く光り、ピンが落ちる（丸い輪はやめた）
     if r1 > 0:
         pass
-    SH.wa(im, *P(*UP), 4.6 * s * (1 + 0.04 * math.sin((t - M['上流']) * 3.2)), smooth(seg(t, M['上流'] + 0.1, M['上流'] + 0.55)))
+    SH.wa(im, *P(*UP), 5.2 * s * (1 + 0.04 * math.sin((t - M['上流']) * 3.2)), smooth(seg(t, M['上流'] + 0.1, M['上流'] + 0.55)))
     if t > TM0 + 0.45: SH.ten(im, *P(*DE), 13 * min((t - TM0 - 0.45) / 0.2, 1))
     return im, P
 # ---- 槍 ----
