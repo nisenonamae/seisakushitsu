@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../
 import numpy as np, voice_render as VR
 
 VOICE = '/home/claude/notion-daily/roadmap/apps/seisakushitsu/voice.json'
-SPEEDS = {"kimari": 1.375, "yukkuri": None}   # 2026-12-16：決まりが 1.2 になった（yukkuri＝今の決まり）。kimari は前の 1.375
+SPEEDS = {"kimari": 1.375, "yukkuri": None, "chuu": 1.25}   # 2026-12-16：決まりが 1.2 になった（yukkuri＝今の決まり）。kimari は前の 1.375
 PAD = 0.05
 
 def mora_starts(q):

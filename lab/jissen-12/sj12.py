@@ -54,16 +54,11 @@ def kusa(u):
     fl = 1 - seg(u, 0, 0.35)
     if fl > 0: im = cv2.addWeighted(im, 1 - fl, np.full_like(im, 255), fl, 0)
     return im
-T_IN = 0.45
+T_IN = 0.6
 def frame(t):
     if t >= T_DV: return kusa(t - T_DV)
-    if t < T_IN:                                                   # 前の世界（夕焼けの巣）から、ぐっと寄って白く抜ける
-        v = seg(t, 0, T_IN); z = 1 + 2.2 * v ** 2.4
-        fr = cv2.warpAffine(PREV, np.float32([[z, 0, W / 2 * (1 - z)], [0, z, H / 2 * (1 - z)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        return cv2.addWeighted(fr, 1 - v ** 2, np.full_like(fr, 255), v ** 2, 0)
-    im = yoru(t); fl = 1 - seg(t, T_IN, T_IN + 0.35)
-    if fl > 0: im = cv2.addWeighted(im, 1 - fl, np.full_like(im, 255), fl, 0)
-    return im
+    if t < T_IN: k = smooth(seg(t, 0, T_IN)); return cv2.addWeighted(PREV, 1 - k, yoru(t), k, 0)   # 鳥の一覧（紙の色）から、夜の空へ溶ける
+    return yoru(t)
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj12_v.mp4'
     if '--stills' in sys.argv:

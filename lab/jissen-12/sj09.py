@@ -42,7 +42,7 @@ ROUTE = [UP, (32.4, 12.0), (32.6, 16.5), (31.5, 21.5), (31.6, 26.5), (31.3, 30.6
 RP, RL = catmull([XY(*p) for p in ROUTE], n=1200)
 # ---- 時刻 ----
 TX = 1.0                                                                # 窓が広がる
-T_K1, T_K2, T_K3, T_KX = M['湖の底で'] - 0.05, M['月へ'] - 0.05, M['ネズミに'] - 0.05, M['ありません'] + 0.35
+T_K1 = T_K2 = T_K3 = T_KX = -99.0   # 3分割はやめた（作り手・2026-12-19「やっぱり3分割はなくていい」）
 T_ST = M['冬のあいだ'] + 0.1; T_YA = M['槍を受け'] - 0.3; T_HIT = M['槍を受け'] + 0.05
 T_GO = M['それでも'] + 0.25; T_AR = M['帰ってきた'] + 0.25
 _e = S8.T_END; _m0 = [float(f(min(_e, S8._mt[-1]))) for f in S8._mc]
@@ -164,7 +164,6 @@ def frame(t):
             elif abs(sx) > 0.08: put(im, sp, p[0], p[1] - 10, bs * 1.2, anchor=anc, rot=rot, sx=sx)
         else:
             MO.bird(im, MO.LND[6], MO.LA_[6], dx + 4, dy - 22, bs * 1.25, MO.LNECK[6])
-    panels(im, t)
     if e >= 1: return im
     # 窓が広がる（sj08 の終わりから）
     fr = S8.BASE.copy(); x0 = S8.PX0 * (1 - e); y0 = S8.PY0 * (1 - e); x1 = (S8.PX0 + S8.PW) + (W - S8.PX0 - S8.PW) * e; y1 = (S8.PY0 + S8.PH) + (H - S8.PY0 - S8.PH) * e
