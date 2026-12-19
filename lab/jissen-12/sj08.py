@@ -104,13 +104,9 @@ def mapview(t):
             if len(pts) > 1: cv2.polylines(im, [np.array(pts, np.float32).round().astype(np.int32)], False, CN.tolist(), 7, cv2.LINE_AA)
     r1 = smooth(seg(t, M['上流'] + 0.05, M['上流'] + 0.6))              # 上流のあたり：川のその部分が太く光り、ピンが落ちる（丸い輪はやめた）
     if r1 > 0:
-        pul = 0.8 + 0.2 * math.sin((t - M['上流']) * 5)
-        for line in NILE:
-            pts = [P(*p) for p in line if 2.5 <= p[1] <= 12.5]
-            if len(pts) > 1:
-                q = np.array(pts, np.float32).round().astype(np.int32); ov = im.copy(); cv2.polylines(ov, [q], False, SH.DK, 23, cv2.LINE_AA); cv2.polylines(ov, [q], False, SH.B1, 15, cv2.LINE_AA); cv2.polylines(ov, [q], False, (255, 255, 255), 7, cv2.LINE_AA); cv2.addWeighted(ov, r1 * pul, im, 1 - r1 * pul, 0, im)
-    SH.mark(im, *P(*UP), 'ki', t - (M['上流'] + 0.15))
-    SH.mark(im, *P(*DE), 'ie', t - (TM0 + 0.45))
+        pass
+    SH.wa(im, *P(*UP), 4.6 * s * (1 + 0.04 * math.sin((t - M['上流']) * 3.2)), smooth(seg(t, M['上流'] + 0.1, M['上流'] + 0.55)))
+    if t > TM0 + 0.45: SH.ten(im, *P(*DE), 13 * min((t - TM0 - 0.45) / 0.2, 1))
     return im, P
 # ---- 槍 ----
 YL = MO.YL; YH = MO.YARI[0].shape[0]

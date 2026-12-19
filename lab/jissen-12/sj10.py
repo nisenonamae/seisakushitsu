@@ -63,7 +63,7 @@ def tenbin(t):
 # ---- 野原（昔 → 今）とツバメ ----
 POST = (1224.0, 668.0); KS = 0.105                                      # 杭のてっぺん・遠くのツバメの大きさ
 T_W0, T_W1 = M['200年'] - 0.15, M['200年'] + 0.75
-FC = [(0.0, 836, 470.5, 1.17), (M['槍に'] + 0.1, 850, 480, 1.2), (M['鳥の背中に'] + 0.25, POST[0] - 14, POST[1] - 20, 7.6), (M['どこを'] + 0.5, POST[0] - 10, POST[1] - 22, 8.1)]
+FC = [(0.0, 836, 470.5, 1.17), (M['槍に'] + 0.1, 850, 480, 1.2), (M['鳥の背中に'] - 0.2, POST[0] - 14, POST[1] - 20, 5.2), (M['どこを'] + 0.5, POST[0] - 10, POST[1] - 22, 5.6)]
 _ft = [k[0] for k in FC]; _f = [_P(_ft, [k[i] for k in FC]) for i in (1, 2)] + [_P(_ft, [math.log(k[3]) for k in FC])]
 T_KEI = M['1グラム'] - 0.1; BLINK = [M['付けて'] + 0.1, M['槍に'] + 0.9]
 _wx = np.arange(1672, dtype=np.float32)[None, :, None]
@@ -127,15 +127,16 @@ def chizu(t):
 import sj09b as S9B
 MAP_END = S9B.frame(S9B.T_END - 0.04)                                   # 前の場面（はく製）の終わりの絵
 TXB = M['どこを'] - 0.2
-GEO = load(AI + 'sj10_geo.png'); T_G0 = M['1グラム'] - 0.75              # 実物どおりに描かせた記録計の大写し（作り手・2026-12-19「ちゃんと現実みたいな感じに。拡大して詳細がわかるように」）
+GEO = load(AI + 'sj10_geo.png'); T_G0 = M['鳥の背中に'] - 0.35; T_GZ = M['1グラム'] - 0.15   # 2版（作り手・2026-12-19「全体像を見せたまま少し停止して、その後ぐいっと計測器に拡大して光る」）
 def geo(t):
-    g = smooth(seg(t, T_G0, TXB + 0.4)); z = 1.16 + 0.75 * g; cx, cy = 836 + (770 - 836) * g, 470 + (500 - 470) * g
+    g = seg(t, T_GZ, T_GZ + 0.42); g = 1 - (1 - g) ** 3; z = 1.16 + 0.012 * seg(t, T_G0, T_GZ) + 1.15 * g; cx, cy = 836 + (765 - 836) * g, 470 + (505 - 470) * g
     fr = cv2.warpAffine(GEO, np.float32([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    w = seg(t, M['記録計'] - 0.1, M['記録計'] + 0.7)
-    if 0 < w < 1:                                                      # 記録計の上を光がすべる
-        xs = np.arange(W, dtype=np.float32)[None, :] + np.arange(H, dtype=np.float32)[:, None] * 0.4; band = np.exp(-((xs - (500 + 1300 * w)) / 60) ** 2)
-        dx, dy = (770 - cx) * z + W / 2, (505 - cy) * z + H / 2; mk = np.zeros((H, W), np.float32); cv2.ellipse(mk, (int(dx), int(dy)), (int(150 * z), int(70 * z)), 0, 0, 360, 1.0, -1); mk = cv2.GaussianBlur(mk, (0, 0), 20)
-        g2 = (band * mk * 0.6)[..., None]; fr = (fr * (1 - g2) + 255 * g2).astype(np.uint8)
+    for w0 in (T_GZ + 0.4, T_GZ + 1.25):                               # 記録計の上を光がすべる（2回）
+        w = seg(t, w0, w0 + 0.6)
+        if 0 < w < 1:
+            xs = np.arange(W, dtype=np.float32)[None, :] + np.arange(H, dtype=np.float32)[:, None] * 0.4; band = np.exp(-((xs - (500 + 1300 * w)) / 70) ** 2)
+            dx, dy = (770 - cx) * z + W / 2, (505 - cy) * z + H / 2; mk = np.zeros((H // 4, W // 4), np.float32); cv2.ellipse(mk, (int(dx / 4), int(dy / 4)), (int(150 * z / 4), int(70 * z / 4)), 0, 0, 360, 1.0, -1); mk = cv2.resize(cv2.GaussianBlur(mk, (0, 0), 5), (W, H))
+            g2 = (band * mk * 0.75)[..., None]; fr = (fr * (1 - g2) + 255 * g2).astype(np.uint8)
     return fr
 def frame(t):
     if t < 0.5: k = smooth(seg(t, 0.0, 0.5)); return cv2.addWeighted(MAP_END, 1 - k, nohara(t), k, 0)

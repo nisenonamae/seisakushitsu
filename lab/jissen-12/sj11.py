@@ -43,7 +43,7 @@ def chizu(t):
         g = seg(t, t0, t0 + 2.2); n = int(g * (len(pts) - 1)); r = max(7 * k ** 0.5, 5)
         for j in range(0, n + 1, 18):
             p = pts[j] * k + np.array([A[0, 2], A[1, 2]]); a = min((n - j) / 18, 1.0)
-            cv2.circle(im, (int(p[0]), int(p[1])), int((r + 3) * a), (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(im, (int(p[0]), int(p[1])), int(r * a), col, -1, cv2.LINE_AA)
+            S9.SH.dot(im, p[0], p[1], r * a * 0.7, col)
     return im
 # ---- 3つの世界へ飛びこむ（作り手・2026-12-19「kurzgesagt の旅動画は、惑星から惑星に移ったり別の世界に行ったりインパクトが大きい。この説明だとインパクトとワクワク感が足りない」）----
 #   カードを並べるのをやめる。地図の1点へ急に寄って、白く光って、画面いっぱいの「別の世界」に出る。それを3回（大洋のまん中 → 鳥の体の中 → 夕焼けの空）

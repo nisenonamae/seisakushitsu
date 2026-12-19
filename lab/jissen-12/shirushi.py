@@ -59,3 +59,27 @@ def mark(im, x, y, kind, age, s=1.0):
         poly([(-.16, 0), (-.1, 1.15), (.1, 1.15), (.16, 0)], DK); poly([(-.07, .04), (-.04, 1.1), (.04, 1.1), (.07, .04)], (60, 90, 150))
         cv2.ellipse(im, P(0, 1.38), (int(u * 1.12), int(u * 0.5)), 0, 0, 360, DK, -1, cv2.LINE_AA); cv2.ellipse(im, P(0, 1.4), (int(u * 1.0), int(u * 0.4)), 0, 0, 360, (58, 150, 78), -1, cv2.LINE_AA); cv2.ellipse(im, P(-.2, 1.48), (int(u * 0.62), int(u * 0.22)), 0, 0, 360, (72, 190, 120), -1, cv2.LINE_AA)
         poly([(.5, 0), (.5, .42), (1.1, .42), (1.1, 0)], DK); poly([(.56, .04), (.56, .4), (1.04, .4), (1.04, .04)], (150, 200, 235)); poly([(.4, .38), (.8, .86), (1.2, .38)], DK); poly([(.5, .42), (.8, .78), (1.1, .42)], (70, 120, 190))
+
+# ===== 元のしるし（赤い点・赤い線・赤い波紋・輪）を、地図の絵柄に合わせただけの物（作り手・2026-12-19「元々のやつをこの絵柄に合わせるだけでよくて、家にする必要はない」）=====
+#   地図と同じ作り：ベタ塗り＋濃い紺のふち＋岸と同じ水色の帯。ぼかし・半透明は使わない
+RED = (70, 50, 235); RED2 = (130, 120, 255)
+def ten(im, x, y, r=13, col=RED):
+    x, y = int(x), int(y); cv2.circle(im, (x, y), int(r + 11), DK, -1, cv2.LINE_AA); cv2.circle(im, (x, y), int(r + 7), B1, -1, cv2.LINE_AA); cv2.circle(im, (x, y), int(r), col, -1, cv2.LINE_AA); cv2.circle(im, (int(x - r * .3), int(y - r * .3)), max(int(r * .3), 2), RED2 if col == RED else (255, 255, 255), -1, cv2.LINE_AA)
+def sen(im, pts, w=9, col=RED):
+    q = np.asarray(pts, np.float32).round().astype(np.int32)
+    if len(q) < 2: return
+    for ww, c in ((w + 12, DK), (w + 7, B1), (w, col)):
+        cv2.polylines(im, [q], False, c, int(ww), cv2.LINE_AA); [cv2.circle(im, tuple(int(v) for v in e), int(ww / 2), c, -1, cv2.LINE_AA) for e in (q[0], q[-1])]
+def hamon(im, x, y, u, R=150, col=RED, n=2):
+    """波紋：ベタ塗りの輪が広がりながら細くなって消える（u：0→1）"""
+    for i in range(n):
+        v = u * (1 + 0.45 * (n - 1)) - 0.45 * i
+        if not 0 < v < 1: continue
+        r = int(22 + R * (1 - (1 - v) ** 2)); w = 15 * (1 - v)
+        if w < 1.5: continue
+        cv2.circle(im, (int(x), int(y)), r, DK, int(w + 9), cv2.LINE_AA); cv2.circle(im, (int(x), int(y)), r, B1, int(w + 4), cv2.LINE_AA); cv2.circle(im, (int(x), int(y)), r, col, max(int(w), 2), cv2.LINE_AA)
+def wa(im, x, y, R, a=1.0, col=(60, 150, 255)):
+    """場所を囲む輪（ナイル川の上流のあたり）。a：0→1 で、ぽんと広がって出る"""
+    if a <= 0.02: return
+    r = int(R * (a + 0.2 * math.sin(min(a, 1) * math.pi)))
+    cv2.circle(im, (int(x), int(y)), r, DK, 19, cv2.LINE_AA); cv2.circle(im, (int(x), int(y)), r, B1, 13, cv2.LINE_AA); cv2.circle(im, (int(x), int(y)), r, col, 7, cv2.LINE_AA)

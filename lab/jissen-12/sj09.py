@@ -42,7 +42,7 @@ ROUTE = [UP, (32.4, 12.0), (32.6, 16.5), (31.5, 21.5), (31.6, 26.5), (31.3, 30.6
 RP, RL = catmull([XY(*p) for p in ROUTE], n=1200)
 # ---- 時刻 ----
 TX = 1.0                                                                # 窓が広がる
-T_K1, T_K2, T_KX = M['湖の底にも'] - 0.05, M['月にも'] - 0.05, M['行っておらず'] + 0.05
+T_K1, T_K2, T_K3, T_KX = M['湖の底で'] - 0.05, M['月へ'] - 0.05, M['ネズミに'] - 0.05, M['ありません'] + 0.35
 T_ST = M['冬のあいだ'] + 0.1; T_YA = M['槍を受け'] - 0.3; T_HIT = M['槍を受け'] + 0.05
 T_GO = M['それでも'] + 0.25; T_AR = M['帰ってきた'] + 0.25
 _e = S8.T_END; _m0 = [float(f(min(_e, S8._mt[-1]))) for f in S8._mc]
@@ -101,6 +101,24 @@ def panels(im, t):
         mk = np.zeros((H, W), np.uint8); cv2.fillPoly(mk, [quad], 255, cv2.LINE_AA)
         full = np.zeros_like(im); cx0 = i * 640 - 32; Mx = np.float32([[1, 0, cx0], [0, 1, oy]]); full = cv2.warpAffine(c, Mx, (W, H), borderMode=cv2.BORDER_REPLICATE)
         cv2.copyTo(full, mk, im); cv2.polylines(im, [quad], True, SH.OUT, 16, cv2.LINE_AA)
+# ---- 3分割 2版（作り手・2026-12-19「右からぞろぞろ出てくる。構図や画力でインパクト。月をでかく、湖も芸術的に、ネズミも拡大してリアルに。過ぎたら左へなくなる」）----
+#   絵は ChatGPT に構図から考えさせて描かせた縦長の3枚（ai/sj09_p1〜3.png）。語りに合わせて右から1枚ずつ入り、「ありません」のあと左へ順に出ていく
+PIM = [cv2.resize(cv2.imread(Z3.AI + 'sj09_p%d.png' % i), (800, 1200), interpolation=cv2.INTER_AREA) for i in (1, 2, 3)] if os.path.exists(Z3.AI + 'sj09_p3.png') else None
+def panels(im, t):
+    if PIM is None: return
+    T0 = [T_K1 - 0.45, T_K2 - 0.45, T_K3 - 0.45]
+    for i in range(3):
+        if t < T0[i]: continue
+        ex = seg(t, T_KX + 0.14 * i, T_KX + 0.55 + 0.14 * i) ** 2.2
+        if ex >= 1: continue
+        en = 1 - (1 - seg(t, T0[i], T0[i] + 0.5)) ** 3; ox = int(2000 * (1 - en) - 2700 * ex)             # 右から入って、左へ出る
+        u = t - T0[i]; z = 1.0 + 0.045 * min(u / 5.0, 1); dy = -30 * min(u / 5.0, 1)                       # 絵はゆっくり寄りつづける
+        c = cv2.warpAffine(PIM[i], np.float32([[z * 0.9, 0, 352 - 400 * z * 0.9], [0, z * 0.9, 540 - 600 * z * 0.9 + dy]]), (704, 1080), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        x0, x1, sl = i * 640 + 10 - (60 if i == 0 else 0), (i + 1) * 640 - 10 + (60 if i == 2 else 0), 26
+        quad = np.array([(x0 + sl + ox, -20), (x1 + sl + ox, -20), (x1 - sl + ox, 1100), (x0 - sl + ox, 1100)], np.int32)
+        mk = np.zeros((H, W), np.uint8); cv2.fillPoly(mk, [quad], 255, cv2.LINE_AA)
+        full = cv2.warpAffine(c, np.float32([[1, 0, i * 640 - 32 + ox], [0, 1, 0]]), (W, H), borderMode=cv2.BORDER_REPLICATE)
+        cv2.copyTo(full, mk, im); cv2.polylines(im, [quad], True, SH.OUT, 16, cv2.LINE_AA)
 def frame(t):
     tt = min(max(t, _mt[0]), _mt[-1]); lon, lat = float(_mc[0](tt)), float(_mc[1](tt)); s = math.exp(float(_mc[2](tt))); k = s / PD
     e = smooth(seg(t, 0.05, TX)); pcx = PC0[0] + (W / 2 - PC0[0]) * e; pcy = PC0[1] + (H / 2 - PC0[1]) * e
@@ -111,24 +129,24 @@ def frame(t):
     P = lambda lon_, lat_: (XY(lon_, lat_)[0] * k + A[0, 2], XY(lon_, lat_)[1] * k + A[1, 2])
     for line in S8.NILE: cv2.polylines(im, [np.array([P(*p) for p in line], np.float32).round().astype(np.int32)], False, S8.CN.tolist(), max(int(5 * s / 17), 3), cv2.LINE_AA)
     ux, uy = P(*UP); rr = 5.2 * s
-    SH.mark(im, ux, uy, 'ki', 9.0)    # 上流のピン（コウノトリが出たら引っこむ）
+    SH.wa(im, ux, uy, 4.6 * s * (1 + 0.04 * math.sin((t + 3) * 3.2)), 1.0)    # 上流のピン（コウノトリが出たら引っこむ）
     # 道すじの線
     g = seg(t, T_GO, T_AR); d = smooth(g) * 0.3 + g * 0.7; n = int(d * (len(RP) - 1))
     if n > 1:
         pts = (RP[:n + 1] * k + np.array([A[0, 2], A[1, 2]])).round().astype(np.int32)
-        SH.dots(im, pts, step=44 * k, r=max(10 * k, 6))                 # 角の丸い破線（ただの線はやめた）
+        SH.sen(im, pts, w=max(int(11 * k), 7))                 # 角の丸い破線（ただの線はやめた）
     dx, dy = P(*DE); ar = smooth(seg(t, T_AR, T_AR + 0.4)); dp = 1 + 0.5 * ar * (1 + 0.25 * math.sin((t - T_AR) * 4))
-    SH.mark(im, dx, dy, 'ie', 9.0, s=1 + 0.18 * math.exp(-max(t - T_AR, 0) * 5) * math.sin(max(t - T_AR, 0) * 20) * (t > T_AR))          # ドイツのピン（着いたときに はずむ）
+    SH.ten(im, dx, dy, 14 * (1 + 0.3 * math.exp(-max(t - T_AR, 0) * 5) * math.sin(max(t - T_AR, 0) * 20) * (t > T_AR)))          # ドイツのピン（着いたときに はずむ）
     # コウノトリ
     bs = 0.52 * (s / 17) ** 0.5
     if T_ST <= t < T_GO:
         a = seg(t, T_ST, T_ST + 0.3); pop = min(a * 1.15, 1.0) if a < 1 else 1.0; pop = pop * (1 + 0.15 * math.sin(a * math.pi))
         sp, anc = MO.LND[6], MO.LA_[6]; wob = 9 * math.exp(-(t - T_HIT) * 5) * math.sin((t - T_HIT) * 26) if t >= T_HIT else 0
-        if t >= T_HIT: MO.bird(im, sp, anc, ux - 70, uy + 8, bs, MO.LNECK[6], rot=wob)
+        if t >= T_HIT: MO.bird(im, sp, anc, ux, uy + rr * 0.45, bs, MO.LNECK[6], rot=wob)
         else:
-            put(im, sp, ux - 70, uy + 8, bs * pop, anchor=anc)
+            put(im, sp, ux, uy + rr * 0.45, bs * pop, anchor=anc)
             if t >= T_YA:                                              # 槍が左から飛んでくる
-                q = seg(t, T_YA, T_HIT) ** 1.5; (nx, ny) = MO.LNECK[6][0]; tx = ux - 70 + (nx - anc[0]) * bs; ty = uy + 8 + (ny - anc[1]) * bs
+                q = seg(t, T_YA, T_HIT) ** 1.5; (nx, ny) = MO.LNECK[6][0]; tx = ux + (nx - anc[0]) * bs; ty = uy + rr * 0.45 + (ny - anc[1]) * bs
                 put(im, MO.YARI, tx - (1 - q) * 900, ty + (1 - q) * 160, MO.YK * bs, anchor=MO.YPIV, rot=-12, sy=2.2)
     elif t >= T_GO:
         if g < 1:
@@ -143,7 +161,7 @@ def frame(t):
                 MO.bird(im, (sp[0][:, ::-1].copy(), sp[1][:, ::-1].copy()), (w_ - anc[0], anc[1]), p[0], p[1] - 10, bs * 1.2, ((w_ - nx, ny), (-ddx, ddy)), rot=rot, turn=-MO.YTURN)
             elif abs(sx) > 0.08: put(im, sp, p[0], p[1] - 10, bs * 1.2, anchor=anc, rot=rot, sx=sx)
         else:
-            MO.bird(im, MO.LND[6], MO.LA_[6], dx - 78, dy + 10, bs * 1.25, MO.LNECK[6])
+            MO.bird(im, MO.LND[6], MO.LA_[6], dx + 4, dy - 22, bs * 1.25, MO.LNECK[6])
     panels(im, t)
     if e >= 1: return im
     # 窓が広がる（sj08 の終わりから）

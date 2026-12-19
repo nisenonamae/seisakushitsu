@@ -42,8 +42,8 @@ def chizu(t):
     r = seg(t, M['こうして'] + 0.1, M['初めて'] + 0.2)                      # 赤い線を光が走る
     if 0 < r < 1:                                                      # 破線の上を、明るいすじが走る
         j = int(smooth(r) * (len(RPS) - 1)); q = RPS[max(j - 70, 0):j + 1].round().astype(np.int32)
-        if len(q) > 1: ov = im.copy(); cv2.polylines(ov, [q], False, (255, 255, 255), 20, cv2.LINE_AA); cv2.addWeighted(ov, 0.85, im, 0.15, 0, im)
-    dx, dy = P(*S9.DE); S9.SH.burst(im, dx, dy - 40, seg(t, M['初めて'] + 0.15, M['初めて'] + 0.75)); S9.SH.burst(im, dx, dy - 40, seg(t, M['確かな証拠'] + 0.1, M['確かな証拠'] + 0.7))   # ドイツのピンから光のすじ
+        if len(q) > 1: S9.SH.sen(im, q, w=13, col=(255, 255, 255))
+    dx, dy = P(*S9.DE); S9.SH.hamon(im, dx, dy, seg(t, M['初めて'] + 0.15, M['秋に'] - 0.1), R=170); S9.SH.ten(im, dx, dy, 14)   # ドイツのピンから光のすじ
     z = 1 + 0.035 * smooth(seg(t, 0, T_F1)); return cv2.warpAffine(im, np.array([[z, 0, W / 2 * (1 - z)], [0, z, H / 2 * (1 - z) - 14 * (z - 1) / 0.035]], np.float32), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 # ---- はく製 ----
 _o, _a = keyG(load(AI + 'sj09_hakusei.png')); _c = comps(_o, _a, minA=5000)
@@ -59,13 +59,16 @@ rng = np.random.RandomState(8); DUST = [(rng.uniform(-1, 1), rng.uniform(0, 1), 
 #   Wikimedia Commons「Rostocker Pfeilstorch.jpg」／作者：Zoologische Sammlung der Universität Rostock／CC BY-SA 3.0 → **概要欄にクレジットが必須**
 PHO = load(AI + 'sj09_hakusei_photo.png'); _ph, _pw = PHO.shape[:2]
 _bgk = cv2.GaussianBlur(cv2.resize(cv2.resize(PHO, (96, 54)), (W, H)), (0, 0), 30); BGP = cv2.addWeighted(_bgk, 0.35, np.full_like(_bgk, (58, 27, 50)), 0.65, 0)
-def hakusei(t):
-    u = t - T_H0; g = smooth(seg(u, 0, T_END - T_H0 + 0.6)); fr = BGP.copy()
-    k = (1010.0 / _ph) * (1 + 0.42 * g); cx, cy = _pw * 0.5 + 60 * g, _ph * 0.5 - _ph * 0.19 * g           # 全身 → 首と槍へゆっくり寄る
-    A_ = np.float32([[k, 0, W / 2 - cx * k], [0, k, H / 2 - cy * k]]); x0, y0 = int(A_[0, 2]), int(A_[1, 2]); x1, y1 = int(x0 + _pw * k), int(y0 + _ph * k)
-    sh = fr.copy(); cv2.rectangle(sh, (x0 + 16, y0 + 22), (x1 + 16, y1 + 22), (30, 12, 26), -1); cv2.addWeighted(sh, 0.55, fr, 0.45, 0, fr)
-    ph = cv2.warpAffine(PHO, A_, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0)); mk = np.zeros((H, W), np.uint8); cv2.rectangle(mk, (x0, y0), (x1, y1), 255, -1)
-    cv2.copyTo(ph, mk, fr); cv2.rectangle(fr, (x0, y0), (x1, y1), (226, 240, 250), 10); return fr
+# 2版（作り手・2026-12-19「拡大せずに画面はそのまま。左右のもやもやの空白は、画像の端と同じ色で画面をいっぱいに」）
+def _hk():
+    k = H / _ph; ph = cv2.resize(PHO, (int(_pw * k), H), interpolation=cv2.INTER_AREA); w = ph.shape[1]; x0 = (W - w) // 2; fr = np.zeros((H, W, 3), np.uint8)
+    L = cv2.GaussianBlur(ph[:, 2:14].mean(axis=1).astype(np.float32)[:, None, :], (1, 0), sigmaX=0.1, sigmaY=40); R = cv2.GaussianBlur(ph[:, -14:-2].mean(axis=1).astype(np.float32)[:, None, :], (1, 0), sigmaX=0.1, sigmaY=40)
+    fr[:, :x0] = L; fr[:, x0 + w:] = R; fr[:, x0:x0 + w] = ph
+    for xe, col in ((x0, L), (x0 + w, R)):                             # つなぎ目を少しなじませる
+        a_, b_ = max(xe - 24, 0), min(xe + 24, W); fr[:, a_:b_] = cv2.GaussianBlur(fr[:, a_:b_], (0, 0), 7)
+    fr[:, x0 + 20:x0 + w - 20] = ph[:, 20:w - 20]; return fr
+HKF = _hk()
+def hakusei(t): return HKF
 def frame(t):
     if t < T_H0: return chizu(t)
     if t < T_H0 + 0.45: k = smooth(seg(t, T_H0, T_H0 + 0.45)); return cv2.addWeighted(chizu(t), 1 - k, hakusei(t), k, 0)
