@@ -69,9 +69,11 @@ def hito(im, fr, x, y, sc, flip=False):
     ax, ay = TR.atama(fr)
     if flip: fr = (fr[0][:, ::-1], fr[1][:, ::-1]); ax = fr[0].shape[1] - ax
     put(im, fr, x, y, sc, anchor=(ax, ay))
+# 空の鳥：一般的な影絵（特定の種にしない・作り手 2026-12-21）。モデルは中くらいのシギ・チドリ類：羽ばたきつづけて、まっすぐ、同じ速さで渡る。
+#   1秒に約6回の羽ばたき（1羽ずつ少しずつちがう）、ゆるい斜めの列、列の中の間は体の4〜6倍。高い所なので、見かけはゆっくり（画面を約8秒で横切る速さ）
 _r = np.random.RandomState(5); MURE = []
-for gx, gy, n_, v in ((2050, 210, 5, 250), (2700, 120, 7, 275), (3350, 330, 4, 235)):                            # ゆるい「く」の字が3組。1羽ずつ羽ばたきの調子が少しちがう
-    for j in range(n_): d = (j + 1) // 2; sgn = 1 if j % 2 else -1; MURE.append((gx + 120 * d + _r.uniform(-14, 14), gy + sgn * 58 * d + _r.uniform(-10, 10), v, _r.uniform(0, 1), _r.uniform(0.92, 1.08)))
+for gx, gy, n_, v, L in ((2000, 250, 6, 215, 46), (2500, 120, 9, 235, 40), (3100, 330, 5, 200, 52)):
+    for j in range(n_): d = (j + 1) // 2; sgn = 1 if j % 2 else -1; MURE.append((gx + (150 + 30 * (j % 3)) * d * L / 46 + _r.uniform(-18, 18), gy + sgn * 44 * d * L / 46 + _r.uniform(-12, 12), v, _r.uniform(0, 1), _r.uniform(0.94, 1.06), L))
 def mura(t):
     im = MURA.copy()
     fl = 0.5 + 0.5 * math.sin(t * 9) * math.sin(t * 3.7)                                                        # 2階の窓でテレビの光がちらつく
@@ -80,10 +82,10 @@ def mura(t):
     hito(im, SUMAHO[int(t * 5.0) % 4], 500 + 84 * t, 1050, 0.47)                                                 # スマホを見ながら歩く人（少し遅い）
     hito(im, JITEN[int(t * 5) % 2], 820 + 300 * t, 1052, 0.42)                                                   # 自転車が追いこしていく
     hito(im, ARUKU[int(t * 6.4 + 3) % 6], 1745 - 62 * t, 1034, 0.27, flip=True)                                  # 店から出てくる人（遠いので小さい）
-    for x0, y0, v, ph, hz in MURE:                                                                               # 空の高い所を、オオジシギの群れが左へ渡っていく
-        x = x0 - v * (t + 3.4); p = (t * 5.2 * hz + ph) % 1.0; k = HORD[int(p * 6)]
-        y = y0 - 0.05 * v * (t + 3.4) + 5 * math.sin(2 * math.pi * p)                                             # 打ちおろしで少し上がる
-        if -150 < x < W + 150: put(im, HANE[k], x, y, 0.30, anchor=HA[k], rot=-4)
+    for x0, y0, v, ph, hz, L in MURE:
+        x = x0 - v * (t + 3.2); p = (t * 6.0 * hz + ph) % 1.0
+        y = y0 - 0.06 * v * (t + 3.2) - 0.035 * L * math.sin(2 * math.pi * (p - 0.3))                              # 打ちおろしで体がわずかに上がる
+        if -120 < x < W + 120: TR.kage(im, x, y, L, p, (214, 196, 178), rot=-3)
     return im
 T_IN = 0.5; T_MAP = M['そのうちの'] - 0.4; T_END = T_DV + 0.15
 def frame(t):
