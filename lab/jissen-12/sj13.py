@@ -38,8 +38,8 @@ _col = np.clip((_t - (1 - _al[..., None]) * np.array((255, 0, 255), np.float32))
 _sc = W * 1.3 / _t.shape[1]; TE = cv2.resize(_col, None, fx=_sc, fy=_sc, interpolation=cv2.INTER_CUBIC); TA = cv2.GaussianBlur(cv2.resize(_al, None, fx=_sc, fy=_sc, interpolation=cv2.INTER_CUBIC), (0, 0), 0.8)
 TEN = np.clip(TE * np.array((0.45, 0.78, 0.86), np.float32) + np.array((10, 20, 40), np.float32), 0, 255)   # 夏の終わりの夕方の色の草
 def kumo(im, x, y, s, a=0.92):
-    if a <= 0.02 or x < -260 * s or x > W + 120 * s: return im
-    lay = im.copy(); base = tuple(int(v) for v in im[int(min(y + 75 * s, H - 1)), int(min(max(x, 0), W - 1))])
+    if a <= 0.02 or x < -260 * s or x > W + 120 * s or y < -80 * s or y > H + 80 * s: return im
+    lay = im.copy(); base = tuple(int(v) for v in im[int(min(max(y + 75 * s, 0), H - 1)), int(min(max(x, 0), W - 1))])
     for dx, dy, r in ((0, 0, 46), (58, -18, 60), (126, -6, 50), (182, 8, 36), (-52, 10, 32)): cv2.circle(lay, (int(x + dx * s), int(y + dy * s)), int(r * s), (246, 250, 255), -1, cv2.LINE_AA)
     cv2.rectangle(lay, (int(x - 90 * s), int(y + 16 * s)), (int(x + 224 * s), int(y + 62 * s)), base, -1)
     return cv2.addWeighted(im, 1 - a, lay, a, 0)
