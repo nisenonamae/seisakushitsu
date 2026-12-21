@@ -8,12 +8,12 @@
 import sys, os, math, json, numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import sj11 as S11, sj08 as S8
-from kumi import load, encode
+from kumi import load, encode, put
 from zenza3 import seg, smooth
 W, H, FPS = 1920, 1080, 30
 N = json.load(open('/tmp/narr_vv/sj12_yukkuri.json'))['all']; LEAD = 0.3
 M = {w: LEAD + v for w, v in N['marks'].items()}
-T_DV = M['ついて'] + 0.55; T_END = T_DV + 1.9                      # 飛びこむ時刻／草むらで3秒
+T_DV = LEAD + N['dur'] + 0.15; T_END = T_DV + 1.9   # 飛びこむのは語りを言い終えてから（前は「ましょう」の途中で場面が終わって声が切れた・作り手 2026-12-21）                      # 飛びこむ時刻／草むらで3秒
 L0, L1, B0, B1, PD = 100.0, 180.0, 12.0, 64.0, 30.0; KX = S8.KX
 def XY(lon, lat): return ((lon - L0) * PD * KX, (B1 - lat) * PD)
 ART = S8.CE_.make(L0, L1, B0, B1, PD)
@@ -58,22 +58,33 @@ def kusa(u):
     return im
 # ---- 夜の村の空（作り手・2026-12-19「あなたたちの頭の上にも今こうして渡り鳥が…を戻して、その場面を洗練させて。前の旅への流入は良かった」）----
 #   鳥の一覧 → 夜の村と月（sj04 の夜の絵）。高い空を、月明かりの鳥の群れが右から左へ渡っていく（月の前を横切る）→ 夜の日本の上空 → 北海道の1点 → 飛びこむ → 白
-MURA = cv2.resize(cv2.imread(S11.AI + 'sj12_machi.png'), (W, H), interpolation=cv2.INTER_CUBIC)   # 今の日本の夜の町（構図は ChatGPT。歩いて帰る人・スマホ・自転車・窓・店の前。空が広い）
-_s = cv2.imread(S11.AI + 'sj13_tori.png'); _g = ((_s[..., 1] > 150) & (_s[..., 2] < 110) & (_s[..., 0] < 150)).astype(np.uint8); _a = cv2.erode(1 - _g, np.ones((3, 3), np.uint8))
-_n, _l, _st, _c = cv2.connectedComponentsWithStats(cv2.dilate(_a, np.ones((15, 15), np.uint8))); _bx = sorted([tuple(int(v) for v in _st[i][:4]) for i in range(1, _n) if _st[i][4] > 8000], key=lambda r: r[0])
-KAGE = [cv2.resize(_a[y:y + h, x:x + w].astype(np.float32), None, fx=0.15, fy=0.15, interpolation=cv2.INTER_AREA) for x, y, w, h in _bx[1:3]]   # 羽ばたきの2コマ（影の形だけ使う）
-_r = np.random.RandomState(3); MURE = []
-for gx, gy, n_, v in ((2050, 150, 7, 330), (2500, 330, 5, 290), (2950, 90, 9, 360), (3500, 260, 6, 310), (2250, 470, 4, 270)):   # くの字の群れ
-    for j in range(n_): d = (j + 1) // 2; sgn = 1 if j % 2 else -1; MURE.append((gx + 62 * d, gy + sgn * 30 * d + _r.uniform(-6, 6), v, _r.uniform(0, 1)))
+import tori as TR
+MURA = cv2.resize(cv2.imread(S11.AI + 'sj12_machi_bg.png'), (W, H), interpolation=cv2.INTER_CUBIC)   # 今の日本の夜の町（人のいない版。人は下で動かして重ねる）
+_h = TR.kiru(S11.AI + 'sj12_hito.png', minA=3000); ARUKU, SUMAHO, JITEN = _h[:6], _h[6:10], _h[10:12]            # 歩く6コマ・スマホを見て歩く4コマ・自転車2コマ
+_b = TR.kiru(S11.AI + 'sj13_tori2.png'); HANE = _b[:4]; HORD = [0, 1, 2, 3, 2, 1]                              # オオジシギの羽ばたき4コマ（上 → 下 → 上）
+YORU = np.array((120, 70, 62), np.float32)
+def yoruiro(sp, k=0.5): return (np.clip(sp[0].astype(np.float32) * (1 - k) + YORU * k, 0, 255).astype(np.uint8), sp[1])   # 月明かりの夜の色に寄せる
+HANE = [yoruiro(x, 0.42) for x in HANE]; HA = [TR.hashi(x) for x in HANE]
+def hito(im, fr, x, y, sc, flip=False):
+    ax, ay = TR.atama(fr)
+    if flip: fr = (fr[0][:, ::-1], fr[1][:, ::-1]); ax = fr[0].shape[1] - ax
+    put(im, fr, x, y, sc, anchor=(ax, ay))
+_r = np.random.RandomState(5); MURE = []
+for gx, gy, n_, v in ((2050, 210, 5, 250), (2700, 120, 7, 275), (3350, 330, 4, 235)):                            # ゆるい「く」の字が3組。1羽ずつ羽ばたきの調子が少しちがう
+    for j in range(n_): d = (j + 1) // 2; sgn = 1 if j % 2 else -1; MURE.append((gx + 120 * d + _r.uniform(-14, 14), gy + sgn * 58 * d + _r.uniform(-10, 10), v, _r.uniform(0, 1), _r.uniform(0.92, 1.08)))
 def mura(t):
-    im = MURA.astype(np.float32); col = np.array((236, 226, 214), np.float32)
-    for x0, y0, v, ph in MURE:
-        x = x0 - v * (t + 2.2); y = y0 - 0.03 * v * (t + 2.2) + 5 * math.sin(t * 2 + ph * 6)
-        if not (-80 < x < W + 20): continue
-        k = KAGE[int((t * 7 + ph) * 2) % 2]; h, w = k.shape; xa, ya = int(x), int(y)
-        if xa < 0 or ya < 0 or xa + w > W or ya + h > H: continue
-        m = k[..., None] * 0.9; im[ya:ya + h, xa:xa + w] = im[ya:ya + h, xa:xa + w] * (1 - m) + col * m
-    return im.astype(np.uint8)
+    im = MURA.copy()
+    fl = 0.5 + 0.5 * math.sin(t * 9) * math.sin(t * 3.7)                                                        # 2階の窓でテレビの光がちらつく
+    w0 = im[742:800, 392:498].astype(np.float32); im[742:800, 392:498] = np.clip(w0 * (0.9 + 0.1 * fl) + np.array((40, 10, -10), np.float32) * fl, 0, 255).astype(np.uint8)
+    hito(im, ARUKU[int(t * 6.4) % 6], 150 + 118 * t, 1056, 0.47)                                                 # かばんを持って歩いて帰る人
+    hito(im, SUMAHO[int(t * 5.0) % 4], 500 + 84 * t, 1050, 0.47)                                                 # スマホを見ながら歩く人（少し遅い）
+    hito(im, JITEN[int(t * 5) % 2], 820 + 300 * t, 1052, 0.42)                                                   # 自転車が追いこしていく
+    hito(im, ARUKU[int(t * 6.4 + 3) % 6], 1745 - 62 * t, 1034, 0.27, flip=True)                                  # 店から出てくる人（遠いので小さい）
+    for x0, y0, v, ph, hz in MURE:                                                                               # 空の高い所を、オオジシギの群れが左へ渡っていく
+        x = x0 - v * (t + 3.4); p = (t * 5.2 * hz + ph) % 1.0; k = HORD[int(p * 6)]
+        y = y0 - 0.05 * v * (t + 3.4) + 5 * math.sin(2 * math.pi * p)                                             # 打ちおろしで少し上がる
+        if -150 < x < W + 150: put(im, HANE[k], x, y, 0.30, anchor=HA[k], rot=-4)
+    return im
 T_IN = 0.5; T_MAP = M['そのうちの'] - 0.4; T_END = T_DV + 0.15
 def frame(t):
     if t >= T_DV: return np.full((H, W, 3), 255, np.uint8)
