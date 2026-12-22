@@ -22,7 +22,15 @@ SEG = [('/home/claude/out/sj01_vv_yukkuri.mp4', None, 0, [(0, '空になった�
        ('/tmp/sj12_v.mp4', NV + 'sj12_yukkuri.wav', 0.25, [(0, '頭の上・1羽について行く')]),
        ('/tmp/sj13_v.mp4', NV + 'sj13_mix.wav', 0.30, [(0, 'オオジシギ・牧草地の鳥')]),
        ('/tmp/sj14_v.mp4', NV + 'sj14_yukkuri.wav', 0.30, [(0, '南の海へ')]),
-       ('/tmp/sj15_v.mp4', NV + 'sj15_yukkuri.wav', 0.30, [(0, '干潟・バトンを受け取る鳥')])]
+       ('/tmp/sj15_v.mp4', NV + 'sj15_yukkuri.wav', 0.30, [(0, '干潟・バトンを受け取る鳥')]),
+       ('/tmp/sj16_v.mp4', NV + 'sj16_yukkuri.wav', 0.30, [(0, '黄海で食べてアラスカへ')]),
+       ('/tmp/sj17_v.mp4', NV + 'sj17_yukkuri.wav', 0.30, [(0, '体を作り変える')]),
+       ('/tmp/sj18_v.mp4', NV + 'sj18_yukkuri.wav', 0.30, [(0, 'どうやって分かったか')]),
+       ('/tmp/sj19_v.mp4', NV + 'sj19_yukkuri.wav', 0.30, [(0, 'ズグロアメリカムシクイ')]),
+       ('/tmp/sj20_v.mp4', NV + 'sj20_yukkuri.wav', 0.30, [(0, 'コオバシギ・着いても食べられない')]),
+       ('/tmp/sj21_v.mp4', NV + 'sj21_yukkuri.wav', 0.30, [(0, 'カブトガニの浜')]),
+       ('/tmp/sj22_v.mp4', NV + 'sj22_yukkuri.wav', 0.30, [(0, '浜がこわれかけた')]),
+       ('/tmp/sj23_v.mp4', NV + 'sj23_yukkuri.wav', 0.30, [(0, '北極へ')])]
 if __name__ == '__main__':
     head = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/out/jo_tooshi'
     ins, fc, lab, t0, k, n = [], [], [], 0.0, 0, 0
