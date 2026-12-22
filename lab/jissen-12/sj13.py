@@ -173,10 +173,11 @@ def kusa(t, tobu=None):
             dd = (4 * tobu + 4.5 * tobu * tobu) * 410 / 0.30; p = (tobu * 8.0 + 0.05) % 1.0; k = int(p * 8) % 8
             put(im, HANEY[k], BIRDX - 200 - dd * 0.9, FY - 230 - dd * 0.44 - 14 * math.sin(2 * math.pi * p), 1.25, anchor=HA[k], rot=20)
     elif t > T_GASA and d > 0:
-        walk = seg(t, T_DERU + 0.3, T_DERU + 1.3); step = math.sin(2 * math.pi * 3.2 * w) if 0 < walk < 1 else 0
-        k = 0 if w < 1.5 else (1 if w < 2.3 else (0 if w < 2.9 else 2)); bob = 5 * abs(step) + 1.5 * math.sin(t * 2.4)
+        walk = seg(t, T_DERU + 0.3, T_DERU + 1.3); DIST = 1.5 * ARU_C * 1.25; wk = walk - 0.12 * math.sin(2 * math.pi * walk) / math.pi   # 歩きだしと止まりぎわを少しゆるく
+        k = 0 if w < 1.5 else (1 if w < 2.3 else (0 if w < 2.9 else 2)); bob = 1.5 * math.sin(t * 2.4)
         if d < 0.6: put(im, TY[3], BIRDX, FY + 60 * (1 - d / 0.6), 1.25, anchor=TA_[3], sy=0.6 + 0.4 * d / 0.6)      # かがんだ姿で、草の中から体を起こす
-        else: put(im, TY[k], BIRDX - 110 * smooth(walk), FY - bob, 1.25, anchor=TA_[k], rot=3 * step)
+        elif w < 1.5: KARADA_SAVE = globals()['KARADA']; globals()['KARADA'] = (TY[0][0], KARADA_SAVE[1]); aruku_tori(im, BIRDX - DIST * wk, FY, 1.25, 1.5 * wk, tatsu=smooth(seg(walk, 0.86, 1.0))); globals()['KARADA'] = KARADA_SAVE
+        else: put(im, TY[k], BIRDX - DIST, FY - bob, 1.25, anchor=TA_[k])
     kusa_layer(im, 1, cam, t, zu, fuchi=True)
     c = seg(t, T_CAN, T_CAN + 0.3) if tobu is None else 0
     if c > 0:                                                                            # 缶（同じ縮尺：高さ約10センチ＝145px。文字なし）
@@ -185,6 +186,29 @@ def kusa(t, tobu=None):
         cv2.rectangle(im, (x0, yb - int(hh * 0.62)), (x0 + ww, yb - int(hh * 0.36)), (190, 222, 240), -1); cv2.rectangle(im, (x0 - 2, yb - hh - 6), (x0 + ww + 2, yb - hh + 5), (200, 204, 210), -1, cv2.LINE_AA)
     kusa_layer(im, 2, cam, t, zu); kusa_layer(im, 3, cam, t)
     return im
+# ---- 歩く（作り手 2026-12-22「動いてるように見えて足とか動いてないから、ちゃんと現実通りに動くアニメーションを」）----
+#   立つ姿の絵から足を消し、足だけを計算で描く：腰 → かかと（後ろへ曲がる関節）→ 足先の2本の骨。地面についている足は体に対して後ろへ送られ（その間、足は地面の同じ所から動かない）、
+#   上げた足は弧をえがいて前へ。左右は半歩ずれる。体の進みは足の送りと同じ長さ（1回りで ARU_C）にして、足がすべらないようにする。体は1歩ごとに少し沈む
+_o, _a = TATSU[0][:2]; _ar = _a.copy(); _ar[147:] = 0; KARADA = (_o, _ar); ASHI_C = tuple(int(v) for v in np.median(_o[150:185][_a[150:185] > 0.8], axis=0))
+ARU_S, ARU_D = 46.0, 0.6; ARU_C = ARU_S / ARU_D                       # 1歩の送り（絵の中の px）・地面についている割合 → 1回りで進む長さ
+def _ashi1(ph, tatsu):
+    """足先の位置（腰から見て。x＝前が負、y＝下が正）と、足先の向き"""
+    ph %= 1.0
+    if ph < ARU_D: fx = -ARU_S / 2 + ARU_S * ph / ARU_D; fy = 0.0; tw = 0.0                      # 地面：前から後ろへ
+    else: q = (ph - ARU_D) / (1 - ARU_D); fx = ARU_S / 2 - ARU_S * (q * q * (3 - 2 * q)); fy = -15 * math.sin(math.pi * q); tw = 0.9 * math.sin(math.pi * q)   # 上げて前へ。足先はたれる
+    return fx * (1 - tatsu), fy * (1 - tatsu), tw * (1 - tatsu)
+def aruku_tori(im, x, y, sc, ph, tatsu=0.0, rot=0.0):
+    ax, ay = TA_[0]; L1, L2 = 31.0, 30.0; bob = 2.2 * (1 - tatsu) * math.cos(4 * math.pi * ph)
+    P = lambda px, py: (x + (px - ax) * sc, y + (py - ay) * sc)
+    for j, (hx, dark) in enumerate(((208.0, 0.8), (196.0, 1.0))):                               # 奥の足（少し暗く）→ 手前の足
+        fx, fy, tw = _ashi1(ph + 0.5 * j, tatsu); hip = (hx, 141.0 + bob); foot = (hx + fx - 4, 190.0 + fy)
+        dx, dy = foot[0] - hip[0], foot[1] - hip[1]; d = min(math.hypot(dx, dy), L1 + L2 - 0.5); a0 = math.atan2(dy, dx); a1 = math.acos((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))
+        knee = (hip[0] + L1 * math.cos(a0 - a1), hip[1] + L1 * math.sin(a0 - a1))                # かかとは後ろ（尾のほう）へ曲がる
+        col = tuple(int(c * dark) for c in ASHI_C); th = max(2, int(round(5.2 * sc)))
+        cv2.line(im, tuple(int(v) for v in P(*hip)), tuple(int(v) for v in P(*knee)), col, th + 1, cv2.LINE_AA); cv2.line(im, tuple(int(v) for v in P(*knee)), tuple(int(v) for v in P(*foot)), col, th, cv2.LINE_AA)
+        for ang, ln in ((math.pi + 0.12, 15), (math.pi + 0.5, 13), (math.pi - 0.28, 13), (0.25, 7)):   # 指：前へ3本・後ろへ1本
+            aa = ang - tw if abs(ang) > 1 else ang + tw; cv2.line(im, tuple(int(v) for v in P(*foot)), tuple(int(v) for v in P(foot[0] + ln * math.cos(aa), foot[1] + 4 - ln * math.sin(aa) * 0.5 + 4 * tw)), col, max(2, th - 2), cv2.LINE_AA)
+    put(im, KARADA, x, y + bob * sc, sc, anchor=TA_[0], rot=rot + 1.2 * (1 - tatsu) * math.sin(4 * math.pi * ph))
 # ---- 子育て（作り手 2026-12-22「子育ての場面もほしい」）：昼の草むらを、母鳥のあとから ひなが3羽ついて歩く。1羽はつつくのに夢中で遅れて、小走りで追いつく ----
 #   出典：ヒナはかえるとすぐ巣を離れ、メス親とともに草原を歩いて食べる（環境省レッドデータブック 2026）
 def _mag(path):
@@ -220,8 +244,8 @@ def hina(t):
     global HIRU_ON
     u = t - T_HINA; im = _bgh[:, 200:200 + W].copy(); FY = 968; cam = CAM1; HIRU_ON = True
     kusa_layer(im, 0, cam, t); kusa_layer(im, 1, cam, t)
-    mx = 1150 - 150 * u; st = math.sin(2 * math.pi * 2.6 * u)                              # 母鳥：ゆっくり左へ歩く
-    put(im, TATSU[0], mx, FY - 5 * abs(st), 1.25, anchor=TA_[0], rot=2.5 * st)
+    mx = 1150 - 150 * u                                                                    # 母鳥：ゆっくり左へ歩く（足は aruku_tori。進みと足の送りを合わせる）
+    aruku_tori(im, mx, FY, 1.25, 150 * u / (ARU_C * 1.25))
     for j in range(3):                                                                    # ひな：母鳥の後ろに間をあけて。歩く2コマを速く入れかえる
         hx = mx + 330 + 190 * j + 14 * math.sin(u * 2.3 + j * 2); k = int(u * 7 + j * 0.5) % 2; hop = 5 * abs(math.sin(2 * math.pi * 3.5 * u + j))
         if j == 2:                                                                        # 3羽め：つつくのに夢中で遅れ、小走りで追いつく

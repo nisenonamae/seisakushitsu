@@ -22,7 +22,9 @@ GAP = 1.3                                                              # 腱の�
 M = {w: LEAD + v + (GAP if v >= N['marks']['ヨーロッパの'] else 0) for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + GAP + 0.35
 def _gapwav():
     import soundfile as sf
-    a, sr = sf.read('/tmp/narr_vv/sj08_yukkuri.wav'); c = int((N['marks']['ヨーロッパの'] + 0.05 - 0.1) * sr)
+    a, sr = sf.read('/tmp/narr_vv/sj08_yukkuri.wav'); c0 = int((N['marks']['ヨーロッパの'] + 0.05) * sr)
+    # 切る所は、「作りで、」の読点の無音のまん中（作り手・12月22日「2-4 音声が途中で途切れてる」：読点をなくした文を言葉の途中で切っていた → 読点を戻し、いちばん静かな所で切る）
+    e = np.convolve(np.abs(a if a.ndim == 1 else a.mean(axis=1)), np.ones(int(0.04 * sr)) / int(0.04 * sr), 'same'); lo = c0 - int(0.45 * sr); c = lo + int(np.argmin(e[lo:c0 + int(0.05 * sr)])); print('sj08 間を入れる所', round(c / sr, 3), '大きさ', float(e[c]))
     sf.write('/tmp/narr_vv/sj08g.wav', np.concatenate([a[:c], np.zeros((int(GAP * sr),) + a.shape[1:], a.dtype), a[c:]]), sr)
 _gapwav()
 NE = '/home/claude/data_ne/'

@@ -1,0 +1,96 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>確かめる画面</title><style>
+:root{--bg:#17131c;--card:#231d2b;--line:#3a3145;--tx:#f3eef7;--sub:#a99fb5;--ac:#ffb454;--ac2:#7fd1b9}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.6 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
+#wrap{max-width:980px;margin:0 auto;padding:10px 12px 60px}
+#top{position:sticky;top:0;z-index:5;background:var(--bg);padding-bottom:8px}
+video{width:100%;max-height:52vh;background:#000;border-radius:10px;display:block}
+#load{border:2px dashed var(--line);border-radius:14px;padding:34px 16px;text-align:center;font-size:19px}
+#load b{color:var(--ac)}#pbar{height:8px;background:var(--card);border-radius:9px;margin:14px auto 0;max-width:420px;overflow:hidden}#pin{height:100%;width:0;background:var(--ac);transition:width .2s}
+#load label{display:inline-block;margin-top:14px;color:var(--sub);font-size:14px;text-decoration:underline;cursor:pointer}
+#bar{display:flex;gap:8px;align-items:center;margin-top:8px}
+#now{flex:none;background:var(--ac);color:#231505;font-weight:800;border-radius:9px;padding:6px 12px;font-size:19px;min-width:118px;text-align:center}
+#memo{flex:1;min-width:0;background:var(--card);border:2px solid var(--line);border-radius:9px;color:var(--tx);font:inherit;font-size:18px;padding:8px 12px}
+#memo:focus{outline:none;border-color:var(--ac)}
+button{font:inherit;border-radius:9px;padding:8px 14px;cursor:pointer;background:var(--card);color:var(--tx);border:1px solid var(--line)}
+#save{background:var(--ac2);color:#0c2a22;font-weight:800;border:0}
+#nav{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}#nav button{padding:5px 12px;font-size:15px}#name{color:var(--sub);font-size:13px;margin-left:auto;align-self:center}
+h2{font-size:15px;color:var(--sub);margin:18px 0 6px;font-weight:600;display:flex;align-items:center;gap:10px}h2 span{flex:1}
+#st{font-size:14px;color:var(--ac2)}#st.ng{color:#ff8a7a}
+#copy{padding:5px 12px;font-size:14px}
+.row{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.row .t{flex:none;color:var(--ac);font-weight:800;cursor:pointer;min-width:104px}.row .x{flex:none;color:var(--sub);background:none;border:0;padding:0 4px;font-size:20px}
+.row .m{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word;outline:none}.row .m:focus{background:#2d2637;border-radius:6px}
+#empty{color:var(--sub);padding:10px 2px}#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ac2);color:#0c2a22;font-weight:800;padding:9px 18px;border-radius:99px;opacity:0;transition:opacity .2s;pointer-events:none}
+.hide{display:none!important}#ver{position:fixed;right:8px;bottom:6px;color:#5d536a;font-size:11px}
+</style></head><body><div id="wrap">
+<div id="load"><div id="lmsg"><b>通しの動画を読みこんでいます</b></div><div id="pbar"><div id="pin"></div></div>
+<label>端末の中の動画で見る<input id="file" type="file" accept="video/*" hidden></label></div>
+<div id="top" class="hide"><video id="v" controls playsinline></video>
+<div id="bar"><div id="now">–</div><input id="memo" placeholder="気になったら、ここに打つ（動画が止まる）→ Enter" autocomplete="off"><button id="save">残す</button></div>
+<div id="nav"><button data-s="-5">← 5秒</button><button data-s="5">5秒 →</button><button id="prev">前の場面</button><button id="next">次の場面</button><span id="name"></span></div></div>
+<div id="list" class="hide"><h2><span>メモ <b id="cnt">0</b>　<span id="st"></span></span><button id="copy">コピー</button></h2><div id="rows"></div><div id="empty">まだありません。メモは自動で Claude に届きます</div></div>
+</div><div id="toast"></div><div id="ver">確かめる画面 v1</div>
+<script>
+// 確かめる画面（作り手・2026-12-22「いちいちダウンロードするのめんどくさい」）：開くだけで通しが流れ、メモは自動で notion-daily に残る（Claude がそこを読む）。
+//   動画：roadmap/apps/seisakushitsu/videos/<題材>/kakunin/tooshi.mp4、場面の表：tooshi.json、メモ：memo.json（data.json には触らない）。トークンは制作室と同じ（gh_o・gh_r・gh_t）
+const LS={get:(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const Q=new URLSearchParams(location.search), PID=Q.get("p")||"pine6tf8zd9yt", DIR="roadmap/apps/seisakushitsu/videos/"+PID+"/kakunin/";
+const G={o:LS.get("gh_o",""),r:LS.get("gh_r",""),t:LS.get("gh_t","")}, API=p=>"https://api.github.com/repos/"+G.o+"/"+G.r+"/contents/"+p;
+const HD=a=>({Authorization:"Bearer "+G.t,Accept:a});
+const $=id=>document.getElementById(id), v=$("v"), memo=$("memo");
+let SCENES=[["–","",0,1e9]], VER="", notes=[], held=null, online=false;
+const KEY=()=>"kakunin_memo_"+PID+"_"+VER;
+function keepLocal(){LS.set(KEY(),JSON.stringify(notes))}
+function sceneAt(t){for(const s of SCENES){if(t>=s[2]&&t<s[3])return s}return SCENES[SCENES.length-1]}
+function tag(t){const s=sceneAt(t);return s[0]+"  "+Math.max(0,Math.floor(t-s[2]))+"秒"}
+function toast(x){const e=$("toast");e.textContent=x;e.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.opacity=0,1600)}
+function st(x,ng){const e=$("st");e.textContent=x;e.classList.toggle("ng",!!ng)}
+// ---- メモを GitHub へ（打ち終わって少ししたら自動で）----
+let putTimer=null, putting=false, again=false;
+const b64=s=>btoa(unescape(encodeURIComponent(s)));
+function changed(){keepLocal();if(!online)return;st("送っています…");clearTimeout(putTimer);putTimer=setTimeout(push,1800)}
+async function push(){if(putting){again=true;return}putting=true;
+  try{for(let k=0;k<3;k++){let sha;const g=await fetch(API(DIR+"memo.json"),{headers:HD("application/vnd.github+json"),cache:"no-store"});if(g.ok)sha=(await g.json()).sha;
+      const body={message:"制作室: 確かめる画面のメモ "+notes.length+"件",content:b64(JSON.stringify({ver:VER,updatedAt:new Date().toISOString(),notes:notes.slice().sort((a,c)=>a.t-c.t).map(n=>({id:n.id,tag:tag(n.t).replace("  ","（")+"）",t:Math.round(n.t*10)/10,m:n.m}))},null,1))};if(sha)body.sha=sha;
+      const r=await fetch(API(DIR+"memo.json"),{method:"PUT",headers:HD("application/vnd.github+json"),body:JSON.stringify(body)});if(r.ok){st("Claude に届きました ✓");break}
+      if(r.status!==409&&r.status!==422||k===2)throw new Error(r.status)}}
+  catch(e){st("送れませんでした（"+e.message+"）。「コピー」で貼ってください",true)}
+  putting=false;if(again){again=false;push()}}
+// ---- 一覧 ----
+function row(n){const r=document.createElement("div");r.className="row";
+  const t=document.createElement("div");t.className="t";t.textContent=tag(n.t);t.onclick=()=>{v.currentTime=Math.max(0,n.t-1.5);v.play().catch(()=>{})};
+  const m=document.createElement("div");m.className="m";m.contentEditable="true";m.textContent=n.m;m.oninput=()=>{n.m=m.textContent;changed()};
+  const x=document.createElement("button");x.className="x";x.textContent="×";x.onclick=()=>{notes=notes.filter(o=>o!==n);r.remove();count();changed()};
+  r.append(t,m,x);return r}
+function count(){$("cnt").textContent=notes.length;$("empty").classList.toggle("hide",notes.length>0)}
+function draw(){const b=$("rows");b.textContent="";notes.sort((a,c)=>a.t-c.t).forEach(n=>b.append(row(n)));count()}
+function add(){const x=memo.value.trim();if(!x)return;const n={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:held==null?v.currentTime:held,m:x};notes.push(n);
+  const b=$("rows"),i=notes.slice().sort((a,c)=>a.t-c.t).indexOf(n);b.insertBefore(row(n),[...b.children][i]||null);count();changed();   // 一覧は作り直さない（スクロールが動かないように）
+  memo.value="";held=null;v.play().catch(()=>{})}
+memo.addEventListener("input",()=>{if(held==null&&memo.value){held=v.currentTime;v.pause()} if(!memo.value)held=null});
+memo.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing&&e.keyCode!==229){e.preventDefault();add()}});
+$("save").onclick=add;
+v.addEventListener("timeupdate",()=>{$("now").textContent=tag(held==null?v.currentTime:held)});
+document.querySelectorAll("#nav [data-s]").forEach(b=>b.onclick=()=>{v.currentTime=Math.max(0,v.currentTime+ +b.dataset.s)});
+$("prev").onclick=()=>{const i=SCENES.indexOf(sceneAt(v.currentTime));v.currentTime=(v.currentTime-SCENES[i][2]>2?SCENES[i]:SCENES[Math.max(0,i-1)])[2]+0.01};
+$("next").onclick=()=>{const i=SCENES.indexOf(sceneAt(v.currentTime));v.currentTime=SCENES[Math.min(SCENES.length-1,i+1)][2]+0.01};
+document.addEventListener("keydown",e=>{const a=document.activeElement;if(a===memo||(a&&a.isContentEditable))return;
+  if(e.key===" "){e.preventDefault();v.paused?v.play().catch(()=>{}):v.pause()} if(e.key==="ArrowLeft")v.currentTime-=3; if(e.key==="ArrowRight")v.currentTime+=3});
+function text(){return notes.slice().sort((a,c)=>a.t-c.t).map(n=>{const s=sceneAt(n.t);return s[0]+"（"+Math.max(0,Math.floor(n.t-s[2]))+"秒）"+n.m}).join("\n")}
+$("copy").onclick=async()=>{if(!notes.length)return;const x=text();try{await navigator.clipboard.writeText(x)}catch(e){const a=document.createElement("textarea");a.value=x;document.body.append(a);a.select();document.execCommand("copy");a.remove()}toast("コピーしました")};
+function show(url,label){v.src=url;$("name").textContent=label;$("load").classList.add("hide");$("top").classList.remove("hide");$("list").classList.remove("hide");draw()}
+$("file").onchange=e=>{const f=e.target.files[0];if(f)show(URL.createObjectURL(f),f.name+"・表 "+(VER||"なし"))};
+async function start(){
+  if(!G.t||!G.o||!G.r){$("lmsg").innerHTML="<b>制作室を一度ひらいて、同期の設定を済ませてください</b>";$("pbar").classList.add("hide");return}
+  try{const j=await fetch(API(DIR+"tooshi.json"),{headers:HD("application/vnd.github.raw"),cache:"no-store"});if(!j.ok)throw new Error("表 "+j.status);const d=await j.json();SCENES=d.scenes;VER=d.ver;online=true;
+    try{notes=JSON.parse(LS.get(KEY(),"[]"))}catch(e){notes=[]}
+    try{const m=await fetch(API(DIR+"memo.json"),{headers:HD("application/vnd.github.raw"),cache:"no-store"});if(m.ok){const r=await m.json();if(r.ver===VER){const have=new Set(notes.map(n=>n.id));r.notes.forEach(n=>{if(!have.has(n.id))notes.push({id:n.id,t:n.t,m:n.m})})}}}catch(e){}
+    const r=await fetch(API(DIR+"tooshi.mp4"),{headers:HD("application/vnd.github.raw"),cache:"no-store"});if(!r.ok)throw new Error("動画 "+r.status);
+    const tot=d.bytes||+r.headers.get("content-length")||0, rd=r.body.getReader(), parts=[];let got=0;
+    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(tot)$("pin").style.width=Math.min(100,got/tot*100)+"%"}
+    show(URL.createObjectURL(new Blob(parts,{type:"video/mp4"})),"通し "+VER);if(notes.length)st("前のメモがあります")}
+  catch(e){$("lmsg").innerHTML="<b>読みこめませんでした</b>（"+e.message+"）";$("pbar").classList.add("hide")}}
+start();
+window.__t={text,notes:()=>notes};
+</script></body></html>
