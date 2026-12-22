@@ -287,7 +287,7 @@ def mesu(t):
         for j in range(3):
             ph = (n - j * 0.5) % 2.0 / 2.0; r = (50 + 90 * ph) * sc; lay = im.copy(); cv2.ellipse(lay, (int(ox + 20 * sc), int(oy - 26 * sc)), (int(r), int(r)), -52, -26, 26, (150, 110, 120), max(int(4 * sc), 2), cv2.LINE_AA); im = cv2.addWeighted(im, ph, lay, 1 - ph, 0)
     if 0.45 <= u < 1.2: d = (u - 0.45) / 0.75; ox, oy = 1130 - 230 * d, 250 + 270 * d; wa(ox, oy, oto_n(u), 1.0); put(im, OTIRU, ox, oy, 0.34, rot=-14, alpha=min(d * 4, 1))   # ①（空の場面で落ちていた鳥の続き。カメラが引いたぶん小さい）
-    elif u < 2.5:                                                                                                                                    # ②
+    elif 1.2 <= u < 2.5:                                                                                                                             # ②
         d = (u - 1.2) / 1.3; ox = 900 - 420 * d; oy = 460 + 70 * math.sin(math.pi * min(d * 2.2, 1)) * (1 - d) - 620 * d ** 1.5; p = (u * 8.0) % 1.0; k = int(p * 8) % 8
         put(im, HANE[k], ox, oy, 0.24, anchor=HA[k], rot=-10 + 38 * smooth(min(d * 2, 1)))
     if 2.6 <= u < 3.75: d = (u - 2.6) / 1.15; ox, oy = 2000 - 640 * d, -120 + 640 * d; wa(ox, oy, oto_n(d * 1.3), 1.7); put(im, OTIRU, ox, oy, 0.62, rot=-14)   # ③ 45度
