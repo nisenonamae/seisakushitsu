@@ -40,7 +40,9 @@ SEG = [('/home/claude/out/sj01_vv_yukkuri.mp4', None, 0, [(0, '空になった�
        ('/tmp/sj30_v.mp4', NV + 'sj30_yukkuri.wav', 0.30, [(0, 'アカアシチョウゲンボウ・インド洋')]),
        ('/tmp/sj31_v.mp4', NV + 'sj31_yukkuri.wav', 0.30, [(0, '100万羽のねぐら')]),
        ('/tmp/sj32_v.mp4', NV + 'sj32_yukkuri.wav', 0.30, [(0, 'マナヅル')]),
-       ('/tmp/sj33_v.mp4', NV + 'sj33_yukkuri.wav', 0.30, [(0, '頭の上')])]
+       ('/tmp/sj33_v.mp4', NV + 'sj33_yukkuri.wav', 0.30, [(0, '旅のふり返り')]),
+       ('/tmp/sj34_v.mp4', NV + 'sj34_yukkuri.wav', 0.30, [(0, 'キョクアジサシ・月へ行く鳥')]),
+       ('/tmp/sj35_v.mp4', NV + 'sj35_yukkuri.wav', 0.90, [(0, '頭の上')])]
 if __name__ == '__main__':
     head = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/out/jo_tooshi'
     ins, fc, lab, t0, k, n = [], [], [], 0.0, 0, 0
