@@ -30,7 +30,17 @@ SEG = [('/home/claude/out/sj01_vv_yukkuri.mp4', None, 0, [(0, '空になった�
        ('/tmp/sj20_v.mp4', NV + 'sj20_yukkuri.wav', 0.30, [(0, 'コオバシギ・着いても食べられない')]),
        ('/tmp/sj21_v.mp4', NV + 'sj21_yukkuri.wav', 0.30, [(0, 'カブトガニの浜')]),
        ('/tmp/sj22_v.mp4', NV + 'sj22_yukkuri.wav', 0.30, [(0, '浜がこわれかけた')]),
-       ('/tmp/sj23_v.mp4', NV + 'sj23_yukkuri.wav', 0.30, [(0, '北極へ')])]
+       ('/tmp/sj23_v.mp4', NV + 'sj23_yukkuri.wav', 0.30, [(0, '北極へ')]),
+       ('/tmp/sj24_v.mp4', NV + 'sj24_yukkuri.wav', 0.30, [(0, 'ハシグロヒタキ')]),
+       ('/tmp/sj25_v.mp4', NV + 'sj25_yukkuri.wav', 0.30, [(0, 'コウノトリ・帰らない鳥')]),
+       ('/tmp/sj26_v.mp4', NV + 'sj26_yukkuri.wav', 0.30, [(0, '夜空のコウモリ')]),
+       ('/tmp/sj27_v.mp4', NV + 'sj27_yukkuri.wav', 0.30, [(0, 'アマツバメ・降りない鳥')]),
+       ('/tmp/sj28_v.mp4', NV + 'sj28_yukkuri.wav', 0.30, [(0, '道が2つ')]),
+       ('/tmp/sj29_v.mp4', NV + 'sj29_yukkuri.wav', 0.30, [(0, '道は生まれつきか')]),
+       ('/tmp/sj30_v.mp4', NV + 'sj30_yukkuri.wav', 0.30, [(0, 'アカアシチョウゲンボウ・インド洋')]),
+       ('/tmp/sj31_v.mp4', NV + 'sj31_yukkuri.wav', 0.30, [(0, '100万羽のねぐら')]),
+       ('/tmp/sj32_v.mp4', NV + 'sj32_yukkuri.wav', 0.30, [(0, 'マナヅル')]),
+       ('/tmp/sj33_v.mp4', NV + 'sj33_yukkuri.wav', 0.30, [(0, '頭の上')])]
 if __name__ == '__main__':
     head = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/out/jo_tooshi'
     ins, fc, lab, t0, k, n = [], [], [], 0.0, 0, 0

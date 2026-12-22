@@ -47,3 +47,31 @@ def chuuya(u, kai): return 0.5 - 0.5 * math.cos(2 * math.pi * kai * u)   # 昼�
 def toke(a, b, k): return b if k >= 1 else (a if k <= 0 else cv2.addWeighted(a, 1 - k, b, k, 0))
 def run(frame, T_END, name):
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/%s_v.mp4' % name; encode(frame, int(T_END * FPS), out); print(out, T_END)
+
+class Tori:
+    """部品の絵（上の段＝地上4つ：立つ・歩く2コマ・つつく／下の段＝羽ばたき4コマ）を持つ鳥"""
+    HORD = [0, 1, 2, 3, 2, 1]
+    def __init__(s, fn, minA=6000):
+        s.sp = dan(fn, minA); assert len(s.sp) == 8, (fn, len(s.sp)); s.ft = [TR.ashi(x) for x in s.sp[:4]]; s.hb = [TR.hashi(x) for x in s.sp[4:]]
+    def tobu(s, im, x, y, sc, t, ph=0.0, hz=6.0, rot=0.0, muki=1, usui=1.0):
+        p = (t * hz + ph) % 1.0; k = s.HORD[int(p * 6)]; sp = s.sp[4 + k]; an = s.hb[k]
+        if muki < 0: sp = flip(sp); an = (sp[0].shape[1] - an[0], an[1])
+        yy = y - 8 * sc * math.sin(2 * math.pi * p)
+        if usui < 1: lay = im.copy(); put(lay, sp, x, yy, sc, anchor=an, rot=rot); im[:] = cv2.addWeighted(im, 1 - usui, lay, usui, 0)
+        else: put(im, sp, x, yy, sc, anchor=an, rot=rot)
+    def tatsu(s, im, x, y, sc, k=0, muki=1, sx=1.0, sy=1.0, rot=0.0):
+        sp = s.sp[k]; an = s.ft[k]
+        if muki < 0: sp = flip(sp); an = (sp[0].shape[1] - an[0], an[1])
+        put(im, sp, x, y, sc, anchor=an, sx=sx, sy=sy, rot=rot)
+    def aruku(s, im, x, y, sc, t, v=60.0, ph=0.0, muki=1):       # 歩いては、ときどきつつく
+        c = (t * 0.5 + ph) % 3.0
+        if c > 2.1: s.tatsu(im, x - muki * v * 2.1 / 0.5 * 0 , y, sc, 3, muki, rot=2 * math.sin(t * 9)); return
+        s.tatsu(im, x, y - 3 * sc * abs(math.sin(t * 9 + ph)), sc, 1 + int(t * 4 + ph) % 2, muki)
+    def oriru(s, im, t, t0, t1, p0, p1, sc, muki=1):               # p0 から p1 へ降りて着地。着いたら True
+        u = seg(t, t0, t1)
+        if u >= 1: w = t - t1; sq = 1 - 0.18 * math.exp(-w * 8) * math.cos(w * 20); s.tatsu(im, p1[0], p1[1], sc, 0, muki, sx=2 - sq, sy=sq); return True
+        e = 1 - (1 - u) ** 2; s.tobu(im, p0[0] + (p1[0] - muki * 60 * sc - p0[0]) * e, p0[1] + (p1[1] - 260 * sc - p0[1]) * e ** 1.2 - 40 * math.sin(math.pi * u) * u, sc, t, hz=7 - 2 * u, rot=muki * 16 * smooth(seg(u, 0.55, 1)), muki=muki); return False
+    def tatsu_tobu(s, im, t, t0, p, sc, muki=1, v=1.4):             # t0 に飛び立つ
+        u = t - t0
+        if u < 0: s.tatsu(im, p[0], p[1], sc, 0, muki); return
+        d = (v * u + v * u * u) * 480 * sc; s.tobu(im, p[0] - muki * (80 * sc + d * 0.9), p[1] - 260 * sc - d * 0.45, sc, t, hz=7, rot=muki * 14, muki=muki)
