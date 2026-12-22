@@ -17,7 +17,7 @@ AI = Z3.AI
 N = json.load(open('/tmp/narr_vv/sj05_yukkuri.json'))['all']
 TA, TB, TP = 0.6, 0.4, 0.8
 T_IN = TA + TB + TP; LEAD = TA + TB + 0.15
-M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.35
+M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.65
 
 # ---- 雪の野原 ----
 BG = load(AI + 'sj05_yukihara.png'); BW, BH = BG.shape[1], BG.shape[0]
@@ -42,7 +42,27 @@ def henshin(p):
     i = min(int(p), 6); f = min(max(p - i, 0.0), 1.0); (s0, c0), (s1, c1) = MOR[i], MOR[i + 1]
     sd = s0 * (1 - f) + s1 * f; return (np.clip(c0 * (1 - f) + c1 * f, 0, 255).astype(np.uint8), np.clip(sd * 0.8 + 0.5, 0, 1))
 SW = [M['ネズミに'] - 0.02 + 0.25 * i for i in range(5)]               # 変身のコマを送る時刻（コマ 2→3→4→5→6→7）
-T_SHV = M['冬のあいだ'] + 0.45; T_M0 = M['ネズミに'] - 0.25; T_M1 = SW[-1] + 0.45; T_BIK = T_M1 + 0.2; T_R0 = M['と言う人'] + 0.1; T_R1 = T_R0 + 1.05
+# ---- 巣穴に入る（作り手・12月22日「入っていく専用のアニメーションも欲しい。今は入っていく時ふしぜん」）----
+#   横向きの走り → 奥へ曲がる所から後ろ姿の走り（ai/sj05_hairu.png の上の段）→ 穴の前で身をかがめる → 飛びこむ → おしりと後ろ足 → しっぽだけ（下の段）。穴のふちより外（切り株の木の所）は隠す
+def _dan(fn, minA=6000):                                              # マゼンタの地の部品の絵を切り出す（dougu.dan と同じ。dougu を読むと輪になるので写した）
+    t_ = cv2.imread(AI + fn).astype(np.float32); al = np.clip(1 - (np.minimum(t_[..., 0], t_[..., 2]) - t_[..., 1]) / 110.0, 0, 1); m = (al > 0.5).astype(np.uint8)
+    n, l, st, c = cv2.connectedComponentsWithStats(cv2.dilate(m, np.ones((15, 15), np.uint8))); hh = t_.shape[0]
+    bx = sorted([tuple(int(v) for v in st[i][:4]) for i in range(1, n) if st[i][4] > minA], key=lambda r: (r[1] + r[3] / 2 > hh / 2, r[0]))
+    col = np.clip((t_ - (1 - al[..., None]) * np.array((255, 0, 255), np.float32)) / np.maximum(al[..., None], 0.3), 0, 255).astype(np.uint8)
+    return [(col[y:y + h, x:x + w].copy(), cv2.GaussianBlur(al[y:y + h, x:x + w], (0, 0), 0.7)) for x, y, w, h in bx]
+HR = _dan('sj05_hairu.png', minA=1500); assert len(HR) == 8, len(HR)
+def _iro():                                                           # 新しい部品の灰色を、前のネズミの色に合わせる
+    o, a_ = CE[8][:2]; g0 = np.median(o[(a_ > 0.9) & (np.ptp(o.astype(int), axis=2) < 40)], axis=0); o1, a1 = HR[0]; g1 = np.median(o1[(a1 > 0.9) & (np.ptp(o1.astype(int), axis=2) < 25)], axis=0); return g0 - g1
+_d = _iro()
+def _nuri(sp):
+    o, a_ = sp; gm = (np.ptp(o.astype(int), axis=2) < 25)[..., None]; return (np.clip(o.astype(np.float32) + _d * gm, 0, 255).astype(np.uint8), a_)
+HR = [_nuri(s) for s in HR]; HANC = [(s[0].shape[1] / 2.0, s[0].shape[0] * fy) for s, fy in zip(HR, (0.97, 0.97, 0.97, 0.97, 0.80, 0.74, 0.60, 0.02))]; HK = 0.62   # 足もと（しっぽは下へはみ出す）。HK＝前のネズミと大きさを合わせる
+_hb = BG[700:800, 1380:1500].astype(np.float32); _hm = (np.linalg.norm(_hb - _hb[62, 60], axis=2) < 26).astype(np.uint8)
+_n, _l, _st, _c = cv2.connectedComponentsWithStats(_hm); _k = _l[62, 60]; ANA = np.zeros((BH, BW), np.uint8); ANA[700:800, 1380:1500] = (_l == _k) * 255
+AX0, AY0, AW, AH = _st[_k][0] + 1380, _st[_k][1] + 700, _st[_k][2], _st[_k][3]; ACX = AX0 + AW / 2.0; ABOT = AY0 + AH
+MIERU = ANA.copy(); MIERU[int(ABOT) - 1:, :] = 255; MIERU = cv2.GaussianBlur(MIERU, (0, 0), 1.0)     # 見えてよい所：穴の中と、穴の下の線より手前（雪の上）
+ANA_C = BG[int(AY0 + AH * 0.5), int(ACX)].astype(np.float32)
+T_SHV = M['冬のあいだ'] + 0.45; T_M0 = M['ネズミに'] - 0.25; T_M1 = SW[-1] + 0.45; T_BIK = T_M1 + 0.2; T_R0 = M['と言う人'] + 0.05; T_R1 = T_R0 + 0.95; T_H = T_R1 + 0.62
 CAM = [(T_IN - 1.2, 770, 690, 1.9), (M['ネズミに'], 745, 730, 2.3), (T_R0, 760, 735, 2.4), (T_R1 - 0.1, 1215, 700, 1.95), (T_END + 0.6, 1240, 692, 1.88)]
 _ct = [k[0] for k in CAM]; _c = [_P(_ct, [k[i] for k in CAM]) for i in (1, 2)]; _cz = _P(_ct, [math.log(k[3]) for k in CAM])
 rng = np.random.RandomState(5); FLK = [(rng.uniform(0, BW), rng.uniform(0, BH), rng.uniform(22, 48), rng.uniform(1.6, 3.6), rng.uniform(0, 6.28)) for _ in range(70)]
@@ -53,19 +73,35 @@ def field(t):
     fr = cv2.warpAffine(BG, Mx, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
     S = lambda x, y: ((x - vx) * Z, (y - vy) * Z)
     # --- 主役 ---（2版：作り手・2026-12-19「もっとぬるぬるっと。跳ねるやつをやめて」→ 跳ねない。形は少しずつ変わり、色は溶ける）
-    x, y, sc, al = X0, Y0, 1.0, 1.0; sp, anc = None, None
+    x, y, sc, al = X0, Y0, 1.0, 1.0; sp, anc = None, None; hide = False; kura = 0.0
     if t < T_SHV: i = 0
     elif t < T_M0: i = 1; x += 1.6 * math.sin(t * 52) * (1 - seg(t, T_M0 - 0.3, T_M0))   # 寒さでふるえる
     elif t < T_M1: sp, anc = henshin(1 + 5 * smooth(seg(t, T_M0, T_M1)) ), MANC
     elif t < T_R0: sp, anc = henshin(6.0), MANC                         # 白目でびっくりするコマは使わない（作り手・2026-12-19）
     else:
-        u = seg(t, T_R0, T_R1); d = u ** 1.6; x = (1 - d) ** 2 * X0 + 2 * d * (1 - d) * PM[0] + d * d * HOLE[0]; y = (1 - d) ** 2 * Y0 + 2 * d * (1 - d) * PM[1] + d * d * HOLE[1]
-        sc = 1 - 0.5 * d ** 2.2; i = 8 + int(d * 17) % 4; al = 1 - seg(d, 0.93, 1.0)
+        u = seg(t, T_R0, T_R1); d = u ** 1.5; ex, ey = ACX, ABOT + 3.0
+        x = (1 - d) ** 2 * X0 + 2 * d * (1 - d) * PM[0] + d * d * ex; y = (1 - d) ** 2 * Y0 + 2 * d * (1 - d) * PM[1] + d * d * ey
+        sc = 1 - 0.4 * d ** 2.0
+        if d < 0.66: i = 8 + int(d * 17) % 4
+        elif t < T_R1: k = int(d * 17) % 4; sp, anc = HR[k], HANC[k]; sc *= HK
+        else:
+            w = (t - T_R1) / (T_H - T_R1); hide = True
+            if w < 0.16: k = 4; dy = 0; kura = 0
+            elif w < 0.42: k = 5; e = smooth((w - 0.16) / 0.26); dy = -AH * 0.22 * e; sc *= 1 - 0.1 * e; kura = 0.2 * e
+            elif w < 0.72: k = 6; e = smooth((w - 0.42) / 0.30); dy = -AH * (0.22 + 0.16 * e); sc *= 0.9 - 0.14 * e; kura = 0.2 + 0.4 * e
+            else: k = 7; e = (w - 0.72) / 0.28; dy = -AH * (0.5 + 0.25 * e); sc *= 0.76 - 0.3 * e; kura = 0.6 + 0.3 * e; al = 1 - seg(e, 0.5, 1.0)
+            sp, anc = HR[k], HANC[k]; y = ey + dy; sc *= HK
+            if w >= 1: al = 0
     if sp is None: sp, anc = CE[i][:2], ANC[i]
     sx, sy = S(x, y)
-    if al > 0:
+    if al > 0 and not hide:
         shadow(fr, sx, sy + 2 * Z, 46 * KS * Z * sc * 1.6, 7 * KS * Z * sc * 1.6, 0.3 * al, col=(150, 105, 125))
         put(fr, sp, sx, sy, KS * sc * Z, anchor=anc, alpha=al)
+    elif al > 0:
+        lay = fr.copy(); put(lay, sp, sx, sy, KS * sc * Z, anchor=anc, alpha=al)
+        mk = cv2.warpAffine(MIERU, Mx, (W, H), flags=cv2.INTER_LINEAR).astype(np.float32)[..., None] / 255; an = cv2.warpAffine(ANA, Mx, (W, H), flags=cv2.INTER_LINEAR).astype(np.float32)[..., None] / 255
+        lay = lay.astype(np.float32); lay = lay * (1 - kura * an) + ANA_C * (kura * an)                    # 穴の中に入った分は、穴の暗さへ
+        fr[:] = (fr * (1 - mk) + lay * mk).astype(np.uint8)
     # --- 雪 ---
     ov = fr.copy()
     for fx, fy, v, r, ph in FLK:

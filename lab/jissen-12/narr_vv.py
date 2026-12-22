@@ -28,6 +28,12 @@ def make(name, speed, text, words):
         for r in rules:
             if r.get('id') == 'vr-global': r['p']['speedScale'] = SPEEDS[speed]
     qs = VR.queries_for(text, kata, rules)
+    # 聞きまちがいの直し（作り手・12月22日「しよう が しょう に聞こえる」）：NV_HAKKIRI="シヨ" のように渡すと、その並びの1つめの母音を無声にせず、少し長くする
+    for pair in filter(None, os.environ.get('NV_HAKKIRI', '').split(',')):
+        for _, q in qs:
+            ms = [m for ap in q['accent_phrases'] for m in ap['moras']]
+            for m0, m1 in zip(ms, ms[1:]):
+                if m0['text'] == pair[0] and m1['text'] == pair[1]: m0['vowel'] = m0['vowel'].lower(); m0['vowel_length'] = max(m0['vowel_length'] * 1.5, 0.085)
     parts = []; marks = {}; off = 0.0; first_pre = None
     for s, q in qs:
         y = VR.synth_sent(q, kata); st, kana, _ = mora_starts(q)

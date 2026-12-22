@@ -63,3 +63,5 @@ if __name__ == '__main__':
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error'] + ins + ['-filter_complex', ';'.join(fc), '-map', '[vc]', '-map', '[a1x]'] + enc + ['-c:a', 'aac', '-b:a', '192k', head + '.mp4',
                     '-map', '[vb]', '-map', '[a2x]'] + enc + ['-c:a', 'aac', '-b:a', '192k', head + '_bangou.mp4'], check=True)
     for n, name, a, b in lab: print('%s %s %d:%02d' % (n, name, a // 60, a % 60))
+    json.dump([[n, name, round(a, 2), round(b, 2)] for n, name, a, b in lab], open(head + '_bangou.json', 'w'), ensure_ascii=False)   # 確かめる画面（miru.py）用の場面の表
+    import miru; miru.make(head + '_bangou.json', os.path.dirname(head) + '/kakunin.html')

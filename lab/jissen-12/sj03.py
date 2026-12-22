@@ -46,6 +46,8 @@ SWA = (1005, 2535); SWA_W = 600                                      # まん中
 Y0, Y1 = H / 2, TH - H / 2
 T_DOWN0, T_DOWN1 = 0.1, M['潜って'] + 0.4
 T_D0, T_D1 = M['春まで'] - 0.05, M['春まで'] + 0.4                    # A → B の重ね
+BONLY = os.environ.get('SS_BONLY', '1') == '1'   # 作り手・12月22日「快適じゃない。カメラの動きが多いのかな」→ 氷の上から下りるのをやめ、底の寄りの絵（B）だけ・カメラは止める（'0' で前の形）
+if BONLY: T_D0 = T_D1 = -1.0
 # ---- B：底から見上げる寄り（1672×941 → 1920×1080） ----
 _b = load(AI + 'sj03_B_yori.png'); SB = W / _b.shape[1]
 YORI = cv2.resize(_b, (W, H), interpolation=cv2.INTER_CUBIC)
@@ -58,7 +60,9 @@ def view_a(t):
     Z = 1 + (SWB_W / SWA_W * zb(t) - 1) * k
     sx = SWA[0] + (SWB[0] - SWA[0]) * k; sy = (SWA[1] - cy + H / 2) + (SWB[1] - (SWA[1] - Y1 + H / 2)) * k
     return np.array([[Z, 0, sx - SWA[0] * Z], [0, Z, sy - SWA[1] * Z]], np.float32)
-def zb(t): return 1.16 - 0.16 * smooth(seg(t, T_D0, T_D0 + 0.9)) + 0.05 * seg(t, T_D0 + 0.9, T_END + 0.5)
+def zb(t):
+    if BONLY: return 1.0
+    return 1.16 - 0.16 * smooth(seg(t, T_D0, T_D0 + 0.9)) + 0.05 * seg(t, T_D0 + 0.9, T_END + 0.5)
 def view_b(t):
     Z = zb(t); return np.array([[Z, 0, SWB[0] * (1 - Z)], [0, Z, SWB[1] * (1 - Z)]], np.float32)
 def tp(Mx, x, y): return Mx[0, 0] * x + Mx[0, 2], Mx[1, 1] * y + Mx[1, 2]
