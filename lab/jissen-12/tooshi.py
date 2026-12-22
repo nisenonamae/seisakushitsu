@@ -21,7 +21,8 @@ SEG = [('/home/claude/out/sj01_vv_yukkuri.mp4', None, 0, [(0, '空になった�
        ('/tmp/sj11_v.mp4', NV + 'sj11_yukkuri.wav', 0.40, [(0, '記録が集まる・鳥の一覧')]),
        ('/tmp/sj12_v.mp4', NV + 'sj12_yukkuri.wav', 0.25, [(0, '頭の上・1羽について行く')]),
        ('/tmp/sj13_v.mp4', NV + 'sj13_mix.wav', 0.30, [(0, 'オオジシギ・牧草地の鳥')]),
-       ('/tmp/sj14_v.mp4', NV + 'sj14_yukkuri.wav', 0.30, [(0, '南の海へ')])]
+       ('/tmp/sj14_v.mp4', NV + 'sj14_yukkuri.wav', 0.30, [(0, '南の海へ')]),
+       ('/tmp/sj15_v.mp4', NV + 'sj15_yukkuri.wav', 0.30, [(0, '干潟・バトンを受け取る鳥')])]
 if __name__ == '__main__':
     head = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/out/jo_tooshi'
     ins, fc, lab, t0, k, n = [], [], [], 0.0, 0, 0

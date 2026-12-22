@@ -56,7 +56,7 @@ def fukei(t, px, kisetsu=0.0):
 DC = cv2.resize(cv2.imread(AI + 'sj13_denchu.png'), (W, H), interpolation=cv2.INTER_CUBIC); TOP = (1016 * K0 + 2, 313 * K0)
 T_ZOOM, T_CU = M['春'] - 0.2, M['春'] + 0.5
 T_TOBU = M['舞い上がる'] - 0.1; T_KAG = T_TOBU - 0.35; T_SORA = T_TOBU + 0.4     # かがむ → けり出す → 0.4秒で画面の外へ（現実の速さ）→ 空の場面
-T_DV, T_PULL, T_MODORU = M['急降下'] - 0.2, M['鳴らします'] - 0.1, M['夏のあいだ'] - 0.1; T_HINA, T_NATSU = M['ひなは'] - 0.25, M['その夏'] - 0.15
+T_DV, T_PULL, T_MODORU = M['急降下'] - 0.2, M['鳴らします'] - 0.1, M['夏のあいだ'] - 0.1; T_HINA, T_NATSU = M['ひなは'] - 0.25, M['その夏'] - 0.15; T_MESU = M['その音を'] - 0.2
 T_KUSA = M['草の中に'] - 0.25; T_FIND, T_CAN = M['重さは'] - 0.3, M['缶コーヒー'] - 0.1
 POSE = [(T_CU, 0), (M['電柱の'] + 0.5, 1), (M['物差し'] + 0.55, 0), (M['止まって'] + 0.2, 2), (M['オオジシギ'] - 0.05, 0), (M['オオジシギ'] + 0.45, 2), (M['この鳥は'] - 0.2, 0), (M['この鳥は'] + 0.7, 2), (M['なわばり'] + 0.1, 0), (M['なわばり'] + 0.9, 1), (M['なわばり'] + 1.7, 2), (T_KAG - 0.4, 0), (T_KAG, 3)]   # なわばりの話のあいだ、鳴いて、見回す   # 首を振る・鳴く・かがむ
 ZC = 1.4; _AC = np.float32([[ZC, 0, W * 0.56 - TOP[0] * ZC], [0, ZC, H * 0.44 - TOP[1] * ZC]])
@@ -196,6 +196,26 @@ HINA = _mag(AI + 'sj13_hina.png'); HF = [TR.ashi(x) for x in HINA]; assert len(H
 SCH = 150.0 / HINA[0][0].shape[1]                                # ひなは母鳥の4割ほどの大きさ
 _bgh = cv2.GaussianBlur(cv2.resize(FK[int(FK.shape[0] * 0.18):int(FK.shape[0] * 0.66), int(FK.shape[1] * 0.2):int(FK.shape[1] * 0.8)], (W + 400, H), interpolation=cv2.INTER_CUBIC), (0, 0), 7)
 HIRU = np.array((0.72, 1.16, 0.86), np.float32)
+def mesu(t):
+    """メスが聞いている（作り手 2026-12-22「メスの気を引くため、を言うなら、その場面も入れて」）：春の草むらのメス。奥の空で、小さく見えるオスが急降下して、また上がる。
+       メスは音のほうへ頭を上げ、目で追う"""
+    global HIRU_ON
+    u = t - T_MESU; im = _bgh[:, 200:200 + W].copy(); HIRU_ON = True; kusa_layer(im, 0, CAM1, t); kusa_layer(im, 1, CAM1, t)
+    d = seg(u, 0.1, 1.5); pu = seg(u, 1.5, 2.6)                                           # 奥の空のオス：落ちて（尾羽を扇に）、また上がる
+    if d < 1:
+        ox, oy = 1500 - 260 * d, 90 + 430 * d ** 1.2; n = oto_n(d * 1.4)
+        for j in range(3):
+            ph = (n - j * 0.5) % 2.0 / 2.0; r = 50 + 90 * ph; lay = im.copy(); cv2.ellipse(lay, (int(ox + 20), int(oy - 26)), (int(r), int(r)), -52, -26, 26, (150, 110, 120), 4, cv2.LINE_AA); im = cv2.addWeighted(im, ph, lay, 1 - ph, 0)
+        put(im, OTIRU, ox, oy, 0.34, rot=-10)
+    else:
+        p = (u * 8.0) % 1.0; k = int(p * 8) % 8; put(im, HANE[k], 1240 - 520 * pu, 520 - 380 * pu ** 1.3, 0.22, anchor=HA[k], rot=22)
+    k = 0 if u < 0.35 else (2 if u < 1.7 else 1)                                           # メス：気づいて頭を上げ、目で追う（右奥から左へ）
+    tk = 0.35 if k == 2 else (1.7 if k == 1 else 0); sq = 1 - 0.06 * math.exp(-max(u - tk, 0) * 14) * math.cos(max(u - tk, 0) * 30)
+    sp = TATSU[k]; sp = (sp[0][:, ::-1], sp[1][:, ::-1]) if k != 1 else sp                 # 右（音のほう）を向く。振り向きの姿は反転しない＝左へ目で追う
+    ax = (sp[0].shape[1] - TA_[k][0]) if k != 1 else TA_[k][0]
+    put(im, sp, 780, 968, 1.25, anchor=(ax, TA_[k][1]), sy=sq, sx=2 - sq)
+    kusa_layer(im, 1, CAM1, t, None, True); kusa_layer(im, 3, CAM1, t); HIRU_ON = False
+    return im
 def hina(t):
     global HIRU_ON
     u = t - T_HINA; im = _bgh[:, 200:200 + W].copy(); FY = 968; cam = CAM1; HIRU_ON = True
@@ -224,7 +244,8 @@ def frame(t):
                 z2 = 1.35 - 0.35 * smooth(v); d = cv2.warpAffine(denchu(t), np.float32([[z2, 0, W * 0.56 * (1 - z2)], [0, z2, H * 0.44 * (1 - z2)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); fr = cv2.addWeighted(fr, 1 - k, d, k, 0)
         return fr
     if t < T_SORA: return denchu(t)
-    if t < T_MODORU: return sora(t)
+    if t < T_MESU: return sora(t)
+    if t < T_MODORU: return mesu(t)
     if t < T_HINA: fr, _ = fukei(t, 70 - 22 * (t - T_MODORU)); return fr                 # 広い風景に戻る（夏のあいだは草原で子育て）
     if t < T_NATSU:
         fr = hina(t)
