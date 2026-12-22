@@ -55,10 +55,10 @@ def fukei(t, px, kisetsu=0.0):
 # ---- 電柱のてっぺん（現実どおりの木の電柱：丸太・腕木・がいし・電線3本・支えの金具）----
 DC = cv2.resize(cv2.imread(AI + 'sj13_denchu.png'), (W, H), interpolation=cv2.INTER_CUBIC); TOP = (1016 * K0 + 2, 313 * K0)
 T_ZOOM, T_CU = M['春'] - 0.2, M['春'] + 0.5
-T_KAG, T_TOBU = M['この鳥は'] + 0.3, M['舞い上がる'] - 0.35; T_SORA = T_TOBU + 0.4     # かがむ → けり出す → 0.4秒で画面の外へ（現実の速さ）→ 空の場面
-T_DV, T_PULL, T_MODORU = M['急降下'] - 0.2, M['鳴らします'] - 0.1, M['夏のあいだ'] - 0.1
+T_TOBU = M['舞い上がる'] - 0.1; T_KAG = T_TOBU - 0.35; T_SORA = T_TOBU + 0.4     # かがむ → けり出す → 0.4秒で画面の外へ（現実の速さ）→ 空の場面
+T_DV, T_PULL, T_MODORU = M['急降下'] - 0.2, M['鳴らします'] - 0.1, M['夏のあいだ'] - 0.1; T_HINA, T_NATSU = M['ひなは'] - 0.25, M['その夏'] - 0.15
 T_KUSA = M['草の中に'] - 0.25; T_FIND, T_CAN = M['重さは'] - 0.3, M['缶コーヒー'] - 0.1
-POSE = [(T_CU, 0), (M['電柱の'] + 0.5, 1), (M['物差し'] + 0.55, 0), (M['止まって'] + 0.2, 2), (M['オオジシギ'] - 0.05, 0), (M['オオジシギ'] + 0.45, 2), (M['この鳥は'] - 0.2, 0), (T_KAG, 3)]   # 首を振る・鳴く・かがむ
+POSE = [(T_CU, 0), (M['電柱の'] + 0.5, 1), (M['物差し'] + 0.55, 0), (M['止まって'] + 0.2, 2), (M['オオジシギ'] - 0.05, 0), (M['オオジシギ'] + 0.45, 2), (M['この鳥は'] - 0.2, 0), (M['この鳥は'] + 0.7, 2), (M['なわばり'] + 0.1, 0), (M['なわばり'] + 0.9, 1), (M['なわばり'] + 1.7, 2), (T_KAG - 0.4, 0), (T_KAG, 3)]   # なわばりの話のあいだ、鳴いて、見回す   # 首を振る・鳴く・かがむ
 ZC = 1.4; _AC = np.float32([[ZC, 0, W * 0.56 - TOP[0] * ZC], [0, ZC, H * 0.44 - TOP[1] * ZC]])
 def denchu(t): return cv2.warpAffine(denchu0(t), _AC, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)   # 鳥がよく見えるように 1.4倍に切り出す
 def denchu0(t):
@@ -143,8 +143,10 @@ KL = [(_layer(520, 700, 790, 150, 300, 14, 26), 0.30, [(86, 158, 150), (74, 146,
       (_layer(34, 1200, 1300, 700, 1050, 80, 130), 1.9, [(26, 56, 54), (22, 48, 48), (30, 64, 58)])]           # いちばん手前（暗く大きい。画面を横切る）
 BIRDX = 1010.0; CAM1 = 2300.0
 for _li in (2, 3): KL[_li] = ([b for b in KL[_li][0] if abs(b[0] - KL[_li][1] * CAM1 - BIRDX) > 330], KL[_li][1], KL[_li][2])   # 止まった所で、鳥の前に大きい草が来ないように
+HIRU_ON = False
 def kusa_layer(im, li, cam, t, zure=None, fuchi=False):
     bl, par, cols = KL[li]; off = cam * par
+    if HIRU_ON: cols = [tuple(int(v) for v in np.clip(np.array(c, np.float32) * (0.72, 1.16, 0.86) + (10, 26, 0), 0, 255)) for c in cols]   # 夏の昼の色
     if fuchi: bl = [b for b in bl if b[2] < 200]                                         # 鳥の足もとをかくす、短い草だけ
     for x, yb, h, w, lean, ph, ci in bl:
         sx = x - off
@@ -183,6 +185,33 @@ def kusa(t, tobu=None):
         cv2.rectangle(im, (x0, yb - int(hh * 0.62)), (x0 + ww, yb - int(hh * 0.36)), (190, 222, 240), -1); cv2.rectangle(im, (x0 - 2, yb - hh - 6), (x0 + ww + 2, yb - hh + 5), (200, 204, 210), -1, cv2.LINE_AA)
     kusa_layer(im, 2, cam, t, zu); kusa_layer(im, 3, cam, t)
     return im
+# ---- 子育て（作り手 2026-12-22「子育ての場面もほしい」）：昼の草むらを、母鳥のあとから ひなが3羽ついて歩く。1羽はつつくのに夢中で遅れて、小走りで追いつく ----
+#   出典：ヒナはかえるとすぐ巣を離れ、メス親とともに草原を歩いて食べる（環境省レッドデータブック 2026）
+def _mag(path):
+    t_ = cv2.imread(path).astype(np.float32); al = np.clip(1 - (np.minimum(t_[..., 0], t_[..., 2]) - t_[..., 1]) / 110.0, 0, 1); m = (al > 0.5).astype(np.uint8)
+    n, l, st, c = cv2.connectedComponentsWithStats(cv2.dilate(m, np.ones((15, 15), np.uint8))); bx = sorted([tuple(int(v) for v in st[i][:4]) for i in range(1, n) if st[i][4] > 3000], key=lambda r: r[0])
+    col = np.clip((t_ - (1 - al[..., None]) * np.array((255, 0, 255), np.float32)) / np.maximum(al[..., None], 0.3), 0, 255).astype(np.uint8)
+    return [(col[y:y + h, x:x + w].copy(), cv2.GaussianBlur(al[y:y + h, x:x + w], (0, 0), 0.7)) for x, y, w, h in bx]
+HINA = _mag(AI + 'sj13_hina.png'); HF = [TR.ashi(x) for x in HINA]; assert len(HINA) == 5, len(HINA)   # 歩く2コマ・立つ・つつく・小走り
+SCH = 150.0 / HINA[0][0].shape[1]                                # ひなは母鳥の4割ほどの大きさ
+_bgh = cv2.GaussianBlur(cv2.resize(FK[int(FK.shape[0] * 0.18):int(FK.shape[0] * 0.66), int(FK.shape[1] * 0.2):int(FK.shape[1] * 0.8)], (W + 400, H), interpolation=cv2.INTER_CUBIC), (0, 0), 7)
+HIRU = np.array((0.72, 1.16, 0.86), np.float32)
+def hina(t):
+    global HIRU_ON
+    u = t - T_HINA; im = _bgh[:, 200:200 + W].copy(); FY = 968; cam = CAM1; HIRU_ON = True
+    kusa_layer(im, 0, cam, t); kusa_layer(im, 1, cam, t)
+    mx = 1150 - 150 * u; st = math.sin(2 * math.pi * 2.6 * u)                              # 母鳥：ゆっくり左へ歩く
+    put(im, TATSU[0], mx, FY - 5 * abs(st), 1.25, anchor=TA_[0], rot=2.5 * st)
+    for j in range(3):                                                                    # ひな：母鳥の後ろに間をあけて。歩く2コマを速く入れかえる
+        hx = mx + 330 + 190 * j + 14 * math.sin(u * 2.3 + j * 2); k = int(u * 7 + j * 0.5) % 2; hop = 5 * abs(math.sin(2 * math.pi * 3.5 * u + j))
+        if j == 2:                                                                        # 3羽め：つつくのに夢中で遅れ、小走りで追いつく
+            stop_x = 1150 - 150 * 0.9 + 710; late = seg(u, 0.9, 2.0); dash = smooth(seg(u, 2.0, 2.9))
+            if u < 0.9: pass
+            elif late < 1: hx = stop_x; k = 3 if int(u * 4) % 2 else 2; hop = 0
+            else: hx = stop_x + (mx + 710 - stop_x) * dash; k = 4 if dash < 1 else k; hop = 9 * abs(math.sin(2 * math.pi * 6 * u)) if dash < 1 else hop
+        put(im, HINA[k], hx, FY + 2 - hop, SCH, anchor=HF[k])
+    kusa_layer(im, 1, cam, t, None, True); kusa_layer(im, 3, cam, t); HIRU_ON = False
+    return im
 SIRO = np.full((H, W, 3), 255, np.uint8)
 def frame(t):
     if t < T_CU:                                                                         # 広い風景 → 電柱の1本へ寄る
@@ -196,8 +225,14 @@ def frame(t):
         return fr
     if t < T_SORA: return denchu(t)
     if t < T_MODORU: return sora(t)
-    if t < T_KUSA + 0.5:                                                                 # 同じ風景のまま、春の朝 → 夏の終わりの夕方
-        u = t - T_MODORU; ks = smooth(seg(t, T_MODORU + 0.5, T_KUSA - 0.3)); fr, _ = fukei(t, 70 - 22 * u, ks)
+    if t < T_HINA: fr, _ = fukei(t, 70 - 22 * (t - T_MODORU)); return fr                 # 広い風景に戻る（夏のあいだは草原で子育て）
+    if t < T_NATSU:
+        fr = hina(t)
+        if t < T_HINA + 0.4: k = smooth(seg(t, T_HINA, T_HINA + 0.4)); z = 1 + 1.6 * (1 - k) ** 2 * 0; f0, _ = fukei(t, 70 - 22 * (t - T_MODORU)); fr = cv2.addWeighted(f0, 1 - k, fr, k, 0)
+        return fr
+    if t < T_KUSA + 0.5:                                                                 # 同じ風景のまま、夏の昼 → 夏の終わりの夕方
+        u = t - T_NATSU; ks = smooth(seg(t, T_NATSU + 0.25, T_KUSA - 0.3)); fr, _ = fukei(t, 40 - 22 * u, ks)
+        if t < T_NATSU + 0.35: k = smooth(seg(t, T_NATSU, T_NATSU + 0.35)); fr = cv2.addWeighted(hina(t), 1 - k, fr, k, 0)
         if t >= T_KUSA: k = smooth(seg(t, T_KUSA, T_KUSA + 0.5)); z = 1 + 1.6 * k * k; fr = cv2.warpAffine(fr, np.float32([[z, 0, W / 2 * (1 - z)], [0, z, H * 0.86 * (1 - z)]]), (W, H), borderMode=cv2.BORDER_REPLICATE); fr = cv2.addWeighted(fr, 1 - k, kusa(t), k, 0)   # 手前の草へ降りていく
         return fr
     return kusa(t)

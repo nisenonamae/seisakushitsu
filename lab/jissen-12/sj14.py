@@ -20,7 +20,7 @@ W, H, FPS = 1920, 1080, 30
 N = json.load(open('/tmp/narr_vv/sj14_yukkuri.json'))['all']; LEAD = 0.3
 M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.5
 T_TOBU, T_UMI = M['飛び立ち'] - 0.1, M['その先は'] - 0.2
-T_HIKU, T_TSUI, T_ME, T_OYA, T_WET = M['降りて'] - 0.2, M['追跡'] - 0.2, M['ところで'] - 0.1, M['おや'] - 0.1, M['オーストラリア'] - 0.3
+T_HIKU, T_TSUI, T_ME, T_OYA, T_WET = M['降りて'] - 0.2, M['2016年'] - 0.2, 1e9, M['おや'] - 0.1, M['オーストラリア'] - 0.3   # 目の話（顔の寄り）はやめた
 HANE, HA, TATSU, TA_ = D.HANE, D.HA, D.TATSU, D.TA_; HZ = 720
 # ---- 空の色：0＝昼・0.25＝夕・0.5＝夜・0.75＝朝（上の色・下の色・鳥に当たる光）----
 KEY = [((245, 200, 140), (250, 236, 216), (1.0, 1.0, 1.0)), ((150, 108, 150), (120, 172, 250), (0.72, 0.84, 1.0)),
@@ -47,8 +47,9 @@ def umi(t):
         u = ((ph - k0 + 0.5) % 1.0) - 0.5
         if abs(u) < 0.27:
             x = W * (0.5 - 1.75 * u); y = HZ + 60 - 560 * math.cos(math.pi * u / 0.54); gl = im.copy(); cv2.circle(gl, (int(x), int(y)), 130, c0, -1, cv2.LINE_AA); im = cv2.addWeighted(im, 0.86, gl, 0.14, 0)
-            cv2.circle(im, (int(x), int(y)), 58 if k0 == 0 else 44, c0, -1, cv2.LINE_AA)
-            if k0: cv2.circle(im, (int(x + 20), int(y - 12)), 40, tuple(int(v) for v in col[int(min(max(y, 0), HZ - 1))]), -1, cv2.LINE_AA)
+            cv2.circle(im, (int(x), int(y)), 58 if k0 == 0 else 50, c0, -1, cv2.LINE_AA)
+            if k0:                                                  # 月はまるく。うすい模様を3つ
+                for dx, dy, r in ((-16, -12, 13), (14, 6, 9), (-6, 20, 7)): cv2.circle(im, (int(x + dx), int(y + dy)), r, (212, 218, 226), -1, cv2.LINE_AA)
     im[HZ:] = np.repeat(col[HZ:, None, :], W, axis=1)               # 太陽・月は水平線の下にかくれる
     ccol = tuple(int(v) for v in np.clip(bot * 0.34 + 255 * 0.66 * (0.42 + 0.58 * dw), 0, 255))
     for x, y, s in KUMO: kumo(im, (x + (26 + 60 * s) * t) % 2700 - 350, y, s, ccol)   # 雲：大きい（近い）ほど速く流れる
@@ -98,17 +99,26 @@ def umi_frame(t):
     tobu(im, t, 900 - 180 * far, 420 + 60 * far + 110 * dn, sc, lv, rot=-8 * dn)
     return chizu(im, t)
 # ---- 湿地に降りる ----
-WET = cv2.resize(cv2.imread(D.AI + 'sj14_shicchi.png'), (W, H), interpolation=cv2.INTER_CUBIC); LAND = (455.0, 748.0); SW = 0.52
-T_ORI, T_CHAKU = T_WET + 0.35, T_WET + 1.75
+_w = cv2.resize(cv2.imread(D.AI + 'sj14_shicchi.png'), (W, H), interpolation=cv2.INTER_CUBIC); ZW = 1.5
+WET = cv2.warpAffine(_w, np.float32([[ZW, 0, W / 2 - 600 * ZW], [0, ZW, H / 2 - 690 * ZW]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)   # 着地がよく見えるように、泥の岸に寄った画
+LAND = (W / 2 + (455 - 600) * ZW, H / 2 + (752 - 690) * ZW); SW = 0.9
+T_ORI, T_CHAKU = T_WET + 0.3, T_WET + 3.0
 def shicchi(t):
+    """着陸（作り手 2026-12-22「着陸のアニメーションがない」）：①つばさを広げたまま、すべるように降りてくる ②体を起こして、強く羽ばたいてブレーキ
+       ③足から着いて、体が沈む ④2歩、小走りして止まる ⑤つばさをたたみ直して（体をふるわせて）立つ → 見回す"""
     im = WET.copy(); lv = np.array((0.95, 0.97, 1.0), np.float32)
-    if t < T_CHAKU:                                                 # 降りてくる：はじめ速く、だんだんゆるめる。最後は体を起こして羽ばたきを大きく
-        u = seg(t, T_ORI, T_CHAKU); e = 1 - (1 - u) ** 2.2; x = 1700 + (LAND[0] - 70 - 1700) * e; y = 120 + (LAND[1] - 150 - 120) * e ** 1.3 - 30 * math.sin(math.pi * u) * u
-        if t >= T_ORI: tobu(im, t, x, y, SW, lv, hz=7.0 - 1.5 * u, rot=18 * smooth(seg(u, 0.55, 1.0)))
-    else:
-        w = t - T_CHAKU; k = 0 if w < 1.0 else (1 if w < 2.0 else (0 if w < M['ここでは'] - T_CHAKU else 3))
-        sq = 1 - 0.16 * math.exp(-w * 9) * math.cos(w * 22); br = 1 + 0.012 * math.sin(t * 5.2)       # 着いた瞬間に沈んで戻る・息
-        put(im, hikari(TATSU[k], lv), LAND[0], LAND[1], SW, anchor=TA_[k], sx=br * (2 - sq), sy=sq)
+    if t < T_ORI: return im
+    if t < T_CHAKU:
+        u = seg(t, T_ORI, T_CHAKU); e = 1 - (1 - u) ** 2.0
+        x = 2150 + (LAND[0] + 40 - 2150) * e; y = 150 + (LAND[1] - 215 - 150) * e ** 1.15 - 46 * math.sin(math.pi * min(u / 0.9, 1)) * u   # 終わりにふわっと浮く
+        br = smooth(seg(u, 0.5, 0.72)); rot = 26 * br                                       # 体を起こす
+        if u < 0.5: k = 3 if int(t * 3) % 5 else 2; put(im, hikari(HANE[k], lv), x, y + 5 * math.sin(t * 3), SW, anchor=HA[k], rot=-6)   # すべる：つばさは水平のまま
+        else: tobu(im, t, x, y, SW, lv, hz=9.0 - 3.0 * seg(u, 0.5, 1.0), rot=rot)                                              # ブレーキの羽ばたき
+        return im
+    w = t - T_CHAKU; run = smooth(seg(w, 0.12, 0.62)); step = abs(math.sin(2 * math.pi * 4 * w)) if 0.12 < w < 0.62 else 0
+    k = 3 if w < 0.14 else (0 if w < 1.5 else (1 if w < 2.6 else (0 if w < 3.6 else (2 if w < 4.3 else 0))))
+    sq = 1 - 0.22 * math.exp(-w * 8) * math.cos(w * 20); fur = 0.05 * math.exp(-(w - 0.9) ** 2 / 0.02) * math.sin(w * 60)   # 沈んで戻る／つばさをたたみ直すふるえ
+    put(im, hikari(TATSU[k], lv), LAND[0] - 150 * run, LAND[1] - 12 * step, SW, anchor=TA_[k], sx=(2 - sq) * (1 + fur) * (1 + 0.012 * math.sin(t * 5.2)), sy=sq, rot=-4 * step)
     return im
 def frame(t):
     if t < T_UMI + 0.4:

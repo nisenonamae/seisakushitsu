@@ -1,0 +1,206 @@
+# sj13「オオジシギ・牧草地の鳥」（本編の1つめ。3版。2版は sj13_v2.py）
+# 作り手（2026-12-21）：電柱を線でつなぐ／そのうちの1本にアップしていくと鳥が現れる／鳥は静止させない／電柱は現実に即して／飛び立ちはリアルに・飛んだら場面が変わる／春から夏へ自然な導入
+# 言葉と画面
+#   出発は北海道の牧草地                       → 春の牧草地の広い風景（3層。電線がつながっている）
+#   春、電柱のてっぺんに物差しくらいの長さの鳥が → 道ぞいの電柱の1本へぐっと寄る → 電柱のてっぺん（現実どおりの木の電柱）に鳥。首を振る・鳴く。物差し
+#   この鳥は空高く舞い上がると                 → かがんで、羽ばたいて飛び立つ（画面の外へ）→ 場面が変わる：空。鳥を追って上がる（雲が下へ流れる）
+#   おばねを広げて一気に急降下し、風を切る大きな音 → 尾羽を扇に広げて落ちる（雲が上へ飛ぶ・音の弧）
+#   夏のあいだは草原で子育てをし、その夏が終わるころになると → 同じ広い風景に戻る。同じ構図のまま、春の朝 → 夏の終わりの夕方へ移り変わる
+#   草の中にもぐって、すっかり姿を見せなくなります → 夕方の草むら（鳥は見えない）
+#   重さは200グラムほど。缶コーヒー1本と        → 右へ動くと草の中に鳥。横に缶
+# 要確認：全長 約30センチ・缶の高さ 約10センチ。急降下の向き・高さは絵としての形。子育ては草原の巣で卵4つ（環境省 RDB 2026）
+import sys, os, math, json, numpy as np, cv2
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import sj12 as S12, sj11 as S11, tori as TR
+from kumi import encode, put
+from zenza3 import seg, smooth
+W, H, FPS = 1920, 1080, 30
+N = json.load(open('/tmp/narr_vv/sj13_yukkuri.json'))['all']; LEAD = 0.3
+M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.4
+AI = S11.AI; K0 = W / 1672.0; KF = 1.14
+_b = TR.kiru(AI + 'sj13_tori2.png'); TATSU = _b[4:]; HANE = TR.kiru(AI + 'sj14_hane8.png'); assert len(HANE) == 8, len(HANE); HORD = [0, 1, 2, 3, 2, 1]; HA = [TR.hashi(x) for x in HANE]; TA_ = [TR.ashi(x) for x in TATSU]   # 羽ばたき4コマ／立つ：前を見る・振り向く・鳴く・かがむ
+OTIRU = TR.kiru(AI + 'sj13_tori.png')[3]                                                # 尾羽を広げて急降下する姿
+SCB = 200.0 / TATSU[0][0].shape[1]; PXM = 200 / 0.30                    # 電柱の寄りの絵の縮尺：鳥 30cm＝200px
+# ---- 広い風景（春・夏の終わり。同じ構図）----
+def _wide(fn):
+    im = cv2.resize(cv2.imread(AI + fn), (int(W * KF), int(H * KF)), interpolation=cv2.INTER_CUBIC); return im
+FK, FN = _wide('sj13_fukei.png'), _wide('sj13_fukei_natsu.png')
+PL = [(912.5, 553), (1091.7, 576), (1187.5, 579), (1260, 569), (1326.7, 527), (1283.8, 519.6), (1250.8, 514)]   # 道ぞいの電柱の腕木の位置（もとの絵の座標）
+def densen(im, col):                                                                     # 電柱どうしを電線でつなぐ（たるませる）
+    P = [(x * K0 * KF, y * K0 * KF) for x, y in PL]; P = [(P[0][0] - 520, P[0][1] - 40)] + P
+    for (x0, y0), (x1, y1) in zip(P[:-1], P[1:]):
+        d = math.hypot(x1 - x0, y1 - y0); sag = min(d * 0.05, 14); th = 1
+        for dy in ((0, 4) if d > 90 else (0,)):
+            pts = np.array([[x0 + (x1 - x0) * u, y0 + (y1 - y0) * u + dy + sag * 4 * u * (1 - u)] for u in np.linspace(0, 1, 24)], np.int32); cv2.polylines(im, [pts], False, col, th, cv2.LINE_AA)
+densen(FK, (96, 92, 104)); densen(FN, (84, 66, 92))
+_t = cv2.imread(AI + 'sj13_temae.png').astype(np.float32); _al = np.clip(1 - (np.minimum(_t[..., 0], _t[..., 2]) - _t[..., 1]) / 120.0, 0, 1)
+_col = np.clip((_t - (1 - _al[..., None]) * np.array((255, 0, 255), np.float32)) / np.maximum(_al[..., None], 0.25), 0, 255)
+_sc = W * 1.3 / _t.shape[1]; TE = cv2.resize(_col, None, fx=_sc, fy=_sc, interpolation=cv2.INTER_CUBIC); TA = cv2.GaussianBlur(cv2.resize(_al, None, fx=_sc, fy=_sc, interpolation=cv2.INTER_CUBIC), (0, 0), 0.8)
+TEN = np.clip(TE * np.array((0.45, 0.78, 0.86), np.float32) + np.array((10, 20, 40), np.float32), 0, 255)   # 夏の終わりの夕方の色の草
+def kumo(im, x, y, s, a=0.92):
+    if a <= 0.02 or x < -260 * s or x > W + 120 * s or y < -80 * s or y > H + 80 * s: return im
+    lay = im.copy(); base = tuple(int(v) for v in im[int(min(max(y + 75 * s, 0), H - 1)), int(min(max(x, 0), W - 1))])
+    for dx, dy, r in ((0, 0, 46), (58, -18, 60), (126, -6, 50), (182, 8, 36), (-52, 10, 32)): cv2.circle(lay, (int(x + dx * s), int(y + dy * s)), int(r * s), (246, 250, 255), -1, cv2.LINE_AA)
+    cv2.rectangle(lay, (int(x - 90 * s), int(y + 16 * s)), (int(x + 224 * s), int(y + 62 * s)), base, -1)
+    return cv2.addWeighted(im, 1 - a, lay, a, 0)
+def fukei(t, px, kisetsu=0.0):
+    x0 = int((FK.shape[1] - W) / 2 + px * 0.5); y0 = int((FK.shape[0] - H) * 0.55); im = FK[y0:y0 + H, x0:x0 + W]
+    im = im.copy() if kisetsu <= 0 else cv2.addWeighted(im, 1 - kisetsu, FN[y0:y0 + H, x0:x0 + W], kisetsu, 0)
+    for cx, cy, s, v in ((300, 150, 1.0, 16), (1050, 95, 0.7, 11), (1650, 210, 1.25, 20)): im = kumo(im, cx - v * t - px * 0.25, cy, s, 0.92 * (1 - kisetsu))
+    th, tw = TE.shape[:2]; sx = int((tw - W) / 2 + px * 1.5); yy = H - th + 70; sh = 9 * math.sin(t * 1.7)
+    Msh = np.float32([[1, -sh / th, sh - sx], [0, 1, 0]]); src = TE if kisetsu <= 0 else TE * (1 - kisetsu) + TEN * kisetsu
+    col = cv2.warpAffine(src, Msh, (W, th), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); al = cv2.warpAffine(TA, Msh, (W, th), flags=cv2.INTER_LINEAR, borderValue=0)[..., None]
+    y1 = min(yy + th, H); reg = im[yy:y1].astype(np.float32); im[yy:y1] = (reg * (1 - al[:y1 - yy]) + col[:y1 - yy] * al[:y1 - yy]).astype(np.uint8)
+    return im, (PL[1][0] * K0 * KF - x0, PL[1][1] * K0 * KF - y0 - 14)                   # 絵と、寄っていく電柱のてっぺんの画面上の位置
+# ---- 電柱のてっぺん（現実どおりの木の電柱：丸太・腕木・がいし・電線3本・支えの金具）----
+DC = cv2.resize(cv2.imread(AI + 'sj13_denchu.png'), (W, H), interpolation=cv2.INTER_CUBIC); TOP = (1016 * K0 + 2, 313 * K0)
+T_ZOOM, T_CU = M['春'] - 0.2, M['春'] + 0.5
+T_KAG, T_TOBU = M['この鳥は'] + 0.3, M['舞い上がる'] - 0.35; T_SORA = T_TOBU + 0.4     # かがむ → けり出す → 0.4秒で画面の外へ（現実の速さ）→ 空の場面
+T_DV, T_PULL, T_MODORU = M['急降下'] - 0.2, M['鳴らします'] - 0.1, M['夏のあいだ'] - 0.1
+T_KUSA = M['草の中に'] - 0.25; T_FIND, T_CAN = M['重さは'] - 0.3, M['缶コーヒー'] - 0.1
+POSE = [(T_CU, 0), (M['電柱の'] + 0.5, 1), (M['物差し'] + 0.55, 0), (M['止まって'] + 0.2, 2), (M['オオジシギ'] - 0.05, 0), (M['オオジシギ'] + 0.45, 2), (M['この鳥は'] - 0.2, 0), (T_KAG, 3)]   # 首を振る・鳴く・かがむ
+ZC = 1.4; _AC = np.float32([[ZC, 0, W * 0.56 - TOP[0] * ZC], [0, ZC, H * 0.44 - TOP[1] * ZC]])
+def denchu(t): return cv2.warpAffine(denchu0(t), _AC, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)   # 鳥がよく見えるように 1.4倍に切り出す
+def denchu0(t):
+    im = DC.copy()
+    if t < T_TOBU:
+        k = [p for tt, p in POSE if tt <= t][-1] if t >= POSE[0][0] else 0; tk = max([tt for tt, p in POSE if tt <= t], default=t)
+        sq = 1 - 0.07 * math.exp(-(t - tk) * 14) * math.cos((t - tk) * 30)               # 姿を変えた瞬間に、体が少し沈んで戻る
+        br = 1 + 0.012 * math.sin(t * 5.5); bob = 2.5 * math.sin(t * 2.3)                # 息・体のゆれ
+        sp = TATSU[k]; put(im, sp, TOP[0] + 8, TOP[1] + 2 + bob * 0, SCB, anchor=TA_[k], sx=br, sy=sq * (2 - br), rot=1.2 * math.sin(t * 1.9))
+        a = smooth(seg(t, M['物差し'] - 0.15, M['物差し'] + 0.2)) * (1 - seg(t, T_KAG - 0.3, T_KAG))
+        if a > 0:                                                                        # 物差し（30センチ＝鳥の長さ）
+            x0, y0 = TOP[0] - 112, TOP[1] - 215 - 40 * (1 - a); x1 = x0 + 200; lay = im.copy(); hh = 30
+            cv2.rectangle(lay, (int(x0), int(y0)), (int(x1), int(y0) + hh), (206, 232, 246), -1, cv2.LINE_AA)
+            for i in range(31):
+                xx = int(x0 + 5 + (x1 - x0 - 10) * i / 30); cv2.line(lay, (xx, int(y0) + hh), (xx, int(y0) + hh - int(hh * (0.62 if i % 10 == 0 else 0.45 if i % 5 == 0 else 0.28))), (60, 70, 110), 2, cv2.LINE_AA)
+            im = cv2.addWeighted(im, 1 - a, lay, a, 0)
+    else:                                                                                # 飛び立つ（現実の速さ：けり出し 4 m/秒 → 9 m/秒² で加速。上向き約25度。羽ばたき1秒8回。体は 30cm＝200px）
+        u = t - T_TOBU; d = (4 * u + 4.5 * u * u) * PXM; p = (u * 8.0 + 0.05) % 1.0; k = int(p * 8) % 8
+        x = TOP[0] - 40 - d * math.cos(math.radians(25)); y = TOP[1] - 70 - d * math.sin(math.radians(25)) - 10 * math.sin(2 * math.pi * p)
+        put(im, HANE[k], x, y, SCB * 1.02, anchor=HA[k], rot=20)
+    return im
+# ---- 空（鳥を追って上がり、いっしょに落ちる）----
+SKY = np.zeros((H, W, 3), np.uint8)
+for y in range(H): g = y / (H - 1); SKY[y] = (250 - 12 * g, 208 + 26 * g, 156 + 80 * g)
+KM = [((i * 577) % 2300 - 150, -2600 + i * 310 + (i * 131) % 170, 0.8 + (i * 37 % 10) / 9.0) for i in range(13)]
+# 調べたこと：高く上がりながら、しわがれ声で「ツビャーク、ツビャーク」と鳴く（1声 1〜1.5秒）→ 急降下。外側の尾羽を広げて震わせ、「ゴワゴワゴワ」と脈を打つ音 → また上へ向かって鳴きながら上がる
+#   （Canon 野鳥写真図鑑・xeno-canto XC488222 の解説・BESG 2019）。速さの実測は見つからなかったので、同じ大きさのシギの目安で：上がるとき 約12 m/秒・1秒8回の羽ばたき、落ちるとき 約20 m/秒・45度（要確認）
+NAKU = [T_SORA + 0.25, T_SORA + 0.85]                                                  # 鳴く時刻（短くした2声）
+def sora(t):
+    up = seg(t, T_SORA - 0.4, T_DV); dn = seg(t, T_DV, T_PULL); pu = seg(t, T_PULL, T_MODORU + 0.3)
+    alt = 620 * up - 1900 * dn ** 1.15 + 500 * smooth(pu)                                # 画面が追う高さ（雲が逆へ流れる）
+    drift = 420 * up + 900 * dn + 300 * pu                                               # 左へ進むぶん、雲は右へ
+    im = SKY.copy()
+    for x, y, s_ in KM: im = kumo(im, (x + drift) % 2500 - 300, y + alt + 1500, s_)
+    if t < T_DV - 0.22:                                                                  # 上がる：羽ばたきつづけて左上へ。鳴くときは口を開けるかわりに、くちばしの先に声のしるし
+        p = ((t - T_SORA) * 8.0) % 1.0; k = int(p * 8) % 8; bx, by = 1080 - 150 * up, 610 - 80 * up - 9 * math.sin(2 * math.pi * p)
+        put(im, HANE[k], bx, by, 0.60, anchor=HA[k], rot=24)
+        for tn in NAKU:
+            a = seg(t, tn, tn + 0.45)
+            if 0 < a < 1:
+                for j in range(3):
+                    r = 26 + 30 * j + 50 * a; lay = im.copy(); cv2.ellipse(lay, (int(bx - 6), int(by + 4)), (int(r), int(r)), 205, -24, 24, (120, 90, 80), 5, cv2.LINE_AA); im = cv2.addWeighted(im, a, lay, 1 - a, 0)
+    elif t < T_DV:                                                                       # てっぺん：つばさをすぼめて、頭を下へ向ける
+        v = seg(t, T_DV - 0.22, T_DV); put(im, HANE[3], 930, 530 - 20 * math.sin(v * math.pi), 0.60, anchor=HA[3], rot=24 - 60 * v)
+    elif t < T_PULL:                                                                     # 落ちる：45度・尾羽を扇に広げて震わせる。音の脈に合わせて輪が出る
+        u = t - T_DV; bx, by = 980 - 90 * dn, 470 + 120 * dn; n = oto_n(u)
+        for i in range(11):                                                              # 流れる線（45度。速さ）
+            q = (u * 2.4 + i * 0.37) % 1.0; lx = (i * 331) % (W + 600) - 300 + 700 * q; ly = H + 80 - 1300 * q; cv2.line(im, (int(lx), int(ly)), (int(lx + 95), int(ly - 95)), (255, 255, 255), 3, cv2.LINE_AA)
+        for j in range(4):                                                               # 尾羽の後ろへ、音の脈が1つずつ飛んでいく
+            ph = (n - j * 0.5) % 2.0 / 2.0; r = 150 + 240 * ph; lay = im.copy()
+            cv2.ellipse(lay, (int(bx + 60), int(by - 75)), (int(r), int(r)), -52, -26, 26, (140, 90, 104), 9, cv2.LINE_AA); im = cv2.addWeighted(im, ph, lay, 1 - ph, 0)
+        sh = 5 * math.sin(2 * math.pi * n)                                               # 体が音の脈で震える
+        put(im, OTIRU, bx + sh, by - sh, 0.95, rot=-10 + 2.5 * math.sin(2 * math.pi * n))
+    else:                                                                                # また上へ：羽ばたいて左上へ抜ける
+        p = ((t - T_PULL) * 8.0) % 1.0; k = int(p * 8) % 8; v = smooth(pu)
+        put(im, HANE[k], 890 - 700 * pu, 590 + 60 * math.sin(pu * math.pi * 0.5) - 520 * pu * pu, 0.60, anchor=HA[k], rot=-25 + 60 * v)
+    return im
+# ---- 尾羽の音（作った音。本物の録音ではない）：脈を打つうなり。脈は1秒 9回 → 14回へ速くなり、だんだん大きくなる ----
+def oto_n(u): return 9 * u + 1.1 * u * u                                                 # u 秒までに打った脈の数
+def oto_wav(path, sr=24000):
+    import soundfile as sf
+    nar, sr0 = sf.read('/tmp/narr_vv/sj13_yukkuri.wav'); nar = nar if nar.ndim == 1 else nar.mean(1); D = T_PULL - T_DV
+    u = np.arange(int(D * sr0)) / sr0; n = oto_n(u); rng = np.random.RandomState(1)
+    pulse = (0.5 - 0.5 * np.cos(2 * np.pi * n)) ** 1.6                                   # 脈の形
+    f0 = 300 + 90 * u / D; tone = np.sin(2 * np.pi * np.cumsum(f0) / sr0) + 0.5 * np.sin(2 * np.pi * np.cumsum(f0 * 2.02) / sr0) + 0.25 * np.sin(2 * np.pi * np.cumsum(f0 * 3.1) / sr0)
+    nz = rng.randn(len(u)); k = np.exp(-np.arange(-200, 201) ** 2 / (2 * 14.0 ** 2)); nz = np.convolve(nz, k / k.sum(), 'same') * 6     # 低い風の音
+    env = np.clip(u / 0.25, 0, 1) * (0.35 + 0.65 * u / D) * np.clip((D - u) / 0.18, 0, 1)
+    sfx = (tone * 0.55 + nz * 0.45) * pulse * env * 0.20
+    out = np.zeros(max(len(nar), int((T_PULL - LEAD + 0.5) * sr0))); out[:len(nar)] += nar; i0 = int((T_DV - LEAD) * sr0); out[i0:i0 + len(sfx)] += sfx
+    sf.write(path, np.clip(out, -1, 1), sr0); return path
+# 作り手（2026-12-21）「草原の草むらをカメラが移動して行って、その先に草むらで動きがあって、それで鳥が出てくる」
+YU = np.array((0.80, 0.86, 0.98), np.float32)
+HANEY = None
+TY = [(np.clip(x[0].astype(np.float32) * YU + np.array((8, 6, 14), np.float32), 0, 255).astype(np.uint8), x[1]) for x in TATSU]   # 夕方の色の鳥
+HANEY = [(np.clip(x[0].astype(np.float32) * YU + np.array((8, 6, 14), np.float32), 0, 255).astype(np.uint8), x[1]) for x in HANE]
+_bg = cv2.GaussianBlur(cv2.resize(FN[int(FN.shape[0] * 0.18):int(FN.shape[0] * 0.66), int(FN.shape[1] * 0.2):int(FN.shape[1] * 0.8)], (W + 400, H), interpolation=cv2.INTER_CUBIC), (0, 0), 7)
+_rk = np.random.RandomState(11)
+def _layer(n, y0, y1, h0, h1, w0, w1): return [(_rk.uniform(-300, 5200), _rk.uniform(y0, y1), _rk.uniform(h0, h1), _rk.uniform(w0, w1), _rk.uniform(-0.35, 0.35), _rk.uniform(0, 6.28), _rk.randint(0, 3)) for _ in range(n)]
+KL = [(_layer(520, 700, 790, 150, 300, 14, 26), 0.30, [(86, 158, 150), (74, 146, 142), (96, 168, 164)]),       # 奥
+      (_layer(330, 960, 1010, 130, 300, 22, 38), 0.55, [(58, 126, 118), (50, 114, 110), (66, 136, 126)]),       # 中（この後ろから鳥が出る）
+      (_layer(120, 1080, 1140, 300, 560, 36, 60), 1.0, [(40, 92, 84), (34, 82, 78), (46, 102, 92)]),           # 手前
+      (_layer(34, 1200, 1300, 700, 1050, 80, 130), 1.9, [(26, 56, 54), (22, 48, 48), (30, 64, 58)])]           # いちばん手前（暗く大きい。画面を横切る）
+BIRDX = 1010.0; CAM1 = 2300.0
+for _li in (2, 3): KL[_li] = ([b for b in KL[_li][0] if abs(b[0] - KL[_li][1] * CAM1 - BIRDX) > 330], KL[_li][1], KL[_li][2])   # 止まった所で、鳥の前に大きい草が来ないように
+def kusa_layer(im, li, cam, t, zure=None, fuchi=False):
+    bl, par, cols = KL[li]; off = cam * par
+    if fuchi: bl = [b for b in bl if b[2] < 200]                                         # 鳥の足もとをかくす、短い草だけ
+    for x, yb, h, w, lean, ph, ci in bl:
+        sx = x - off
+        if sx < -200 or sx > W + 200: continue
+        sway = (0.035 * math.sin(t * 1.6 + ph) + 0.015 * math.sin(t * 3.7 + ph * 2)) * h
+        if zure is not None: sway += zure(sx) * h                                        # 鳥が動かす草
+        tx, ty = sx + lean * h + sway, yb - h; mx, my = sx + lean * h * 0.35 + sway * 0.4, yb - h * 0.55
+        cv2.fillPoly(im, [np.array([(sx - w / 2, yb), (mx - w * 0.36, my), (tx, ty), (mx + w * 0.36, my), (sx + w / 2, yb)], np.int32)], cols[ci], cv2.LINE_AA)
+    if li < 3 and not fuchi: y0 = int(min(b[1] for b in bl)); cv2.rectangle(im, (0, y0), (W, H), cols[1], -1)
+T_ARUKI0, T_TOMARU = T_KUSA, M['重さは'] - 0.75                                         # カメラが進む時間
+T_GASA, T_DERU = M['重さは'] - 0.7, M['重さは'] - 0.2                                    # 草がゆれる → 鳥が出る
+def kusa(t, tobu=None):
+    g = seg(t, T_ARUKI0, T_TOMARU); cam = CAM1 * (g - 0.5 * g * g) * 2            # 草の中を右へ進む。だんだん遅くなって止まる
+    im = _bg[:, int(200 + cam * 0.04):int(200 + cam * 0.04) + W].copy()
+    kusa_layer(im, 0, cam, t)
+    d = seg(t, T_DERU, T_DERU + 0.5); w = t - T_DERU                                    # 鳥：草の後ろから頭を上げ、2歩あるいて、あたりを見る
+    ga = max(t - T_GASA, 0); amp = 0.16 * math.exp(-ga * 1.6) * math.sin(ga * 17) if t > T_GASA else 0   # がさがさ：鳥のいる所の草だけ大きくゆれて、おさまる
+    zu = (lambda sx: amp * math.exp(-((sx - BIRDX) / 190.0) ** 2)) if amp else None
+    kusa_layer(im, 1, cam, t, zu)
+    FY = 968
+    if tobu is not None:                                                                 # 次の場面（sj14）：かがんで、飛び立つ（体 30cm＝410px の縮尺で、現実の速さ）
+        if tobu < 0: put(im, TY[3], BIRDX - 110, FY, 1.25, anchor=TA_[3])
+        else:
+            dd = (4 * tobu + 4.5 * tobu * tobu) * 410 / 0.30; p = (tobu * 8.0 + 0.05) % 1.0; k = int(p * 8) % 8
+            put(im, HANEY[k], BIRDX - 200 - dd * 0.9, FY - 230 - dd * 0.44 - 14 * math.sin(2 * math.pi * p), 1.25, anchor=HA[k], rot=20)
+    elif t > T_GASA and d > 0:
+        walk = seg(t, T_DERU + 0.3, T_DERU + 1.3); step = math.sin(2 * math.pi * 3.2 * w) if 0 < walk < 1 else 0
+        k = 0 if w < 1.5 else (1 if w < 2.3 else (0 if w < 2.9 else 2)); bob = 5 * abs(step) + 1.5 * math.sin(t * 2.4)
+        if d < 0.6: put(im, TY[3], BIRDX, FY + 60 * (1 - d / 0.6), 1.25, anchor=TA_[3], sy=0.6 + 0.4 * d / 0.6)      # かがんだ姿で、草の中から体を起こす
+        else: put(im, TY[k], BIRDX - 110 * smooth(walk), FY - bob, 1.25, anchor=TA_[k], rot=3 * step)
+    kusa_layer(im, 1, cam, t, zu, fuchi=True)
+    c = seg(t, T_CAN, T_CAN + 0.3) if tobu is None else 0
+    if c > 0:                                                                            # 缶（同じ縮尺：高さ約10センチ＝145px。文字なし）
+        p = c + 0.2 * math.sin(c * math.pi); hh = int(145 * p); ww = 76; x0, yb = int(BIRDX + 190), 1010
+        cv2.rectangle(im, (x0, yb - hh), (x0 + ww, yb), (50, 74, 124), -1, cv2.LINE_AA); cv2.rectangle(im, (x0 + int(ww * 0.62), yb - hh), (x0 + ww, yb), (40, 58, 100), -1)
+        cv2.rectangle(im, (x0, yb - int(hh * 0.62)), (x0 + ww, yb - int(hh * 0.36)), (190, 222, 240), -1); cv2.rectangle(im, (x0 - 2, yb - hh - 6), (x0 + ww + 2, yb - hh + 5), (200, 204, 210), -1, cv2.LINE_AA)
+    kusa_layer(im, 2, cam, t, zu); kusa_layer(im, 3, cam, t)
+    return im
+SIRO = np.full((H, W, 3), 255, np.uint8)
+def frame(t):
+    if t < T_CU:                                                                         # 広い風景 → 電柱の1本へ寄る
+        fr, (qx, qy) = fukei(t, -70 + 140 * min(t, T_ZOOM) / T_ZOOM)
+        if t < 0.35: k = seg(t, 0, 0.35); fr = cv2.addWeighted(SIRO, 1 - k, fr, k, 0)       # 飛びこんだ白い光が引くと、牧草地
+        if t > T_ZOOM:
+            v = seg(t, T_ZOOM, T_CU); z = 1 + 8 * v ** 2.2; fr = cv2.warpAffine(fr, np.float32([[z, 0, W / 2 - (W / 2 + (qx - W / 2) * min(v * 1.6, 1)) * z], [0, z, H / 2 - (H / 2 + (qy - H / 2) * min(v * 1.6, 1)) * z]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            k = smooth(seg(v, 0.45, 1.0))
+            if k > 0:
+                z2 = 1.35 - 0.35 * smooth(v); d = cv2.warpAffine(denchu(t), np.float32([[z2, 0, W * 0.56 * (1 - z2)], [0, z2, H * 0.44 * (1 - z2)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); fr = cv2.addWeighted(fr, 1 - k, d, k, 0)
+        return fr
+    if t < T_SORA: return denchu(t)
+    if t < T_MODORU: return sora(t)
+    if t < T_KUSA + 0.5:                                                                 # 同じ風景のまま、春の朝 → 夏の終わりの夕方
+        u = t - T_MODORU; ks = smooth(seg(t, T_MODORU + 0.5, T_KUSA - 0.3)); fr, _ = fukei(t, 70 - 22 * u, ks)
+        if t >= T_KUSA: k = smooth(seg(t, T_KUSA, T_KUSA + 0.5)); z = 1 + 1.6 * k * k; fr = cv2.warpAffine(fr, np.float32([[z, 0, W / 2 * (1 - z)], [0, z, H * 0.86 * (1 - z)]]), (W, H), borderMode=cv2.BORDER_REPLICATE); fr = cv2.addWeighted(fr, 1 - k, kusa(t), k, 0)   # 手前の草へ降りていく
+        return fr
+    return kusa(t)
+if __name__ == '__main__':
+    out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj13_v.mp4'
+    encode(frame, int(T_END * FPS), out); print(out, T_END, LEAD, oto_wav('/tmp/narr_vv/sj13_mix.wav'))
