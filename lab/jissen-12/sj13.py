@@ -11,7 +11,7 @@
 # 要確認：全長 約30センチ・缶の高さ 約10センチ。急降下の向き・高さは絵としての形。子育ては草原の巣で卵4つ（環境省 RDB 2026）
 import sys, os, math, json, numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import sj12 as S12, sj11 as S11, tori as TR
+import sj12 as S12, sj11 as S11, tori as TR, tsunagi as TS
 from kumi import encode, put
 from zenza3 import seg, smooth
 W, H, FPS = 1920, 1080, 30
@@ -106,7 +106,8 @@ KM = [((i * 577) % 2300 - 150, -2600 + i * 310 + (i * 131) % 170, 0.8 + (i * 37 
 #   （Canon 野鳥写真図鑑・xeno-canto XC488222 の解説・BESG 2019）。速さの実測は見つからなかったので、同じ大きさのシギの目安で：上がるとき 約12 m/秒・1秒8回の羽ばたき、落ちるとき 約20 m/秒・45度（要確認）
 NAKU = [T_SORA + 0.25, T_SORA + 0.85]                                                  # 鳴く時刻（短くした2声）
 def sora(t):
-    up = seg(t, T_SORA - 0.4, T_DV); dn = seg(t, T_DV, T_PULL); pu = seg(t, T_PULL, T_MODORU + 0.3)
+    # 作り手・12月22日（夜）「ここ止まらずにずっと急降下しといて」→ 上へ戻るのをやめ、次の場面（草むらのメス）に替わるまで落ちつづける
+    up = seg(t, T_SORA - 0.4, T_DV); dn = seg(t, T_DV, T_MESU + 0.6); pu = 0.0
     alt = 620 * up - 1900 * dn ** 1.15 + 500 * smooth(pu)                                # 画面が追う高さ（雲が逆へ流れる）
     drift = 420 * up + 900 * dn + 300 * pu                                               # 左へ進むぶん、雲は右へ
     im = SKY.copy()
@@ -121,7 +122,7 @@ def sora(t):
                     r = 26 + 30 * j + 50 * a; lay = im.copy(); cv2.ellipse(lay, (int(bx - 6), int(by + 4)), (int(r), int(r)), 205, -24, 24, (120, 90, 80), 5, cv2.LINE_AA); im = cv2.addWeighted(im, a, lay, 1 - a, 0)
     elif t < T_DV:                                                                       # てっぺん：つばさをすぼめて、頭を下へ向ける
         v = seg(t, T_DV - 0.22, T_DV); put(im, HANE[3], 930, 530 - 20 * math.sin(v * math.pi), 0.60, anchor=HA[3], rot=24 - 60 * v)
-    elif t < T_PULL:                                                                     # 落ちる：45度・尾羽を扇に広げて震わせる。音の脈に合わせて輪が出る
+    else:                                                                                # 落ちる：45度・尾羽を扇に広げて震わせる。音の脈に合わせて輪が出る
         u = t - T_DV; bx, by = 980 - 90 * dn, 470 + 120 * dn; n = oto_n(u)
         for i in range(11):                                                              # 流れる線（45度。速さ）
             q = (u * 2.4 + i * 0.37) % 1.0; lx = (i * 331) % (W + 600) - 300 + 700 * q; ly = H + 80 - 1300 * q; cv2.line(im, (int(lx), int(ly)), (int(lx + 95), int(ly - 95)), (255, 255, 255), 3, cv2.LINE_AA)
@@ -134,9 +135,6 @@ def sora(t):
         kaku = -4 - 14 * smooth(dn); vib = math.sin(2 * math.pi * n)
         for dv, al_ in ((5.0, 0.28), (-5.0, 0.28)): put(im, OTIRU, bx + sh, by - sh, 0.95, rot=kaku + dv * (0.5 + 0.5 * abs(vib)), alpha=al_)   # 尾羽とつばさのぶれ
         put(im, OTIRU, bx + sh, by - sh, 0.95, rot=kaku + 2.5 * vib)
-    else:                                                                                # また上へ：羽ばたいて左上へ抜ける
-        p = ((t - T_PULL) * 8.0) % 1.0; k = int(p * 8) % 8; v = smooth(pu)
-        put(im, HANE[k], 890 - 700 * pu, 590 + 60 * math.sin(pu * math.pi * 0.5) - 520 * pu * pu, 0.60, anchor=HA[k], rot=-25 + 60 * v)
     return im
 # ---- 尾羽の音（作った音。本物の録音ではない）：脈を打つうなり。脈は1秒 9回 → 14回へ速くなり、だんだん大きくなる ----
 def oto_n(u): return 9 * u + 1.1 * u * u                                                 # u 秒までに打った脈の数
@@ -257,44 +255,72 @@ HINA = _mag(AI + 'sj13_hina.png'); HF = [TR.ashi(x) for x in HINA]; assert len(H
 SCH = 150.0 / HINA[0][0].shape[1]                                # ひなは母鳥の4割ほどの大きさ
 _bgh = cv2.GaussianBlur(cv2.resize(FK[int(FK.shape[0] * 0.18):int(FK.shape[0] * 0.66), int(FK.shape[1] * 0.2):int(FK.shape[1] * 0.8)], (W + 400, H), interpolation=cv2.INTER_CUBIC), (0, 0), 7)
 HIRU = np.array((0.72, 1.16, 0.86), np.float32)
+MFX, T_MW, MV = 1250.0, 4.5, 150.0                                                      # メスの立つ所・歩きだす時刻（場面の頭から）・歩く速さ px/秒
+def _kaminari(im, u, a):
+    """左半分の板：雷（作り手・12月22日（夜）「雷シギとかの話の時、画面半分を雷のアニメーションを出して」）。暗い雲から、いなずまが3回落ちる。落ちた瞬間は板の中が明るくなる"""
+    ox = -int((1 - a) * 900); lay = im.copy(); x0, y0, x1, y1 = 40 + ox, 50, 900 + ox, 950; C0 = (58, 40, 44)
+    cv2.rectangle(lay, (x0 + 30, y0), (x1 - 30, y1), C0, -1); cv2.rectangle(lay, (x0, y0 + 30), (x1, y1 - 30), C0, -1)
+    for px, py in ((x0 + 30, y0 + 30), (x1 - 30, y0 + 30), (x0 + 30, y1 - 30), (x1 - 30, y1 - 30)): cv2.circle(lay, (px, py), 30, C0, -1, cv2.LINE_AA)
+    fl = 0.0
+    for n, (tb, bx) in enumerate(((0.45, 420), (1.15, 600), (1.8, 330))):
+        e = u - tb
+        if 0 <= e < 0.34:
+            fl = max(fl, math.exp(-e * 9)); r = np.random.RandomState(40 + n); pts = [(bx + ox, 330)]
+            while pts[-1][1] < 860: pts.append((pts[-1][0] + r.randint(-70, 71), pts[-1][1] + r.randint(50, 110)))
+            vis = max(2, int(len(pts) * min(e / 0.06, 1))); pp = np.array(pts[:vis], np.int32)                     # 上から下へ走る
+            cv2.polylines(lay, [pp], False, (150, 220, 255), 26, cv2.LINE_AA); cv2.polylines(lay, [pp], False, (225, 250, 255), 11, cv2.LINE_AA)
+    if fl > 0: m = np.zeros((H, W), np.uint8); cv2.rectangle(m, (max(x0, 0), y0), (max(x1, 1), y1), 255, -1); lay = np.where(m[..., None] > 0, np.clip(lay.astype(np.float32) + 70 * fl, 0, 255).astype(np.uint8), lay)
+    for cx, cy, r_ in ((230, 250, 110), (370, 200, 140), (540, 215, 150), (690, 250, 115), (460, 290, 170), (300, 300, 120), (620, 300, 130)):   # 雲（板の上のほう）
+        cv2.circle(lay, (cx + ox + int(6 * math.sin(u * 0.8 + cx)), cy), r_, tuple(int(c + 26 * fl) for c in (104, 86, 92)), -1, cv2.LINE_AA)
+    for i in range(26):                                                                    # 雨
+        q = (u * 1.9 + i * 0.137) % 1.0; rx = 90 + (i * 131) % 760 + ox; ry = 400 + 520 * q; cv2.line(lay, (rx, int(ry)), (rx - 14, int(ry + 44)), (150, 132, 136), 3, cv2.LINE_AA)
+    lay[:, max(x1, 0):] = im[:, max(x1, 0):]; return lay
 def mesu(t):
-    """メスが聞いている。作り手・12月22日（夜）「内容を入れてもっと増やしていい。短すぎる」→ 語りに「雷のような音なので雷シギとも呼ばれます」を足し、オスが2回降りてくる形に。
-       1回め：奥の空で落ちて上がる。メスは音に気づいて頭を上げ、目で追う。2回め：すぐ上を、音を立てて横切る。メスは思わず身をかがめ、通りすぎたあと体を起こして2歩あるく"""
+    """メスが聞いている。空の急降下（sora）から、落ちる鳥を追って草むらへ降りてきた続き。
+       オスの動きは1本の線でつなぐ（作り手・12月22日（夜）「奥の鳥が消えたり、急降下のはずなのに横に飛んでたり不自然」）：
+       ①奥で斜め45度に落ちる → ②羽ばたいて左上へ上がり、画面の上へ抜ける → ③右上から、近くを斜め45度に落ちてくる（メスのすぐ後ろ上）→ ④地面の手前で引きおこして、左上へ抜ける
+       メス：音に気づいて見上げる → 上がるのを目で追う → 2回めは思わず身をかがめる → 体を起こして、左へ歩きだす（そのまま子育ての場面の母鳥になる）"""
     global HIRU_ON
     u = t - T_MESU; im = _bgh[:, 200:200 + W].copy(); HIRU_ON = True; kusa_layer(im, 0, CAM1, t); kusa_layer(im, 1, CAM1, t)
-    d = seg(u, 0.1, 1.5); pu = seg(u, 1.5, 2.5); d2 = seg(u, 2.75, 3.75)
-    def wa(ox, oy, n, sc):                                                                # 音の脈の輪
+    def wa(ox, oy, n, sc):
         nonlocal im
         for j in range(3):
             ph = (n - j * 0.5) % 2.0 / 2.0; r = (50 + 90 * ph) * sc; lay = im.copy(); cv2.ellipse(lay, (int(ox + 20 * sc), int(oy - 26 * sc)), (int(r), int(r)), -52, -26, 26, (150, 110, 120), max(int(4 * sc), 2), cv2.LINE_AA); im = cv2.addWeighted(im, ph, lay, 1 - ph, 0)
-    if u < 1.5: ox, oy = 1500 - 260 * d, 90 + 430 * d ** 1.2; wa(ox, oy, oto_n(d * 1.4), 1.0); put(im, OTIRU, ox, oy, 0.34, rot=-10 - 8 * d)
-    elif u < 2.5: p = (u * 8.0) % 1.0; k = int(p * 8) % 8; put(im, HANE[k], 1240 - 520 * pu, 520 - 380 * pu ** 1.3, 0.22, anchor=HA[k], rot=22)
-    elif 2.75 <= u < 3.75: ox, oy = 2100 - 2400 * d2, 60 + 330 * math.sin(math.pi * d2) ** 0.8; wa(ox, oy, oto_n(d2 * 1.3), 1.7); put(im, OTIRU, ox, oy, 0.62, rot=-18 + 30 * d2)   # 2回め：すぐ上を横切る
-    FX = 780; t3 = 4.05                                                                   # メス
-    if u < t3:
-        k = 0 if u < 0.35 else (2 if u < 1.7 else (1 if u < 2.7 else (0 if u < 3.05 else (3 if u < 3.75 else 0)))); tk = max(x for x in (0, 0.35, 1.7, 2.7, 3.05, 3.75) if x <= u)
+    if u < 1.2: d = u / 1.2; ox, oy = 1560 - 330 * d, -60 + 520 * d; wa(ox, oy, oto_n(u), 1.0); put(im, OTIRU, ox, oy, 0.34, rot=-14)                       # ①
+    elif u < 2.5:                                                                                                                                    # ②
+        d = (u - 1.2) / 1.3; ox = 1230 - 420 * d; oy = 460 + 70 * math.sin(math.pi * min(d * 2.2, 1)) * (1 - d) - 620 * d ** 1.5; p = (u * 8.0) % 1.0; k = int(p * 8) % 8
+        put(im, HANE[k], ox, oy, 0.24, anchor=HA[k], rot=-10 + 38 * smooth(min(d * 2, 1)))
+    if 2.6 <= u < 3.75: d = (u - 2.6) / 1.15; ox, oy = 2000 - 640 * d, -120 + 640 * d; wa(ox, oy, oto_n(d * 1.3), 1.7); put(im, OTIRU, ox, oy, 0.62, rot=-14)   # ③ 45度
+    elif 3.75 <= u < 4.9:                                                                                                                            # ④
+        d = (u - 3.75) / 1.15; ox = 1360 - 760 * d; oy = 520 + 60 * math.sin(math.pi * min(d * 2.5, 1)) * (1 - d) - 700 * d ** 1.6; p = (u * 8.0) % 1.0; k = int(p * 8) % 8
+        put(im, HANE[k], ox, oy, 0.5, anchor=HA[k], rot=-12 + 40 * smooth(min(d * 2, 1)))
+    if u < T_MW:
+        cuts = (0, 0.3, 1.35, 2.55, 3.15, 3.8); k = (0, 2, 1, 0, 3, 0)[max(i for i, c in enumerate(cuts) if c <= u)]; tk = max(c for c in cuts if c <= u)
         sq = 1 - 0.06 * math.exp(-max(u - tk, 0) * 14) * math.cos(max(u - tk, 0) * 30)
-        sp = ATAMA[kubi(t)] if k == 0 else TATSU[k]; hidari = (k == 1) or u >= 3.75          # 右（音のほう）を向く。振り向き・通りすぎたあとは左
+        sp = ATAMA[kubi(t)] if k == 0 else TATSU[k]; hidari = (k == 1) or u >= 3.8          # 音のほう（右上）を見る。上がるのを追うとき・通りすぎたあとは左
         if not hidari: sp = (sp[0][:, ::-1], sp[1][:, ::-1])
         ax = TA_[k][0] if hidari else (sp[0].shape[1] - TA_[k][0])
-        put(im, sp, FX, 968, 1.25, anchor=(ax, TA_[k][1]), sy=sq, sx=2 - sq)
-    else: w = seg(u, t3, t3 + 0.9); aruku_tori(im, FX - 1.5 * ARU_C * 1.25 * w, 968, 1.25, 1.5 * w, tatsu=smooth(seg(w, 0.86, 1.0)))
+        put(im, sp, MFX, 968, 1.25, anchor=(ax, TA_[k][1]), sy=sq, sx=2 - sq)
+    else: w = u - T_MW; aruku_tori(im, MFX - MV * w, 968, 1.25, MV * w / (ARU_C * 1.25))
     kusa_layer(im, 1, CAM1, t, None, True); kusa_layer(im, 3, CAM1, t); HIRU_ON = False
+    a = smooth(seg(t, M['雷のような'] - 0.25, M['雷のような'] + 0.15)) * (1 - smooth(seg(t, M['夏のあいだ'] - 0.45, M['夏のあいだ'] - 0.1)))
+    if a > 0.03: im = _kaminari(im, t - (M['雷のような'] - 0.25), a)
     return im
 def hina(t):
     global HIRU_ON
     u = t - T_HINA; im = _bgh[:, 200:200 + W].copy(); FY = 968; cam = CAM1; HIRU_ON = True
     kusa_layer(im, 0, cam, t); kusa_layer(im, 1, cam, t)
-    mx = 1150 - 150 * u                                                                    # 母鳥：ゆっくり左へ歩く（足は aruku_tori。進みと足の送りを合わせる）
-    aruku_tori(im, mx, FY, 1.25, 150 * u / (ARU_C * 1.25))
+    w0 = T_HINA - T_MESU - T_MW; mx = MFX - MV * w0 - 110 * u                               # 母鳥：メスの場面で歩きだした鳥が、そのまま歩きつづける（場面を切らない）
+    aruku_tori(im, mx, FY, 1.25, (MV * w0 + 110 * u) / (ARU_C * 1.25)); deru = lambda j: smooth(seg(u, 0.15 + 0.3 * j, 0.6 + 0.3 * j))
     for j in range(3):                                                                    # ひな：母鳥の後ろに間をあけて。歩く2コマを速く入れかえる
         hx = mx + 330 + 190 * j + 14 * math.sin(u * 2.3 + j * 2); k = int(u * 7 + j * 0.5) % 2; hop = 5 * abs(math.sin(2 * math.pi * 3.5 * u + j))
         if j == 2:                                                                        # 3羽め：つつくのに夢中で遅れ、小走りで追いつく
-            stop_x = 1150 - 150 * 0.9 + 710; late = seg(u, 0.9, 2.0); dash = smooth(seg(u, 2.0, 2.9))
+            stop_x = MFX - MV * w0 - 110 * 0.9 + 710; late = seg(u, 0.9, 2.0); dash = smooth(seg(u, 2.0, 2.9))
             if u < 0.9: pass
             elif late < 1: hx = stop_x; k = 3 if int(u * 4) % 2 else 2; hop = 0
             else: hx = stop_x + (mx + 710 - stop_x) * dash; k = 4 if dash < 1 else k; hop = 9 * abs(math.sin(2 * math.pi * 6 * u)) if dash < 1 else hop
-        put(im, HINA[k], hx, FY + 2 - hop, SCH, anchor=HF[k])
+        dj = deru(j)
+        if dj > 0: put(im, HINA[k], hx, FY + 2 - hop + 46 * (1 - dj), SCH, anchor=HF[k], sy=0.5 + 0.5 * dj)          # 草の中から顔を出す
     kusa_layer(im, 1, cam, t, None, True); kusa_layer(im, 3, cam, t); HIRU_ON = False
     return im
 SIRO = np.full((H, W, 3), 255, np.uint8)
@@ -309,13 +335,11 @@ def frame(t):
                 z2 = 1.35 - 0.35 * smooth(v); d = cv2.warpAffine(denchu(t), np.float32([[z2, 0, W * 0.56 * (1 - z2)], [0, z2, H * 0.44 * (1 - z2)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); fr = cv2.addWeighted(fr, 1 - k, d, k, 0)
         return fr
     if t < T_SORA: return denchu(t)
+    if t < T_SORA + 0.4: return TS.tate(denchu(t), sora(t), smooth(seg(t, T_SORA, T_SORA + 0.4)), ue=True)       # 飛び立った鳥を追って、カメラが空へ上がる
     if t < T_MESU: return sora(t)
-    if t < T_MODORU: return mesu(t)
-    if t < T_HINA: fr, _ = fukei(t, 70 - 22 * (t - T_MODORU)); return fr                 # 広い風景に戻る（夏のあいだは草原で子育て）
-    if t < T_NATSU:
-        fr = hina(t)
-        if t < T_HINA + 0.4: k = smooth(seg(t, T_HINA, T_HINA + 0.4)); z = 1 + 1.6 * (1 - k) ** 2 * 0; f0, _ = fukei(t, 70 - 22 * (t - T_MODORU)); fr = cv2.addWeighted(f0, 1 - k, fr, k, 0)
-        return fr
+    if t < T_MESU + 0.5: return TS.tate(sora(t), mesu(t), smooth(seg(t, T_MESU, T_MESU + 0.5)), ue=False)        # 落ちる鳥を追って、草むらへ降りる
+    if t < T_HINA: return mesu(t)
+    if t < T_NATSU: return hina(t)                                                       # メスが歩いていくと、後ろの草からひなが出てくる（同じ草むら）
     if t < T_KUSA + 0.5:                                                                 # 同じ風景のまま、夏の昼 → 夏の終わりの夕方
         u = t - T_NATSU; ks = smooth(seg(t, T_NATSU + 0.25, T_KUSA - 0.3)); fr, _ = fukei(t, 40 - 22 * u, ks)
         if t < T_NATSU + 0.35: k = smooth(seg(t, T_NATSU, T_NATSU + 0.35)); fr = cv2.addWeighted(hina(t), 1 - k, fr, k, 0)

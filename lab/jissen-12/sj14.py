@@ -12,7 +12,7 @@
 # 出典：Canon 野鳥写真図鑑（6日後にパプアニューギニア・約5800キロ・目の位置）。要確認：6日間飛んだ1羽が降りたのはパプアニューギニア（オーストラリアの手前）
 import sys, os, math, json, numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import sj13 as D, sj08 as S8, tori as TR
+import sj13 as D, sj08 as S8, tori as TR, tsunagi as TS
 from kumi import encode, put
 from zenza3 import seg, smooth
 from sj01_v6 import catmull
@@ -20,7 +20,7 @@ W, H, FPS = 1920, 1080, 30
 N = json.load(open('/tmp/narr_vv/sj14_yukkuri.json'))['all']; LEAD = 0.3
 M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.5
 T_TOBU, T_UMI = M['飛び立ち'] - 0.1, M['その先は'] - 0.2
-T_HIKU, T_TSUI, T_ME, T_OYA, T_WET = M['降りて'] - 0.2, M['2016年'] - 0.2, 1e9, M['水平線'] - 0.5, M['オーストラリア'] - 0.3   # 目の話（顔の寄り）はやめた
+T_HIKU, T_TSUI, T_ME, T_OYA, T_WET = M['降りて'] - 0.2, M['6日後'] - 0.2, 1e9, M['水平線'] - 0.5, M['オーストラリア'] - 0.3   # 目の話（顔の寄り）はやめた
 HANE, HA, TATSU, TA_ = D.HANE, D.HA, D.TATSU, D.TA_; HZ = 720
 # ---- 空の色：0＝昼・0.25＝夕・0.5＝夜・0.75＝朝（上の色・下の色・鳥に当たる光）----
 KEY = [((245, 200, 140), (250, 236, 216), (1.0, 1.0, 1.0)), ((150, 108, 150), (120, 172, 250), (0.72, 0.84, 1.0)),
@@ -28,7 +28,7 @@ KEY = [((245, 200, 140), (250, 236, 216), (1.0, 1.0, 1.0)), ((150, 108, 150), (1
 def iro(ph):
     ph %= 1.0; i = int(ph * 4) % 4; f = smooth(ph * 4 - int(ph * 4)); a, b = KEY[i], KEY[(i + 1) % 4]
     return [np.array(a[k], np.float32) * (1 - f) + np.array(b[k], np.float32) * f for k in range(3)]
-def phase(t): return 0.25 + 5.5 * seg(t, T_UMI, T_OYA) + 0.12 * seg(t, T_OYA, T_WET)   # 夕方に出て、6回めの朝に着く
+def phase(t): return 0.25 + 5.5 * seg(t, T_UMI + 3.0, T_OYA) + 0.12 * seg(t, T_OYA, T_WET)   # 夕方に出て、6回めの朝に着く
 _r = np.random.RandomState(4)
 HOSHI = [(int(_r.uniform(0, W)), int(_r.uniform(0, HZ - 40)), _r.choice([1, 1, 2])) for _ in range(140)]
 KUMO = [(_r.uniform(0, 2600), _r.uniform(90, 560), _r.uniform(0.5, 1.5)) for _ in range(11)]
@@ -36,8 +36,8 @@ NAMI = [(_r.uniform(0, 2200), _r.uniform(0.02, 1.0), _r.uniform(40, 150)) for _ 
 def kumo(im, x, y, s, col):
     for dx, dy, r in ((0, 0, 40), (62, -16, 54), (130, -4, 44), (188, 8, 30), (-54, 8, 28)): cv2.circle(im, (int(x + dx * s), int(y + dy * s)), int(r * s), col, -1, cv2.LINE_AA)
     cv2.ellipse(im, (int(x + 66 * s), int(y + 22 * s)), (int(150 * s), int(24 * s)), 0, 0, 360, col, -1, cv2.LINE_AA)
-def umi(t):
-    ph = phase(t); top, bot, lv = iro(ph); dw = 0.5 + 0.5 * math.cos(2 * math.pi * ph); nw = max(0.0, math.cos(2 * math.pi * (ph - 0.5)))
+def umi(t, ph=None):
+    ph = phase(t) if ph is None else ph; top, bot, lv = iro(ph); dw = 0.5 + 0.5 * math.cos(2 * math.pi * ph); nw = max(0.0, math.cos(2 * math.pi * (ph - 0.5)))
     stop, sbot = bot * 0.55 + np.array((150, 96, 40), np.float32) * 0.45 * (0.35 + 0.65 * dw), top * 0.4 + np.array((90, 50, 20), np.float32) * 0.5 * (0.3 + 0.7 * dw)
     g1 = np.linspace(0, 1, HZ, dtype=np.float32)[:, None]; g2 = np.linspace(0, 1, H - HZ, dtype=np.float32)[:, None]
     col = np.vstack([top * (1 - g1) + bot * g1, stop * (1 - g2) + sbot * g2]).astype(np.uint8); im = np.repeat(col[:, None, :], W, axis=1)
@@ -77,8 +77,29 @@ def chizu(im, t):
     cv2.rectangle(lay, (x0 - 7, y0 - 7), (x0 + mw + 7, y0 + mh + 7), (250, 246, 240), -1, cv2.LINE_AA); lay[y0:y0 + mh, x0:x0 + mw] = m
     return cv2.addWeighted(im, 1 - a, lay, a, 0)
 RIKU = [(i * 60, 20 + 26 * math.sin(i * 0.7) + 14 * math.sin(i * 1.9)) for i in range(40)]
+# ---- 牧草地 → 海岸 → 海（作り手・12月22日（夜）「飛び立ったあといきなり海だけど、今までの景色から海岸、そして海に至るみたいな感じにして」）----
+#   飛び立った鳥を追ってカメラが上がると、下は夕方の牧草地（畑の区切り・林・遠くの丘）。鳥は左へ飛ぶので、陸は右へ流れていき、砂浜と波打ちぎわが左から入ってきて、海だけになる
+T_RIKU = 3.0                                                        # 陸が見えている長さ（T_UMI から）
+_rr = np.random.RandomState(9); HATAKE = [(_rr.uniform(0, 4200), _rr.uniform(0.05, 1.0), _rr.uniform(120, 420), _rr.randint(0, 3)) for _ in range(46)]; HAYASHI = [(_rr.uniform(0, 4200), _rr.uniform(0.0, 0.5), _rr.uniform(0.7, 1.5)) for _ in range(30)]
+def riku(im, t, lv):
+    u = t - T_UMI
+    if u >= T_RIKU + 0.6: return im
+    e = smooth(seg(u, 0.5, T_RIKU)); xe = -700 + (W + 1500) * e; sc = 1500 * u                 # 海岸線の位置（左から入って右へ抜ける）／陸の流れ
+    tint = np.clip(lv, 0, 1.2); C = lambda c: tuple(int(v) for v in np.clip(np.array(c, np.float32) * tint, 0, 255))
+    def kishi(y): return xe + (y - HZ) * 1.1                                                    # 海岸線は手前ほど右へ（上から見下ろした斜めの線）
+    lay = im.copy()
+    cv2.fillPoly(lay, [np.array([(kishi(HZ), HZ), (W + 10, HZ), (W + 10, H), (kishi(H), H)], np.int32)], C((84, 150, 112)), cv2.LINE_AA)        # 牧草地
+    for x, yf, ln, kind in HATAKE:                                                              # 畑・牧草地の区切り（手前ほど大きく速い）
+        y = HZ + 10 + yf * yf * (H - HZ - 30); xx = (x + sc * (0.25 + 0.75 * yf)) % 4200 - 600; hh = 10 + 46 * yf; c = ((70, 136, 100), (98, 166, 128), (86, 142, 150))[kind]
+        if xx > kishi(y) + 60: cv2.fillPoly(lay, [np.array([(xx, y), (xx + ln * (0.4 + yf), y), (xx + ln * (0.4 + yf) + hh * 1.1, y + hh), (xx + hh * 1.1, y + hh)], np.int32)], C(c), cv2.LINE_AA)
+    cv2.fillPoly(lay, [np.array([(kishi(HZ) - 26, HZ), (kishi(HZ) + 8, HZ), (kishi(H) + 60, H), (kishi(H) - 150, H)], np.int32)], C((176, 214, 232)), cv2.LINE_AA)   # 砂浜
+    cv2.fillPoly(lay, [np.array([(kishi(HZ) - 34, HZ), (kishi(HZ) - 26, HZ), (kishi(H) - 150, H), (kishi(H) - 200 - 26 * math.sin(t * 3), H)], np.int32)], C((244, 246, 240)), cv2.LINE_AA)   # 波打ちぎわ
+    for x, yf, s_ in HAYASHI:                                                                   # 林と遠くの丘（水平線のあたり）
+        y = HZ + 4 + yf * 60; xx = (x + sc * (0.2 + 0.3 * yf)) % 4200 - 600
+        if xx > kishi(y) + 40: cv2.ellipse(lay, (int(xx), int(y)), (int(70 * s_), int(20 * s_ + 14 * yf)), 0, 180, 360, C((60, 104, 74)), -1, cv2.LINE_AA)
+    return lay
 def umi_frame(t):
-    im, lv, col = umi(t)
+    im, lv, col = umi(t); im = riku(im, t, lv)
     if t >= T_OYA:                                                  # 水平線に陸が現れる（左から）
         xr = (W + 300) * smooth(seg(t, T_OYA + 0.1, T_WET + 0.3)) - 150; c = tuple(int(v) for v in np.clip(col[HZ - 1].astype(np.float32) * 0.45 + np.array((60, 84, 50), np.float32) * 0.5, 0, 255))
         pts = [(x + xr - 2340, HZ - hh * min(1.0, (2340 - x) / 500.0)) for x, hh in RIKU]; cv2.fillPoly(im, [np.array([(pts[0][0], HZ)] + pts + [(pts[-1][0], HZ)], np.int32)], c, cv2.LINE_AA)
@@ -132,30 +153,48 @@ def _hito(im, cx, cy, ang, h, ph, col=(236, 240, 244)):
     cv2.line(im, P(0, -h * 0.45), P(0, -h * 0.78), col, int(th * 1.5), cv2.LINE_AA)                                          # 体
     for sg in (1, -1): cv2.line(im, P(0, -h * 0.72), P(-sg * sw * h * 0.17, -h * 0.42), col, max(th - 2, 2), cv2.LINE_AA)    # 腕
     cv2.circle(im, P(0, -h * 0.9), int(h * 0.11), col, -1, cv2.LINE_AA)
-_GL = np.zeros((2 * GR + 4, 2 * GR + 4, 3), np.uint8); _GA = np.zeros((2 * GR + 4, 2 * GR + 4), np.uint8); cv2.circle(_GA, (GR + 2, GR + 2), GR, 255, -1, cv2.LINE_AA); _GL[:] = (176, 128, 70)
-for ex, ey, ea, eb, er in ((-70, -60, 90, 60, 20), (60, 40, 70, 95, -15), (-110, 90, 50, 40, 40), (120, -110, 60, 35, 10), (10, 150, 80, 30, 0)): cv2.ellipse(_GL, (GR + 2 + ex, GR + 2 + ey), (ea, eb), er, 0, 360, (104, 160, 110), -1, cv2.LINE_AA)
+# 地球の絵（作り手・12月22日（夜）「たとえの地球が雑。多分claudeがつくってるでしょ」→ 丸にだ円をのせただけの絵をやめ、地図と同じ Natural Earth の陸の形を球にはりつける。まん中は 東経140度・北緯5度：日本からオーストラリアまでが見える向き）
+def _chikyu():
+    PDg = 6.0; A_ = S8.CE_.make(-180.0, 180.0, -84.0, 84.0, PDg); n = 2 * GR + 4; yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); X = (xx - GR - 2) / GR; Y = -(yy - GR - 2) / GR; r2 = X * X + Y * Y; ins = r2 <= 1.0
+    Z = np.sqrt(np.clip(1 - r2, 0, 1)); la0, lo0 = math.radians(5.0), math.radians(140.0)
+    lat = np.arcsin(np.clip(Y * math.cos(la0) + Z * math.sin(la0), -1, 1)); lon = lo0 + np.arctan2(X, Z * math.cos(la0) - Y * math.sin(la0)); lon = (np.degrees(lon) + 180) % 360 - 180; lat = np.degrees(lat)
+    mx = ((lon + 180) * PDg * S8.KX).astype(np.float32); my = ((84 - np.clip(lat, -83.9, 83.9)) * PDg).astype(np.float32); g = cv2.remap(A_, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
+    sh = (0.62 + 0.38 * Z) * (1 + 0.16 * np.clip(-X * 0.5 + Y * 0.6, -1, 1)); g = np.clip(g * sh[..., None] + 10, 0, 255).astype(np.uint8)        # 丸み：ふちが暗く、左上が明るい
+    al = cv2.GaussianBlur((ins * 255).astype(np.uint8), (0, 0), 1.0)
+    def pr(lo, la):
+        la_, lo_ = math.radians(la), math.radians(lo) - lo0; x = math.cos(la_) * math.sin(lo_); y = math.cos(la0) * math.sin(la_) - math.sin(la0) * math.cos(la_) * math.cos(lo_); return (GR + 2 + x * GR, GR + 2 - y * GR)
+    return g, al, pr
+_GL, _GA, _GP = _chikyu(); _MICHI = [_GP(lo, la) for lo, la in ((141.7, 42.7), (143.5, 32), (145.5, 20), (147, 8), (147.2, -6))]
+from PIL import Image, ImageDraw, ImageFont
+import subprocess as _sp
+_fn = ImageFont.truetype(_sp.run(['fc-match', '-f', '%{file}', 'Poppins:bold'], capture_output=True, text=True).stdout.strip(), 84); _ti = Image.new('L', (520, 120), 0); ImageDraw.Draw(_ti).text((260, 60), '5800 km', font=_fn, fill=255, anchor='mm'); KM5800 = np.asarray(_ti, np.float32) / 255
 def tatoe(im, t):
     a = smooth(seg(t, T_A0, T_A0 + 0.4)) * (1 - smooth(seg(t, T_A1 - 0.35, T_A1)))
     if a <= 0: return im
     ox = int((1 - a) * 980); lay = im.copy(); x0, y0, x1, y1 = 1000 + ox, 50, 1880 + ox, 950
     cv2.rectangle(lay, (x0 + 30, y0), (x1 - 30, y1), (44, 30, 34), -1); cv2.rectangle(lay, (x0, y0 + 30), (x1, y1 - 30), (44, 30, 34), -1)
     for px, py in ((x0 + 30, y0 + 30), (x1 - 30, y0 + 30), (x0 + 30, y1 - 30), (x1 - 30, y1 - 30)): cv2.circle(lay, (px, py), 30, (44, 30, 34), -1, cv2.LINE_AA)
-    cx, cy = GC[0] + ox, GC[1]; g = smooth(seg(t, T_A0 + 0.5, T_A1 - 0.6)) * 0.82
+    cx, cy = GC[0] + ox, GC[1] + 70; g = smooth(seg(t, M['地球を'] - 1.3, T_A1 - 0.6)) * 0.82; gm = smooth(seg(t, T_A0 + 0.45, T_A0 + 1.3))    # 先に鳥の道すじ（5800 km）→ 次に人が歩く
     if 0 <= cx - GR - 2 and cx + GR + 2 <= W:
         roi = lay[cy - GR - 2:cy + GR + 2, cx - GR - 2:cx + GR + 2]; m = _GA[..., None].astype(np.float32) / 255; roi[:] = (roi * (1 - m) + _GL * m).astype(np.uint8)
+        if gm > 0:                                                                      # 鳥が飛んだ道すじ（日本 → パプアニューギニア）と「5800 km」
+            n = max(int(gm * 40), 1); pts = np.array([(cx - GR - 2 + x, cy - GR - 2 + y) for x, y in [(_MICHI[0][0] + (_MICHI[-1][0] - _MICHI[0][0]) * i / 40, np.interp(i / 40, np.linspace(0, 1, len(_MICHI)), [p[1] for p in _MICHI])) for i in range(n + 1)]], np.int32)
+            cv2.polylines(lay, [pts], False, (255, 255, 255), 11, cv2.LINE_AA); cv2.polylines(lay, [pts], False, (80, 92, 226), 6, cv2.LINE_AA); cv2.circle(lay, tuple(pts[-1]), 10, (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(lay, tuple(pts[-1]), 6, (95, 80, 210), -1, cv2.LINE_AA)
+            ka = smooth(seg(gm, 0.5, 1.0)); ty, tx = 78, cx - 260
+            if ka > 0 and 0 <= tx and tx + 520 <= W: roi = lay[ty:ty + 120, tx:tx + 520]; m = (KM5800 * ka)[..., None]; roi[:] = (roi * (1 - m) + np.array((214, 240, 250), np.float32) * m).astype(np.uint8)
         if g > 0: cv2.ellipse(lay, (cx, cy), (GR + 16, GR + 16), -90, 0, 360 * g, (80, 170, 255), 9, cv2.LINE_AA)                # 歩いた所（上から時計回り）
         cv2.ellipse(lay, (cx, cy), (GR + 16, GR + 16), -90, 360 * g, 360, (110, 96, 104), 3, cv2.LINE_AA)                        # 残り
-        th = -math.pi / 2 + 2 * math.pi * g; _hito(lay, cx + (GR + 22) * math.cos(th), cy + (GR + 22) * math.sin(th), th + math.pi / 2, 78, g * 30)
+        th = -math.pi / 2 + 2 * math.pi * g; _hito(lay, cx + (GR + 22) * math.cos(th), cy + (GR + 22) * math.sin(th), th + math.pi / 2, 112, g * 30)
     return cv2.addWeighted(im, 1 - 0.96 * a, lay, 0.96 * a, 0) if a < 1 else cv2.addWeighted(im, 0.04, lay, 0.96, 0)
 def frame(t):
     if T_A0 <= t < T_A1: return tatoe(umi_frame(t), t)
     if t < T_UMI + 0.4:
         fr = D.kusa(D.T_END + t, tobu=t - T_TOBU if t > T_TOBU - 0.3 else None)
-        if t >= T_UMI: k = smooth(seg(t, T_UMI, T_UMI + 0.4)); fr = cv2.addWeighted(fr, 1 - k, umi_frame(t), k, 0)
+        if t >= T_UMI: fr = TS.tate(fr, umi_frame(t), smooth(seg(t, T_UMI, T_UMI + 0.4)), ue=True)   # 飛び立った鳥を追って、カメラが上がる（下に牧草地が広がる）
         return fr
     if t < T_WET: return umi_frame(t)
-    k = smooth(seg(t, T_WET, T_WET + 0.4))
-    return shicchi(t) if k >= 1 else cv2.addWeighted(umi_frame(t), 1 - k, shicchi(t), k, 0)
+    k = smooth(seg(t, T_WET, T_WET + 0.45))
+    return shicchi(t) if k >= 1 else TS.tate(umi_frame(t), shicchi(t), k, ue=False)                   # 降りていく鳥を追って、カメラが湿地へ下がる
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj14_v.mp4'
     encode(frame, int(T_END * FPS), out); print(out, T_END, LEAD)

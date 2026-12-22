@@ -81,18 +81,18 @@ if __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[1] not in ('okuru',
 import os, subprocess
 KDIR = '/home/claude/notion-daily/roadmap/apps/seisakushitsu/videos/pine6tf8zd9yt/kakunin/'
 def okuru(src='/home/claude/out/jo_tooshi_bangou'):
-    os.makedirs(KDIR, exist_ok=True); subprocess.run(['git', '-C', KDIR, 'pull', '-q', '--rebase'], check=False)
+    os.makedirs(KDIR, exist_ok=True); subprocess.run(['git', '-C', KDIR, 'pull', '-q', '--rebase', '--autostash'], check=False)
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', src + '.mp4', '-vf', 'scale=960:540', '-c:v', 'libx264', '-preset', 'slow', '-crf', '29', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', KDIR + 'tooshi.mp4'], check=True)
     ver = time.strftime('%m/%d %H:%M', time.gmtime(time.time() + 9 * 3600)); n = os.path.getsize(KDIR + 'tooshi.mp4'); assert n < 95e6, n
     json.dump({'ver': ver, 'bytes': n, 'scenes': json.load(open(src + '.json'))}, open(KDIR + 'tooshi.json', 'w'), ensure_ascii=False)
     for k in range(6):
         subprocess.run(['git', '-C', KDIR, 'add', 'tooshi.mp4', 'tooshi.json'], check=True); subprocess.run(['git', '-C', KDIR, 'commit', '-qm', '制作室: 確かめる画面の通し ' + ver], check=False)
-        subprocess.run(['git', '-C', KDIR, 'pull', '-q', '--rebase'], check=False)
+        subprocess.run(['git', '-C', KDIR, 'pull', '-q', '--rebase', '--autostash'], check=False)
         if subprocess.run(['git', '-C', KDIR, 'push', '-q'], check=False).returncode == 0: break
         time.sleep(6)
     print('okuru', ver, round(n / 1e6, 1), 'MB')
 def yomu():
-    subprocess.run(['git', '-C', KDIR, 'pull', '-q', '--rebase'], check=False); p = KDIR + 'memo.json'
+    subprocess.run(['git', '-C', KDIR, 'pull', '-q', '--rebase', '--autostash'], check=False); p = KDIR + 'memo.json'
     if not os.path.exists(p): print('メモはまだありません'); return
     d = json.load(open(p)); v = json.load(open(KDIR + 'tooshi.json'))['ver']; print('メモの版', d['ver'], '／今の通し', v, '／', d['updatedAt'])
     for n in d['notes']: print(n['tag'], n['m'])
