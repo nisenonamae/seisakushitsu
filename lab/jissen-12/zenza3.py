@@ -20,7 +20,8 @@ M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.3 
 def seg(t, a, b): return min(max((t - a) / (b - a), 0.0), 1.0)
 def smooth(u): return u * u * u * (u * (6 * u - 15) + 10)
 
-ROOM, ROOM_A = keyG(load(AI + 'zenza_heya2.png')); IH, IW = ROOM.shape[:2]; FULL = W / IW
+# 作り手・12月22日「シンプルに。今はごちゃごちゃ」→ 幻灯機を1色の影の形に・ほこりの点なし（heya2 が前の絵）
+ROOM, ROOM_A = keyG(load(AI + 'zenza_heya3.png')); IH, IW = ROOM.shape[:2]; FULL = W / IW
 SOTO = load(AI + 'zenza_soto.png')
 _bs = load(AI + 'tsubame_ushiro.png'); FL = cells(_bs, cols=4, rows=2); BC = (_bs.shape[1] / 4, _bs.shape[0] / 2)   # 後ろから見た羽ばたき8コマ
 CIR = (1366, 380, 233); LENS = (846, 540); WINC = (225, 311); PANE = (335, 166)
@@ -73,6 +74,7 @@ GLOW = (np.hypot(_xx - 170, _yy - 640) < 150).astype(np.float32)[..., None] * 0.
 _b, _g2, _r = [ROOM[..., i].astype(int) for i in range(3)]
 HOLES = (((_r > 215) & (_g2 > 140) & (_b < 120) & (_xx > 380) & (_xx < 700) & (_yy > 440) & (_yy < 640)).astype(np.float32))[..., None]
 rng = np.random.RandomState(4); DU = [(rng.uniform(0, 1), rng.uniform(-1, 1), rng.uniform(1.3, 3.0), rng.uniform(0, 6.28)) for _ in range(50)]
+HOKORI = False   # 光の中のほこりの点（シンプルにするため消した）
 def ambient(fr, t):
     sway = 11 * math.sin(t * 4.1) + 6 * math.sin(t * 7.3 + 1.3) + 3 * math.sin(t * 12.7 + 0.5); st = 1 + 0.13 * math.sin(t * 5.9 + 0.8) + 0.06 * math.sin(t * 10.3)
     mx = _fx - sway * _fw - FX0; my = FBASE - (FBASE - _fy) / st - FY0
@@ -85,7 +87,7 @@ def ambient(fr, t):
     fr += GLOW * np.array((16, 34, 52), np.float32) * (0.55 + 0.25 * fl)
     fr += HOLES * np.array((30, 40, 8), np.float32) * (0.6 * math.sin(t * 6.1) + 0.4 * math.sin(t * 10.7))
     on = seg(t, T_ON, T_ON + 0.4)
-    if on > 0:
+    if on > 0 and HOKORI:
         lay = np.zeros((IH, IW), np.float32)
         for u0, s, r, ph in DU:
             u = (u0 + 0.04 * t) % 1; x = LENS[0] + 15 + (CIR[0] - CIR[2] - LENS[0]) * u; half = 45 + (CIR[2] - 45) * u

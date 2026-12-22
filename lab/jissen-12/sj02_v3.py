@@ -85,7 +85,7 @@ X_STOP = 1120
 # 止まり方（作り手・2026-12-16「歩いてるところから止まるのがいきなりですごい不自然」）
 #   歩き（一定の速さ）→ T_A から「止まる中割り」8コマ：前半4コマ（歩幅が小さくなる・足をそろえる）のあいだに速さが 0 へ、
 #   後半4コマ（沈む→起きる→見上げる）はその場で。そのあと立ち姿のシートへ
-T_HALT = M2['南の国へ'] - 0.35; DEC = 0.55; T_A = T_HALT - DEC; SETTLE = 0.5; T_STOP = T_HALT + SETTLE
+T_HALT = M2['南の国に'] - 0.35; DEC = 0.55; T_A = T_HALT - DEC; SETTLE = 0.5; T_STOP = T_HALT + SETTLE
 X_A = X_STOP + SPEEDW * DEC / 2
 STOPS = cells(load(AI + 'sj02_kid_tomaru.png'), cols=4, rows=2)
 def kid_x(t):
@@ -114,7 +114,7 @@ def kid(fr, t, vwx, vwy, Zw):
         seq(STOPS, min(f, 7.0))
     else:
         # 立ち姿のシートは 6コマめまで（7・8コマめは目と口が見えるので使わない。作り手「見えないままでいい」）
-        up = smooth(seg(t, M2['南の国へ'] + 0.2, M2['南の国へ'] + 0.85))                  # 腕を上げて指さす（1→6コマめ）
+        up = smooth(seg(t, M2['南の国に'] + 0.2, M2['南の国に'] + 0.85))                  # 腕を上げて指さす（1→6コマめ）
         dn = smooth(seg(t, M2['答える'] + 0.5, M2['答える'] + 1.1))                      # 腕を下ろす
         seq(STAND, 5 * up * (1 - dn), n=6)
 def outside(t):
@@ -159,7 +159,7 @@ MSC = 1.75 * HR / MANS[0][0].shape[0]; MCELL = (1536 / 3, 1024 / 2)
 def inside(t):
     vx, vy, Z = cam_in(t)
     fr = wp_far(SOTO, vx, vy, Z); snow_out(fr, t)
-    rise = smooth(seg(t, M2['方法が'] - 0.2, M2['方法が'] + 0.7))            # 穴の下からゆっくりのぞきこむ
+    rise = smooth(seg(t, M2['できなかった'] - 0.2, M2['できなかった'] + 0.7))            # 穴の下からゆっくりのぞきこむ
     tl = smooth(seg(t, M2['これは'] - 0.15, M2['これは'] + 0.85))           # 首をかしげて、あごに手
     f = tl * 5; i = int(math.floor(f)); fr_ = f - i; j = min(i + 1, 5)
     bob = 4 * math.sin(t * 2.0) + 2 * math.sin(t * 3.3)
