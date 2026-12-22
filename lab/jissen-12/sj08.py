@@ -18,7 +18,7 @@ from zenza3 import seg, smooth
 from scipy.interpolate import PchipInterpolator as _P
 W, H, FPS = 1920, 1080, 30
 N = json.load(open('/tmp/narr_vv/sj08_yukkuri.json'))['all']; LEAD = 0.4
-GAP = 1.3                                                              # 腱の図を見せるぶん、「ヨーロッパの」の前に語りの間を足す（画面は動いている）
+GAP = 0.0   # 作り手・12月22日「作りで の後の間をなくして」（前は 1.3）                                                             # 腱の図を見せるぶん、「ヨーロッパの」の前に語りの間を足す（画面は動いている）
 M = {w: LEAD + v + (GAP if v >= N['marks']['ヨーロッパの'] else 0) for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + GAP + 0.35
 def _gapwav():
     import soundfile as sf
@@ -84,7 +84,8 @@ DE = (11.2, 53.9)                                                      # 鳥が�
 UP = (31.4, 6.5)                                                       # ナイル川の上流のあたり（要確認：元の資料は「中央アフリカ」「ナイル上流」くらいの言い方）
 PX0, PY0, PW, PH = 800, 60, 1060, 960                                  # 地図の窓
 _pm = np.zeros((PH, PW), np.float32); cv2.rectangle(_pm, (30, 30), (PW - 30, PH - 30), 1.0, -1); _pm = cv2.GaussianBlur(cv2.dilate(_pm, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (57, 57))), (0, 0), 1.2)[..., None]   # 角の丸い窓
-TM0 = M['ヨーロッパの'] - 0.55; TA_ = M['アフリカの'] - 0.25; TN0 = M['ナイル川'] - 0.1; TN1 = M['上流'] + 0.55
+TM0 = M['ヨーロッパの'] - 0.15;   # 間をなくしたので（12月22日）、腱の図は「作りで」まで見せて、地図は「ヨーロッパの」の頭で出す。前は -0.55
+TA_ = M['アフリカの'] - 0.25; TN0 = M['ナイル川'] - 0.1; TN1 = M['上流'] + 0.55
 MC = [(TM0, 16, 47, 19.0), (TA_, 16, 46, 19.0), (TN0 + 0.2, 22, 15, 16.5), (T_END + 1, 23, 14, 16.8)]
 _mt = [k[0] for k in MC]; _mc = [_P(_mt, [k[i] for k in MC]) for i in (1, 2, 3)]
 def mapview(t):
@@ -112,7 +113,7 @@ def mapview(t):
     return im, P
 # ---- 槍 ----
 YL = MO.YL; YH = MO.YARI[0].shape[0]
-SC = [(-0.5, 150, 2.4, 0.5), (M['動物の腱'] - 0.1, 170, 2.5, 0.5), (M['くくり付けた'] + 0.5, 330, 2.9, 0.5), (TM0, 380, 2.6, 0.5)]   # 大写し：槍の上の位置（穂先から px）・倍率
+SC = [(-0.5, 150, 2.4, 0.5), (M['動物の腱'] - 0.1, 170, 2.5, 0.5), (M['くくり付けた'] + 0.25, 330, 2.9, 0.5), (TM0, 380, 2.6, 0.5)]   # 大写し：槍の上の位置（穂先から px）・倍率
 _st = [k[0] for k in SC]; _sx = _P(_st, [k[1] for k in SC]); _sz = _P(_st, [k[2] for k in SC])
 TIPP = (748.0, 585.0); SP_S = 0.54                                     # 地図の横に置いたときの、穂先の位置と大きさ（穂先を支点に向きを変える）
 def spear_pose(t, P):
@@ -139,7 +140,7 @@ _ys, _xs = np.where(np.maximum(_a1, _a2) > 0.3); _bx0, _by0, _bx1, _by1 = _xs.mi
 ANT = (_o1[_by0:_by1, _bx0:_bx1].copy(), _a1[_by0:_by1, _bx0:_bx1].copy()); KAI = (_o2[_by0:_by1, _bx0:_bx1].copy(), _a2[_by0:_by1, _bx0:_bx1].copy())
 _red = (KAI[0][..., 2] > 200) & (KAI[0][..., 1] < 110) & (KAI[0][..., 0] < 110) & (KAI[1] > 0.7); _ry, _rx = np.where(_red); KEN = (float(_rx.mean()), float(_ry.mean()))
 REDM = cv2.dilate(_red.astype(np.uint8) * 255, np.ones((5, 5), np.uint8))
-_ah, _aw = ANT[1].shape; T_I0 = M['動物の腱'] - 0.3; T_AN = T_I0 + 0.95; T_MK = T_AN + 0.6; T_I1 = M['ヨーロッパの'] - 1.05
+_ah, _aw = ANT[1].shape; T_I0 = M['動物の腱'] - 0.3; T_AN = T_I0 + 0.7; T_MK = T_AN + 0.45; T_I1 = M['ヨーロッパの'] - 0.2
 PAGE = np.array((206, 233, 244), np.uint8)
 def mado(fr, t, bind, z=2.5):
     e = smooth(seg(t, T_I0, T_I0 + 0.4)) * (1 - smooth(seg(t, T_I1, T_I1 + 0.35)))

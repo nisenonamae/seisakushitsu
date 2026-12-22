@@ -23,7 +23,7 @@ def _dan(path):
 SP = _dan(D.AI + 'sj15_sori.png'); assert len(SP) == 8, len(SP)
 TATSU, ARUKU, TSUTSUKU, TOBU = SP[0], SP[1:3], SP[3], SP[4:8]; FT = [D.TR.ashi(x) for x in SP[:4]]; HB = [D.TR.hashi(x) for x in TOBU]; HORD = [0, 1, 2, 3, 2, 1]
 HG = cv2.resize(cv2.imread(D.AI + 'sj15_higata.png'), (W, H), interpolation=cv2.INTER_CUBIC)
-T_PAN, T_YORI, T_TATSU = M['目をやると'] - 0.2, M['バトン'] - 0.15, M['3月'] + 0.25
+T_PAN, T_YORI, T_TATSU = 0.75, M['バトン'] - 0.15, M['3月'] + 0.25
 _r = np.random.RandomState(8)
 MURE = sorted([(_r.uniform(120, 1850), y, _r.uniform(0, 6.28), _r.choice([0, 0, 1, 2]), _r.uniform(0, 0.9)) for y in np.linspace(640, 1010, 17)], key=lambda b: b[1])
 HERO = (1010.0, 930.0)
@@ -48,14 +48,22 @@ def higata(t, yori=False):
     tori(im, hx, hy, hs, t, 0.4, 0 if t < T_TATSU - 0.6 else 1, t - T_TATSU - 1.0)      # 主役：歩いて、つついて、顔を上げて、飛び立つ
     return im
 def frame(t):
-    if t < T_PAN + 0.6:                                                                  # 湿地のオオジシギが海のほうを見る → 画面が右へ流れて干潟へ
-        fr = E.WET.copy(); k = 0 if t < T_PAN - 0.5 else 1
-        sp = E.TATSU[k]; sp = (sp[0][:, ::-1], sp[1][:, ::-1]) if k == 0 else sp; ax = sp[0].shape[1] - E.TA_[k][0] if k == 0 else E.TA_[k][0]
-        sp2 = E.TATSU[0]; put(fr, (sp2[0][:, ::-1], sp2[1][:, ::-1]) if k else sp2, E.LAND[0] - 150, E.LAND[1], E.SW, anchor=((sp2[0].shape[1] - E.TA_[0][0]) if k else E.TA_[0][0], E.TA_[0][1]))
+    # 作り手・12月22日（夜）「海の方に目を向けると…じゃない。この鳥がさらに動いた先に次の鳥がいるかんじに」→ 湿地のオオジシギが飛び立ち、左へ低く飛ぶ。画面がそれを追うと、干潟と群れが見えてくる。オオジシギはそのまま奥へ
+    #   （歩かせる案は、1画面ぶん進むのに足が1秒18回まわる計算になるのでやめた）。語り「この鳥が飛んでいく先、潮の引いた干潟には…」（こちらの案）
+    PAN = 1.3
+    if t < T_PAN + PAN + 0.7:
+        fr = E.WET.copy(); x0, y0 = E.LAND[0] - 150, E.LAND[1]; T0 = 0.25; lv = np.array((0.95, 0.97, 1.0), np.float32)
         if t >= T_PAN:
-            v = smooth(seg(t, T_PAN, T_PAN + 0.6)); dx = int(W * v); out = np.empty_like(fr); h2 = higata(t)
-            if dx < W: out[:, :W - dx] = fr[:, dx:]
-            out[:, W - dx:] = h2[:, :dx]; fr = out
+            v = smooth(seg(t, T_PAN, T_PAN + PAN)); dx = int(W * v); out = np.empty_like(fr); h2 = higata(t)
+            if dx < W: out[:, dx:] = fr[:, :W - dx]
+            out[:, :dx] = h2[:, W - dx:]; fr = out
+            if v >= 1 and t >= T_PAN + PAN + 0.55: return higata(t, yori=False)
+        if t < T0: put(fr, E.TATSU[0], x0, y0, E.SW, anchor=E.TA_[0])
+        elif t < T0 + 0.22: put(fr, E.TATSU[3], x0, y0, E.SW, anchor=E.TA_[3])                 # かがむ
+        else:
+            u = t - T0 - 0.22; far = smooth(seg(t, T_PAN + 0.5, T_PAN + PAN + 0.5))               # 画面の中では左上へ。干潟に入ったら、奥へ小さくなっていく
+            bx = x0 - 150 - 260 * (1 - math.exp(-u * 2.2)) - 500 * far; by = y0 - 215 - 250 * (1 - math.exp(-u * 3.0)) + 60 * far
+            E.tobu(fr, t, bx, by, E.SW * (1 - 0.62 * far), lv, hz=8.0 - 2.0 * seg(u, 0, 0.8), rot=18 - 14 * seg(u, 0, 0.8))
         return fr
     return higata(t, yori=(T_YORI <= t < T_TATSU - 0.2))
 if __name__ == '__main__':

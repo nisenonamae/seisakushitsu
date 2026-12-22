@@ -43,7 +43,7 @@ _wd = np.zeros((IH, IW), bool); _wd[370:490, 725:852] = True; _mm = _mm | (_wd &
 LM = cv2.GaussianBlur(_mm.astype(np.float32), (0, 0), 1.2)[..., None]
 OFF = _f * (1 - LM) + WALL * LM
 _lz = np.zeros((IH, IW), np.float32); cv2.ellipse(_lz, (828, 540), (24, 50), 0, 0, 360, 1.0, -1); _lz = cv2.GaussianBlur(_lz, (0, 0), 2)[..., None]
-OFF = OFF * (1 - 0.22 * _lz)
+OFF = OFF * (1 - 0.0 * _lz)   # レンズの暗がりはやめた（映写機の形を変えたので。12月22日）
 ON = _im.astype(np.float32)
 # 影絵（湖の底のツバメ）：前の絵の光の輪から切り出して、大きい輪に合わせる
 _g = load(AI + 'zenza_gentou.png'); _k = CIR[2] / 152

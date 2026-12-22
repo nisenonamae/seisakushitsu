@@ -59,6 +59,23 @@ T_TOBU = M['舞い上がる'] - 0.1; T_KAG = T_TOBU - 0.35; T_SORA = T_TOBU + 0.
 T_DV, T_PULL, T_MODORU = M['急降下'] - 0.2, M['鳴らします'] - 0.1, M['夏のあいだ'] - 0.1; T_HINA, T_NATSU = M['ひなは'] - 0.25, M['その夏'] - 0.15; T_MESU = M['その音を'] - 0.2
 T_KUSA = M['草の中に'] - 0.25; T_FIND, T_CAN = M['重さは'] - 0.3, M['缶コーヒー'] - 0.1
 POSE = [(T_CU, 0), (M['電柱の'] + 0.5, 1), (M['物差し'] + 0.55, 0), (M['止まって'] + 0.2, 2), (M['オオジシギ'] - 0.05, 0), (M['オオジシギ'] + 0.45, 2), (M['この鳥は'] - 0.2, 0), (M['この鳥は'] + 0.7, 2), (M['なわばり'] + 0.1, 0), (M['なわばり'] + 0.9, 1), (M['なわばり'] + 1.7, 2), (T_KAG - 0.4, 0), (T_KAG, 3)]   # なわばりの話のあいだ、鳴いて、見回す   # 首を振る・鳴く・かがむ
+# 作り手・12月22日（夜）「ちょっとした細かい動きがちょっと粗い。鳥の普段の身体の動かし方を調べて、自然な動きに」
+#   鳥は頭をゆっくり動かさない：ぴたっと止まっている → 一瞬（0.07秒ほど）で向きを変える → また止まる、のくり返し。体はほとんど動かない。ときどき羽をふくらませて、ぶるっとふるわせる。
+#   前は体ごとゆっくりゆれていた（＝浮いて見える）。立つ姿の絵から頭（とくちばし）を切り分け、首の付け根を中心に頭だけを回す。体のゆれはやめた
+def _atama_bunri():
+    o, a_ = TATSU[0][:2]; hh, ww = a_.shape; hm = np.zeros((hh, ww), np.float32); cv2.ellipse(hm, (128, 34), (52, 38), 0, 0, 360, 1.0, -1, cv2.LINE_AA); hm[26:70, :112] = 1.0; hm = cv2.GaussianBlur(hm, (0, 0), 1.5)
+    core = np.zeros((hh, ww), np.float32); cv2.circle(core, (152, 54), 30, 1.0, -1, cv2.LINE_AA); core = cv2.GaussianBlur(core, (0, 0), 4)
+    base_a = a_ * (1 - hm * (1 - core)); out = {}
+    for ang in range(-10, 11, 2):
+        Rm = cv2.getRotationMatrix2D((150, 54), ang, 1.0); ho = cv2.warpAffine(o, Rm, (ww, hh), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); ha = cv2.warpAffine(a_ * hm, Rm, (ww, hh), flags=cv2.INTER_LINEAR)
+        al = np.maximum(base_a, ha); col = (o * (1 - ha[..., None]) + ho * ha[..., None]).astype(np.uint8); out[ang] = (col, al)
+    return out
+ATAMA = _atama_bunri()
+_rk0 = np.random.RandomState(11); KUBI = [(0.0, 0)]
+while KUBI[-1][0] < 40: KUBI.append((KUBI[-1][0] + _rk0.uniform(0.45, 1.5), int(_rk0.choice([-8, -4, 0, 0, 4, 6, 8]))))
+def kubi(t):                                                                             # その時の頭の角度（度。偶数に丸める）：止まる → 0.07秒で変わる → 止まる
+    i = max(j for j, (tt, _) in enumerate(KUBI) if tt <= t); a0 = KUBI[i - 1][1] if i else 0; a1 = KUBI[i][1]; k = smooth(seg(t, KUBI[i][0], KUBI[i][0] + 0.07)); return int(round((a0 + (a1 - a0) * k) / 2.0)) * 2
+T_BURU = M['オオジシギ'] + 1.0                                                           # 羽をふくらませて、ぶるっとふるわせる（0.45秒）
 ZC = 1.4; _AC = np.float32([[ZC, 0, W * 0.56 - TOP[0] * ZC], [0, ZC, H * 0.44 - TOP[1] * ZC]])
 def denchu(t): return cv2.warpAffine(denchu0(t), _AC, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)   # 鳥がよく見えるように 1.4倍に切り出す
 def denchu0(t):
@@ -66,8 +83,9 @@ def denchu0(t):
     if t < T_TOBU:
         k = [p for tt, p in POSE if tt <= t][-1] if t >= POSE[0][0] else 0; tk = max([tt for tt, p in POSE if tt <= t], default=t)
         sq = 1 - 0.07 * math.exp(-(t - tk) * 14) * math.cos((t - tk) * 30)               # 姿を変えた瞬間に、体が少し沈んで戻る
-        br = 1 + 0.012 * math.sin(t * 5.5); bob = 2.5 * math.sin(t * 2.3)                # 息・体のゆれ
-        sp = TATSU[k]; put(im, sp, TOP[0] + 8, TOP[1] + 2 + bob * 0, SCB, anchor=TA_[k], sx=br, sy=sq * (2 - br), rot=1.2 * math.sin(t * 1.9))
+        br = 1 + 0.006 * math.sin(t * 6.5)                                               # 息（ごく小さく）
+        bu = seg(t, T_BURU, T_BURU + 0.45); fuku = math.sin(math.pi * bu) if 0 < bu < 1 else 0; rr_ = 1.8 * fuku * math.sin(t * 2 * math.pi * 13)   # ふくらんで、細かくふるえる
+        sp = ATAMA[kubi(t)] if k == 0 else TATSU[k]; put(im, sp, TOP[0] + 8, TOP[1] + 2, SCB, anchor=TA_[k], sx=br * (1 + 0.07 * fuku), sy=sq * (2 - br) * (1 + 0.03 * fuku), rot=rr_)
         a = smooth(seg(t, M['物差し'] - 0.15, M['物差し'] + 0.2)) * (1 - seg(t, T_KAG - 0.3, T_KAG))
         if a > 0:                                                                        # 物差し（30センチ＝鳥の長さ）
             x0, y0 = TOP[0] - 112, TOP[1] - 215 - 40 * (1 - a); x1 = x0 + 200; lay = im.copy(); hh = 30
@@ -111,7 +129,11 @@ def sora(t):
             ph = (n - j * 0.5) % 2.0 / 2.0; r = 150 + 240 * ph; lay = im.copy()
             cv2.ellipse(lay, (int(bx + 60), int(by - 75)), (int(r), int(r)), -52, -26, 26, (140, 90, 104), 9, cv2.LINE_AA); im = cv2.addWeighted(im, ph, lay, 1 - ph, 0)
         sh = 5 * math.sin(2 * math.pi * n)                                               # 体が音の脈で震える
-        put(im, OTIRU, bx + sh, by - sh, 0.95, rot=-10 + 2.5 * math.sin(2 * math.pi * n))
+        # 作り手・12月22日（夜）「降下中の姿がこれであってるのか確認し直して。もっとアニメーションを細かく」→ 確かめた：急降下のとき尾羽を広げていて、その尾羽が音を出す（Canon 野鳥写真図鑑の写真と説明・環境省レッドデータブック）。
+        #   つばさの形までは資料に無い（要確認）。動きを細かく：落ちはじめは浅く、だんだん急に／尾羽は脈ごとに細かくふるえて、ぶれて見える／体も脈で押される
+        kaku = -4 - 14 * smooth(dn); vib = math.sin(2 * math.pi * n)
+        for dv, al_ in ((5.0, 0.28), (-5.0, 0.28)): put(im, OTIRU, bx + sh, by - sh, 0.95, rot=kaku + dv * (0.5 + 0.5 * abs(vib)), alpha=al_)   # 尾羽とつばさのぶれ
+        put(im, OTIRU, bx + sh, by - sh, 0.95, rot=kaku + 2.5 * vib)
     else:                                                                                # また上へ：羽ばたいて左上へ抜ける
         p = ((t - T_PULL) * 8.0) % 1.0; k = int(p * 8) % 8; v = smooth(pu)
         put(im, HANE[k], 890 - 700 * pu, 590 + 60 * math.sin(pu * math.pi * 0.5) - 520 * pu * pu, 0.60, anchor=HA[k], rot=-25 + 60 * v)
@@ -158,6 +180,21 @@ def kusa_layer(im, li, cam, t, zure=None, fuchi=False):
     if li < 3 and not fuchi: y0 = int(min(b[1] for b in bl)); cv2.rectangle(im, (0, y0), (W, H), cols[1], -1)
 T_ARUKI0, T_TOMARU = T_KUSA, M['重さは'] - 0.75                                         # カメラが進む時間
 T_GASA, T_DERU = M['重さは'] - 0.7, M['重さは'] - 0.2                                    # 草がゆれる → 鳥が出る
+def _kan():
+    """缶コーヒー（作り手・12月22日（夜）「缶コーヒーがしょぼい。もっと缶コーヒーってかんじに」）：細い缶。上と下に銀のふち・上の面にふたと口・胴は茶色に金の帯とクリーム色の札（豆のしるし）・縦の光。文字は入れない"""
+    K = 4; w, h = 76 * K, 150 * K; im = np.zeros((h, w, 3), np.float32); al = np.zeros((h, w), np.float32); e = 9 * K
+    cv2.rectangle(al, (0, e), (w - 1, h - e), 1.0, -1); cv2.ellipse(al, (w // 2, e), (w // 2 - 1, e), 0, 0, 360, 1.0, -1, cv2.LINE_AA); cv2.ellipse(al, (w // 2, h - e), (w // 2 - 1, e), 0, 0, 360, 1.0, -1, cv2.LINE_AA)
+    im[:] = (38, 54, 92); im[int(h * 0.20):int(h * 0.27)] = (96, 170, 214); im[int(h * 0.80):int(h * 0.84)] = (96, 170, 214)                # 茶色の胴・金の帯
+    cv2.ellipse(im, (w // 2, int(h * 0.54)), (int(w * 0.34), int(h * 0.19)), 0, 0, 360, (206, 230, 244), -1, cv2.LINE_AA)                      # クリーム色の札
+    cv2.ellipse(im, (w // 2, int(h * 0.54)), (int(w * 0.15), int(h * 0.105)), 25, 0, 360, (44, 66, 110), -1, cv2.LINE_AA)                      # コーヒー豆
+    cv2.ellipse(im, (w // 2, int(h * 0.54)), (int(w * 0.05), int(h * 0.10)), 25, 100, 260, (206, 230, 244), 3 * K, cv2.LINE_AA)
+    xs = np.linspace(-1, 1, w, dtype=np.float32); sh = 0.62 + 0.38 * np.sqrt(np.clip(1 - xs * xs, 0, 1)); hl = np.exp(-((xs + 0.42) / 0.16) ** 2) * 0.30   # 丸み：はしが暗く、左寄りに縦の光
+    im = im * sh[None, :, None] + 255 * hl[None, :, None]
+    im[:int(e * 1.9)] = (200, 204, 210); im[h - int(e * 1.3):] = (186, 190, 198)                                                             # 上と下の銀のふち
+    cv2.ellipse(im, (w // 2, e), (w // 2 - 2, e - 1), 0, 0, 360, (226, 228, 232), -1, cv2.LINE_AA); cv2.ellipse(im, (w // 2, e), (w // 2 - 5 * K, e - 3 * K // 2), 0, 0, 360, (170, 174, 182), K, cv2.LINE_AA)   # 上の面
+    cv2.ellipse(im, (w // 2 + 6 * K, e + K), (9 * K, 3 * K), 0, 0, 360, (120, 124, 134), -1, cv2.LINE_AA); cv2.ellipse(im, (w // 2 - 8 * K, e), (6 * K, 2 * K), 0, 0, 360, (150, 154, 162), K, cv2.LINE_AA)       # 飲み口とつまみ
+    im = np.clip(im, 0, 255).astype(np.uint8); return (cv2.resize(im, (76, 150), interpolation=cv2.INTER_AREA), cv2.resize(al, (76, 150), interpolation=cv2.INTER_AREA))
+KAN = _kan()
 def kusa(t, tobu=None):
     g = seg(t, T_ARUKI0, T_TOMARU); cam = CAM1 * (g - 0.5 * g * g) * 2            # 草の中を右へ進む。だんだん遅くなって止まる
     im = _bg[:, int(200 + cam * 0.04):int(200 + cam * 0.04) + W].copy()
@@ -179,11 +216,11 @@ def kusa(t, tobu=None):
         elif w < 1.5: KARADA_SAVE = globals()['KARADA']; globals()['KARADA'] = (TY[0][0], KARADA_SAVE[1]); aruku_tori(im, BIRDX - DIST * wk, FY, 1.25, 1.5 * wk, tatsu=smooth(seg(walk, 0.86, 1.0))); globals()['KARADA'] = KARADA_SAVE
         else: put(im, TY[k], BIRDX - DIST, FY - bob, 1.25, anchor=TA_[k])
     kusa_layer(im, 1, cam, t, zu, fuchi=True)
-    c = seg(t, T_CAN, T_CAN + 0.3) if tobu is None else 0
-    if c > 0:                                                                            # 缶（同じ縮尺：高さ約10センチ＝145px。文字なし）
-        p = c + 0.2 * math.sin(c * math.pi); hh = int(145 * p); ww = 76; x0, yb = int(BIRDX + 190), 1010
-        cv2.rectangle(im, (x0, yb - hh), (x0 + ww, yb), (50, 74, 124), -1, cv2.LINE_AA); cv2.rectangle(im, (x0 + int(ww * 0.62), yb - hh), (x0 + ww, yb), (40, 58, 100), -1)
-        cv2.rectangle(im, (x0, yb - int(hh * 0.62)), (x0 + ww, yb - int(hh * 0.36)), (190, 222, 240), -1); cv2.rectangle(im, (x0 - 2, yb - hh - 6), (x0 + ww + 2, yb - hh + 5), (200, 204, 210), -1, cv2.LINE_AA)
+    c = seg(t, T_CAN, T_CAN + 0.3) if tobu is None else 1
+    if c > 0:                                                                            # 缶（同じ縮尺：高さ約10センチ＝150px）。上から落ちてきて、1回はずんで止まる
+        b = 1 - c; hop = 260 * b * b - 14 * math.sin(math.pi * min(c * 1.6, 1)) * (c > 0.62)
+        shadow_y = 1012; cv2.ellipse(im, (int(BIRDX + 228), shadow_y), (int(46 * (0.5 + 0.5 * c)), 7), 0, 0, 360, (60, 80, 70), -1, cv2.LINE_AA)
+        put(im, KAN, BIRDX + 228, 1010 - hop, 1.0, anchor=(38, 148))
     kusa_layer(im, 2, cam, t, zu); kusa_layer(im, 3, cam, t)
     return im
 # ---- 歩く（作り手 2026-12-22「動いてるように見えて足とか動いてないから、ちゃんと現実通りに動くアニメーションを」）----
@@ -221,23 +258,27 @@ SCH = 150.0 / HINA[0][0].shape[1]                                # ひなは母�
 _bgh = cv2.GaussianBlur(cv2.resize(FK[int(FK.shape[0] * 0.18):int(FK.shape[0] * 0.66), int(FK.shape[1] * 0.2):int(FK.shape[1] * 0.8)], (W + 400, H), interpolation=cv2.INTER_CUBIC), (0, 0), 7)
 HIRU = np.array((0.72, 1.16, 0.86), np.float32)
 def mesu(t):
-    """メスが聞いている（作り手 2026-12-22「メスの気を引くため、を言うなら、その場面も入れて」）：春の草むらのメス。奥の空で、小さく見えるオスが急降下して、また上がる。
-       メスは音のほうへ頭を上げ、目で追う"""
+    """メスが聞いている。作り手・12月22日（夜）「内容を入れてもっと増やしていい。短すぎる」→ 語りに「雷のような音なので雷シギとも呼ばれます」を足し、オスが2回降りてくる形に。
+       1回め：奥の空で落ちて上がる。メスは音に気づいて頭を上げ、目で追う。2回め：すぐ上を、音を立てて横切る。メスは思わず身をかがめ、通りすぎたあと体を起こして2歩あるく"""
     global HIRU_ON
     u = t - T_MESU; im = _bgh[:, 200:200 + W].copy(); HIRU_ON = True; kusa_layer(im, 0, CAM1, t); kusa_layer(im, 1, CAM1, t)
-    d = seg(u, 0.1, 1.5); pu = seg(u, 1.5, 2.6)                                           # 奥の空のオス：落ちて（尾羽を扇に）、また上がる
-    if d < 1:
-        ox, oy = 1500 - 260 * d, 90 + 430 * d ** 1.2; n = oto_n(d * 1.4)
+    d = seg(u, 0.1, 1.5); pu = seg(u, 1.5, 2.5); d2 = seg(u, 2.75, 3.75)
+    def wa(ox, oy, n, sc):                                                                # 音の脈の輪
+        nonlocal im
         for j in range(3):
-            ph = (n - j * 0.5) % 2.0 / 2.0; r = 50 + 90 * ph; lay = im.copy(); cv2.ellipse(lay, (int(ox + 20), int(oy - 26)), (int(r), int(r)), -52, -26, 26, (150, 110, 120), 4, cv2.LINE_AA); im = cv2.addWeighted(im, ph, lay, 1 - ph, 0)
-        put(im, OTIRU, ox, oy, 0.34, rot=-10)
-    else:
-        p = (u * 8.0) % 1.0; k = int(p * 8) % 8; put(im, HANE[k], 1240 - 520 * pu, 520 - 380 * pu ** 1.3, 0.22, anchor=HA[k], rot=22)
-    k = 0 if u < 0.35 else (2 if u < 1.7 else 1)                                           # メス：気づいて頭を上げ、目で追う（右奥から左へ）
-    tk = 0.35 if k == 2 else (1.7 if k == 1 else 0); sq = 1 - 0.06 * math.exp(-max(u - tk, 0) * 14) * math.cos(max(u - tk, 0) * 30)
-    sp = TATSU[k]; sp = (sp[0][:, ::-1], sp[1][:, ::-1]) if k != 1 else sp                 # 右（音のほう）を向く。振り向きの姿は反転しない＝左へ目で追う
-    ax = (sp[0].shape[1] - TA_[k][0]) if k != 1 else TA_[k][0]
-    put(im, sp, 780, 968, 1.25, anchor=(ax, TA_[k][1]), sy=sq, sx=2 - sq)
+            ph = (n - j * 0.5) % 2.0 / 2.0; r = (50 + 90 * ph) * sc; lay = im.copy(); cv2.ellipse(lay, (int(ox + 20 * sc), int(oy - 26 * sc)), (int(r), int(r)), -52, -26, 26, (150, 110, 120), max(int(4 * sc), 2), cv2.LINE_AA); im = cv2.addWeighted(im, ph, lay, 1 - ph, 0)
+    if u < 1.5: ox, oy = 1500 - 260 * d, 90 + 430 * d ** 1.2; wa(ox, oy, oto_n(d * 1.4), 1.0); put(im, OTIRU, ox, oy, 0.34, rot=-10 - 8 * d)
+    elif u < 2.5: p = (u * 8.0) % 1.0; k = int(p * 8) % 8; put(im, HANE[k], 1240 - 520 * pu, 520 - 380 * pu ** 1.3, 0.22, anchor=HA[k], rot=22)
+    elif 2.75 <= u < 3.75: ox, oy = 2100 - 2400 * d2, 60 + 330 * math.sin(math.pi * d2) ** 0.8; wa(ox, oy, oto_n(d2 * 1.3), 1.7); put(im, OTIRU, ox, oy, 0.62, rot=-18 + 30 * d2)   # 2回め：すぐ上を横切る
+    FX = 780; t3 = 4.05                                                                   # メス
+    if u < t3:
+        k = 0 if u < 0.35 else (2 if u < 1.7 else (1 if u < 2.7 else (0 if u < 3.05 else (3 if u < 3.75 else 0)))); tk = max(x for x in (0, 0.35, 1.7, 2.7, 3.05, 3.75) if x <= u)
+        sq = 1 - 0.06 * math.exp(-max(u - tk, 0) * 14) * math.cos(max(u - tk, 0) * 30)
+        sp = ATAMA[kubi(t)] if k == 0 else TATSU[k]; hidari = (k == 1) or u >= 3.75          # 右（音のほう）を向く。振り向き・通りすぎたあとは左
+        if not hidari: sp = (sp[0][:, ::-1], sp[1][:, ::-1])
+        ax = TA_[k][0] if hidari else (sp[0].shape[1] - TA_[k][0])
+        put(im, sp, FX, 968, 1.25, anchor=(ax, TA_[k][1]), sy=sq, sx=2 - sq)
+    else: w = seg(u, t3, t3 + 0.9); aruku_tori(im, FX - 1.5 * ARU_C * 1.25 * w, 968, 1.25, 1.5 * w, tatsu=smooth(seg(w, 0.86, 1.0)))
     kusa_layer(im, 1, CAM1, t, None, True); kusa_layer(im, 3, CAM1, t); HIRU_ON = False
     return im
 def hina(t):

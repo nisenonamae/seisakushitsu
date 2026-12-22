@@ -34,6 +34,14 @@ def make(name, speed, text, words):
             ms = [m for ap in q['accent_phrases'] for m in ap['moras']]
             for m0, m1 in zip(ms, ms[1:]):
                 if m0['text'] == pair[0] and m1['text'] == pair[1]: m0['vowel'] = m0['vowel'].lower(); m0['vowel_length'] = max(m0['vowel_length'] * 1.5, 0.085)
+    # アクセント・区切りの直し（作り手・12月22日「アフリカのア」「今までの」「パプアニューギニア」「わわどり？」）：NV_KANA="前=>後;前=>後"。文のかな（アクセント記号つき）を書きかえて、エンジンに読み直させる
+    for sub in filter(None, os.environ.get('NV_KANA', '').split(';')):
+        old, new = sub.split('=>'); hit = False
+        for _, q in qs:
+            k = q.get('kana') or ''
+            if old in k:
+                q['kana'] = k.replace(old, new); q['accent_phrases'] = VR.eng('/accent_phrases', {'text': q['kana'], 'speaker': q.get('_speaker', 13), 'is_kana': 'true'}, {}); hit = True
+        print('NV_KANA', old, '→', new, '当たり' if hit else '★見つからない')
     parts = []; marks = {}; off = 0.0; first_pre = None
     for s, q in qs:
         y = VR.synth_sent(q, kata); st, kana, _ = mora_starts(q)

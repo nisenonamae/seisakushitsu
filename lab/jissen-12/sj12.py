@@ -32,7 +32,7 @@ def yoru(t):
     A = np.float32([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]])
     im = cv2.warpAffine(NIGHT, A, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
     lay = np.zeros((H, W, 3), np.uint8)
-    for i in range(NB):                                            # 南へ流れる光の点（度/秒。緯度は上から下へ回る）
+    for i in range(0):                                             # 南へ流れる光の点は、やめた（作り手・12月22日「雪みたいなのが降ってるけど別になくていい」）
         b = 66 - ((66 - BB[i]) + BV[i] * 0.9 * t) % 50; l = BL[i] + BA[i] * BV[i] * 0.9 * t
         x, y = XY(l, b); x, y = x * z + A[0, 2], y * z + A[1, 2]
         if -20 < x < W + 20 and -20 < y < H + 20: cv2.circle(lay, (int(x), int(y)), int(round(BR[i] * (z / 1.2) ** 0.4)), (200, 236, 255), -1, cv2.LINE_AA)
@@ -71,9 +71,11 @@ def hito(im, fr, x, y, sc, flip=False):
     put(im, fr, x, y, sc, anchor=(ax, ay))
 # 空の鳥：一般的な影絵（特定の種にしない・作り手 2026-12-21）。モデルは中くらいのシギ・チドリ類：羽ばたきつづけて、まっすぐ、同じ速さで渡る。
 #   1秒に約6回の羽ばたき（1羽ずつ少しずつちがう）、ゆるい斜めの列、列の中の間は体の4〜6倍。高い所なので、見かけはゆっくり（画面を約8秒で横切る速さ）
-_r = np.random.RandomState(5); MURE = []
-for gx, gy, n_, v, L in ((2000, 250, 6, 215, 46), (2500, 120, 9, 235, 40), (3100, 330, 5, 200, 52)):
-    for j in range(n_): d = (j + 1) // 2; sgn = 1 if j % 2 else -1; MURE.append((gx + (150 + 30 * (j % 3)) * d * L / 46 + _r.uniform(-18, 18), gy + sgn * 44 * d * L / 46 + _r.uniform(-12, 12), v, _r.uniform(0, 1), _r.uniform(0.94, 1.06), L))
+# 作り手・12月22日「鳥の飛んでる速度がおかしい。現実とおなじ速度にして」→ 前は体の長さの5倍/秒（現実の1割）。シギ・チドリの渡りは秒速15メートルほど＝体（約30センチ）の50倍/秒。
+#   その速さだと、近くに大きく描くと一瞬で消えるので、高い所を飛ぶ小さな影にして（体 20〜26px）、3つの群れが時間をずらして次々に横切る形に
+_r = np.random.RandomState(5); MURE = []; SOKU = 50.0
+for t0, gy, n_, L in ((0.15, 250, 6, 24), (0.95, 130, 9, 20), (1.75, 330, 5, 26), (2.5, 200, 7, 22)):
+    for j in range(n_): d = (j + 1) // 2; sgn = 1 if j % 2 else -1; MURE.append((t0, (150 + 30 * (j % 3)) * d * L / 46 + _r.uniform(-9, 9), gy + sgn * 44 * d * L / 46 + _r.uniform(-6, 6), SOKU * L, _r.uniform(0, 1), _r.uniform(0.94, 1.06), L))
 def mura(t):
     im = MURA.copy()
     fl = 0.5 + 0.5 * math.sin(t * 9) * math.sin(t * 3.7)                                                        # 2階の窓でテレビの光がちらつく
@@ -82,9 +84,9 @@ def mura(t):
     hito(im, SUMAHO[int(t * 5.0) % 4], 500 + 84 * t, 1050, 0.47)                                                 # スマホを見ながら歩く人（少し遅い）
     hito(im, JITEN[int(t * 5) % 2], 820 + 300 * t, 1052, 0.42)                                                   # 自転車が追いこしていく
     hito(im, ARUKU[int(t * 6.4 + 3) % 6], 1745 - 62 * t, 1034, 0.27, flip=True)                                  # 店から出てくる人（遠いので小さい）
-    for x0, y0, v, ph, hz, L in MURE:
-        x = x0 - v * (t + 3.2); p = (t * 6.0 * hz + ph) % 1.0
-        y = y0 - 0.06 * v * (t + 3.2) - 0.035 * L * math.sin(2 * math.pi * (p - 0.3))                              # 打ちおろしで体がわずかに上がる
+    for t0, dx, y0, v, ph, hz, L in MURE:
+        x = W + 60 + dx - v * (t - t0); p = (t * 6.0 * hz + ph) % 1.0
+        y = y0 - 0.06 * v * (t - t0) - 0.035 * L * math.sin(2 * math.pi * (p - 0.3))                               # 打ちおろしで体がわずかに上がる
         if -120 < x < W + 120: TR.kage(im, x, y, L, p, (214, 196, 178), rot=-3)
     return im
 T_IN = 0.5; T_MAP = M['そのうちの'] - 0.4; T_END = T_DV + 0.15

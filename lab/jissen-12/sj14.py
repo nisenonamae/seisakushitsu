@@ -96,13 +96,14 @@ def umi_frame(t):
         return im
     far = smooth(seg(t, T_HIKU, T_HIKU + 1.2)) * (1 - smooth(seg(t, T_TSUI + 2.6, T_TSUI + 3.8)))     # 引くと、広い海に鳥が小さく
     sc = 0.78 - 0.48 * far; dn = smooth(seg(t, T_OYA + 0.6, T_WET + 0.3))
-    tobu(im, t, 900 - 180 * far, 420 + 60 * far + 110 * dn, sc, lv, rot=-8 * dn)
+    ta = smooth(seg(t, M['体の大きさ'] - 0.4, M['体の大きさ'])) * (1 - smooth(seg(t, M['そこから'] - 0.5, M['そこから'])))    # たとえの板が出ているあいだ、鳥は左へ寄る
+    tobu(im, t, 900 - 180 * far - 330 * ta, 420 + 60 * far + 110 * dn, sc, lv, rot=-8 * dn)
     return chizu(im, t)
 # ---- 湿地に降りる ----
 _w = cv2.resize(cv2.imread(D.AI + 'sj14_shicchi.png'), (W, H), interpolation=cv2.INTER_CUBIC); ZW = 1.5
 WET = cv2.warpAffine(_w, np.float32([[ZW, 0, W / 2 - 600 * ZW], [0, ZW, H / 2 - 690 * ZW]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)   # 着地がよく見えるように、泥の岸に寄った画
 LAND = (W / 2 + (455 - 600) * ZW, H / 2 + (752 - 690) * ZW); SW = 0.9
-T_ORI, T_CHAKU = T_WET + 0.3, T_WET + 3.0
+T_ORI, T_CHAKU = T_WET + 0.45, T_WET + 1.5   # 作り手・12月22日（夜）「着陸する時、速度が遅いかも」→ 降りてくる時間を 2.7秒 → 1.05秒に（この寄りだと体 30センチ＝約300px。入りは秒速4メートルほど、着く直前は1メートルほど）
 def shicchi(t):
     """着陸（作り手 2026-12-22「着陸のアニメーションがない」）：①つばさを広げたまま、すべるように降りてくる ②体を起こして、強く羽ばたいてブレーキ
        ③足から着いて、体が沈む ④2歩、小走りして止まる ⑤つばさをたたみ直して（体をふるわせて）立つ → 見回す"""
@@ -118,9 +119,36 @@ def shicchi(t):
     w = t - T_CHAKU; run = smooth(seg(w, 0.12, 0.62)); step = abs(math.sin(2 * math.pi * 4 * w)) if 0.12 < w < 0.62 else 0
     k = 3 if w < 0.14 else (0 if w < 1.5 else (1 if w < 2.6 else (0 if w < 3.6 else (2 if w < 4.3 else 0))))
     sq = 1 - 0.22 * math.exp(-w * 8) * math.cos(w * 20); fur = 0.05 * math.exp(-(w - 0.9) ** 2 / 0.02) * math.sin(w * 60)   # 沈んで戻る／つばさをたたみ直すふるえ
-    put(im, hikari(TATSU[k], lv), LAND[0] - 150 * run, LAND[1] - 12 * step, SW, anchor=TA_[k], sx=(2 - sq) * (1 + fur) * (1 + 0.012 * math.sin(t * 5.2)), sy=sq, rot=-4 * step)
+    if 0.14 <= w < 0.62: D.aruku_tori(im, LAND[0] - 150 * run, LAND[1], SW, 150 * run / (D.ARU_C * SW)); return im      # 着いた勢いで2歩（足を動かす）
+    put(im, hikari(TATSU[k], lv), LAND[0] - 150 * run, LAND[1], SW, anchor=TA_[k], sx=(2 - sq) * (1 + fur) * (1 + 0.006 * math.sin(t * 6.5)), sy=sq)
     return im
+# ---- たとえ：人が地球をほとんど一周（作り手・12月22日（夜）「いい例えだからアニメーションにしてほしい。右半分が例のアニメーションになる感じ」）----
+#   右半分に暗い板。丸い地球のふちを、小さな人（顔なし）が歩いて回る。歩いた所に線が残り、一周の少し手前（82%）で止まる。計算：5800km ÷ 体 0.3m ≒ 1930万体ぶん → 身長 1.7m の人なら約3万3000km。地球一周は約4万km（要確認：体の長さで比べた、たとえの計算）
+T_A0, T_A1 = M['体の大きさ'] - 0.2, M['そこから'] - 0.25; GC, GR = (1440, 560), 215
+def _hito(im, cx, cy, ang, h, ph, col=(236, 240, 244)):
+    c, s_ = math.cos(ang), math.sin(ang); P = lambda lx, ly: (int(cx + lx * c - ly * s_), int(cy + lx * s_ + ly * c))     # ly＝足もとから上が負
+    sw = math.sin(2 * math.pi * ph); th = max(int(h * 0.13), 3)
+    for sg in (1, -1): cv2.line(im, P(0, -h * 0.45), P(sg * sw * h * 0.2, 0), col, th, cv2.LINE_AA)                          # 足
+    cv2.line(im, P(0, -h * 0.45), P(0, -h * 0.78), col, int(th * 1.5), cv2.LINE_AA)                                          # 体
+    for sg in (1, -1): cv2.line(im, P(0, -h * 0.72), P(-sg * sw * h * 0.17, -h * 0.42), col, max(th - 2, 2), cv2.LINE_AA)    # 腕
+    cv2.circle(im, P(0, -h * 0.9), int(h * 0.11), col, -1, cv2.LINE_AA)
+_GL = np.zeros((2 * GR + 4, 2 * GR + 4, 3), np.uint8); _GA = np.zeros((2 * GR + 4, 2 * GR + 4), np.uint8); cv2.circle(_GA, (GR + 2, GR + 2), GR, 255, -1, cv2.LINE_AA); _GL[:] = (176, 128, 70)
+for ex, ey, ea, eb, er in ((-70, -60, 90, 60, 20), (60, 40, 70, 95, -15), (-110, 90, 50, 40, 40), (120, -110, 60, 35, 10), (10, 150, 80, 30, 0)): cv2.ellipse(_GL, (GR + 2 + ex, GR + 2 + ey), (ea, eb), er, 0, 360, (104, 160, 110), -1, cv2.LINE_AA)
+def tatoe(im, t):
+    a = smooth(seg(t, T_A0, T_A0 + 0.4)) * (1 - smooth(seg(t, T_A1 - 0.35, T_A1)))
+    if a <= 0: return im
+    ox = int((1 - a) * 980); lay = im.copy(); x0, y0, x1, y1 = 1000 + ox, 50, 1880 + ox, 950
+    cv2.rectangle(lay, (x0 + 30, y0), (x1 - 30, y1), (44, 30, 34), -1); cv2.rectangle(lay, (x0, y0 + 30), (x1, y1 - 30), (44, 30, 34), -1)
+    for px, py in ((x0 + 30, y0 + 30), (x1 - 30, y0 + 30), (x0 + 30, y1 - 30), (x1 - 30, y1 - 30)): cv2.circle(lay, (px, py), 30, (44, 30, 34), -1, cv2.LINE_AA)
+    cx, cy = GC[0] + ox, GC[1]; g = smooth(seg(t, T_A0 + 0.5, T_A1 - 0.6)) * 0.82
+    if 0 <= cx - GR - 2 and cx + GR + 2 <= W:
+        roi = lay[cy - GR - 2:cy + GR + 2, cx - GR - 2:cx + GR + 2]; m = _GA[..., None].astype(np.float32) / 255; roi[:] = (roi * (1 - m) + _GL * m).astype(np.uint8)
+        if g > 0: cv2.ellipse(lay, (cx, cy), (GR + 16, GR + 16), -90, 0, 360 * g, (80, 170, 255), 9, cv2.LINE_AA)                # 歩いた所（上から時計回り）
+        cv2.ellipse(lay, (cx, cy), (GR + 16, GR + 16), -90, 360 * g, 360, (110, 96, 104), 3, cv2.LINE_AA)                        # 残り
+        th = -math.pi / 2 + 2 * math.pi * g; _hito(lay, cx + (GR + 22) * math.cos(th), cy + (GR + 22) * math.sin(th), th + math.pi / 2, 78, g * 30)
+    return cv2.addWeighted(im, 1 - 0.96 * a, lay, 0.96 * a, 0) if a < 1 else cv2.addWeighted(im, 0.04, lay, 0.96, 0)
 def frame(t):
+    if T_A0 <= t < T_A1: return tatoe(umi_frame(t), t)
     if t < T_UMI + 0.4:
         fr = D.kusa(D.T_END + t, tobu=t - T_TOBU if t > T_TOBU - 0.3 else None)
         if t >= T_UMI: k = smooth(seg(t, T_UMI, T_UMI + 0.4)); fr = cv2.addWeighted(fr, 1 - k, umi_frame(t), k, 0)
