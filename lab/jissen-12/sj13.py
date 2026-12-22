@@ -18,7 +18,7 @@ W, H, FPS = 1920, 1080, 30
 N = json.load(open('/tmp/narr_vv/sj13_yukkuri.json'))['all']; LEAD = 0.3
 M = {w: LEAD + v for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + 0.4
 AI = S11.AI; K0 = W / 1672.0; KF = 1.14
-_b = TR.kiru(AI + 'sj13_tori2.png'); HANE, TATSU = _b[:4], _b[4:]; HORD = [0, 1, 2, 3, 2, 1]; HA = [TR.hashi(x) for x in HANE]; TA_ = [TR.ashi(x) for x in TATSU]   # 羽ばたき4コマ／立つ：前を見る・振り向く・鳴く・かがむ
+_b = TR.kiru(AI + 'sj13_tori2.png'); TATSU = _b[4:]; HANE = TR.kiru(AI + 'sj14_hane8.png'); assert len(HANE) == 8, len(HANE); HORD = [0, 1, 2, 3, 2, 1]; HA = [TR.hashi(x) for x in HANE]; TA_ = [TR.ashi(x) for x in TATSU]   # 羽ばたき4コマ／立つ：前を見る・振り向く・鳴く・かがむ
 OTIRU = TR.kiru(AI + 'sj13_tori.png')[3]                                                # 尾羽を広げて急降下する姿
 SCB = 200.0 / TATSU[0][0].shape[1]; PXM = 200 / 0.30                    # 電柱の寄りの絵の縮尺：鳥 30cm＝200px
 # ---- 広い風景（春・夏の終わり。同じ構図）----
@@ -76,7 +76,7 @@ def denchu0(t):
                 xx = int(x0 + 5 + (x1 - x0 - 10) * i / 30); cv2.line(lay, (xx, int(y0) + hh), (xx, int(y0) + hh - int(hh * (0.62 if i % 10 == 0 else 0.45 if i % 5 == 0 else 0.28))), (60, 70, 110), 2, cv2.LINE_AA)
             im = cv2.addWeighted(im, 1 - a, lay, a, 0)
     else:                                                                                # 飛び立つ（現実の速さ：けり出し 4 m/秒 → 9 m/秒² で加速。上向き約25度。羽ばたき1秒8回。体は 30cm＝200px）
-        u = t - T_TOBU; d = (4 * u + 4.5 * u * u) * PXM; p = (u * 8.0 + 0.05) % 1.0; k = HORD[int(p * 6)]
+        u = t - T_TOBU; d = (4 * u + 4.5 * u * u) * PXM; p = (u * 8.0 + 0.05) % 1.0; k = int(p * 8) % 8
         x = TOP[0] - 40 - d * math.cos(math.radians(25)); y = TOP[1] - 70 - d * math.sin(math.radians(25)) - 10 * math.sin(2 * math.pi * p)
         put(im, HANE[k], x, y, SCB * 1.02, anchor=HA[k], rot=20)
     return im
@@ -94,7 +94,7 @@ def sora(t):
     im = SKY.copy()
     for x, y, s_ in KM: im = kumo(im, (x + drift) % 2500 - 300, y + alt + 1500, s_)
     if t < T_DV - 0.22:                                                                  # 上がる：羽ばたきつづけて左上へ。鳴くときは口を開けるかわりに、くちばしの先に声のしるし
-        p = ((t - T_SORA) * 8.0) % 1.0; k = HORD[int(p * 6)]; bx, by = 1080 - 150 * up, 610 - 80 * up - 9 * math.sin(2 * math.pi * p)
+        p = ((t - T_SORA) * 8.0) % 1.0; k = int(p * 8) % 8; bx, by = 1080 - 150 * up, 610 - 80 * up - 9 * math.sin(2 * math.pi * p)
         put(im, HANE[k], bx, by, 0.60, anchor=HA[k], rot=24)
         for tn in NAKU:
             a = seg(t, tn, tn + 0.45)
@@ -102,7 +102,7 @@ def sora(t):
                 for j in range(3):
                     r = 26 + 30 * j + 50 * a; lay = im.copy(); cv2.ellipse(lay, (int(bx - 6), int(by + 4)), (int(r), int(r)), 205, -24, 24, (120, 90, 80), 5, cv2.LINE_AA); im = cv2.addWeighted(im, a, lay, 1 - a, 0)
     elif t < T_DV:                                                                       # てっぺん：つばさをすぼめて、頭を下へ向ける
-        v = seg(t, T_DV - 0.22, T_DV); put(im, HANE[2], 930, 530 - 20 * math.sin(v * math.pi), 0.60, anchor=HA[2], rot=24 - 60 * v)
+        v = seg(t, T_DV - 0.22, T_DV); put(im, HANE[3], 930, 530 - 20 * math.sin(v * math.pi), 0.60, anchor=HA[3], rot=24 - 60 * v)
     elif t < T_PULL:                                                                     # 落ちる：45度・尾羽を扇に広げて震わせる。音の脈に合わせて輪が出る
         u = t - T_DV; bx, by = 980 - 90 * dn, 470 + 120 * dn; n = oto_n(u)
         for i in range(11):                                                              # 流れる線（45度。速さ）
@@ -113,7 +113,7 @@ def sora(t):
         sh = 5 * math.sin(2 * math.pi * n)                                               # 体が音の脈で震える
         put(im, OTIRU, bx + sh, by - sh, 0.95, rot=-10 + 2.5 * math.sin(2 * math.pi * n))
     else:                                                                                # また上へ：羽ばたいて左上へ抜ける
-        p = ((t - T_PULL) * 8.0) % 1.0; k = HORD[int(p * 6)]; v = smooth(pu)
+        p = ((t - T_PULL) * 8.0) % 1.0; k = int(p * 8) % 8; v = smooth(pu)
         put(im, HANE[k], 890 - 700 * pu, 590 + 60 * math.sin(pu * math.pi * 0.5) - 520 * pu * pu, 0.60, anchor=HA[k], rot=-25 + 60 * v)
     return im
 # ---- 尾羽の音（作った音。本物の録音ではない）：脈を打つうなり。脈は1秒 9回 → 14回へ速くなり、だんだん大きくなる ----
@@ -168,7 +168,7 @@ def kusa(t, tobu=None):
     if tobu is not None:                                                                 # 次の場面（sj14）：かがんで、飛び立つ（体 30cm＝410px の縮尺で、現実の速さ）
         if tobu < 0: put(im, TY[3], BIRDX - 110, FY, 1.25, anchor=TA_[3])
         else:
-            dd = (4 * tobu + 4.5 * tobu * tobu) * 410 / 0.30; p = (tobu * 8.0 + 0.05) % 1.0; k = HORD[int(p * 6)]
+            dd = (4 * tobu + 4.5 * tobu * tobu) * 410 / 0.30; p = (tobu * 8.0 + 0.05) % 1.0; k = int(p * 8) % 8
             put(im, HANEY[k], BIRDX - 200 - dd * 0.9, FY - 230 - dd * 0.44 - 14 * math.sin(2 * math.pi * p), 1.25, anchor=HA[k], rot=20)
     elif t > T_GASA and d > 0:
         walk = seg(t, T_DERU + 0.3, T_DERU + 1.3); step = math.sin(2 * math.pi * 3.2 * w) if 0 < walk < 1 else 0
