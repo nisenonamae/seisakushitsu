@@ -8,7 +8,8 @@ import sj15 as F, sj14 as E, tsunagi as TS
 M, T_END = narr('sj16')
 C = Chizu(100.0, 240.0, -52.0, 72.0, 16.0)
 R1 = C.michi([(152, -27), (140, -8), (130, 12), (124, 28), (122.5, 37.5)]); R2 = C.michi([(174, -37), (158, -15), (140, 10), (128, 28), (122.5, 37.5)]); R3 = C.michi([(122.5, 37.5), (140, 48), (165, 56), (185, 60), (196, 61)])
-HG = np.clip(F.HG.astype(np.float32) * (0.86, 0.9, 0.9) + (16, 12, 4), 0, 255).astype(np.uint8); TD = bg('sj16_tundra.png'); NEST = (690.0, 830.0)
+HG = cv2.resize(cv2.imread(F.D.AI + 'sj16_koukai.png'), (W, H), interpolation=cv2.INTER_AREA); TD = bg('sj16_tundra.png')   # 黄海の干潟は新しい絵（作り手・12月22日（夜）「ここ使いまわし。使いまわしはなし」。前はオーストラリアの干潟の色ちがい）
+_rk = np.random.RandomState(21); KMURE = sorted([(_rk.uniform(60, 1860), _rk.uniform(y0, y1), _rk.uniform(0, 6.28), _rk.choice([0, 2, 2, 2]), _rk.rand() < 0.5) for y0, y1, n in ((500, 570, 34), (575, 720, 14), (760, 1000, 5)) for _ in range(n)], key=lambda b: b[1]); NEST = (690.0, 830.0)
 T_EAT, T_GO, T_TD = M['ここで'] - 0.2, M['そして'] - 0.15, M['雪が'] - 0.25
 def map1(t):
     g1 = smooth(seg(t, 0.2, M['ニュージーランド'] - 0.3)); g2 = smooth(seg(t, M['ニュージーランド'], T_EAT - 0.2)); cx, cy = ou(R1, g1); im, P = C.view(cx, cy, 0.95)
@@ -16,8 +17,10 @@ def map1(t):
     sen(im, P, R1, g1, hamon_u=seg(t, M['ニュージーランド'] - 0.3, M['ニュージーランド'] + 0.8) if g1 >= 1 else None); return im
 def eat(t):
     im = HG.copy(); u = seg(t, T_EAT, T_GO)
-    for x, y, ph, kind, dl, gy in F.MURE:
-        f = (y - 640) / 370.0; sc = 0.13 + 0.45 * f ** 1.3; F.tori(im, x, y, sc, t * 1.6, ph, 2 if kind != 1 else 0, -1, d=1 - f, gyaku=gy)
+    for x, y, ph, kind, gy in KMURE:                                                      # 黄海の大きな群れ（奥ほど多い・もやでうすい）。泥は乾きぎみなので映りこみは無し、影だけ
+        f = min(max((y - 500) / 510.0, 0), 1); sc = 0.07 + 0.5 * f ** 1.3
+        if abs(x - 1010) < 170 and y > 800: continue
+        cv2.ellipse(im, (int(x), int(y + 2 * sc)), (int(60 * sc), max(int(7 * sc), 1)), 0, 0, 360, (128, 124, 132), -1, cv2.LINE_AA); F.tori(im, x, y, sc, t * 1.3, ph, kind, -1, d=1 - f, gyaku=gy, utsuri=False)
     fat = 1 + 0.38 * smooth(u); sp = F.TSUTSUKU if int(t * 2.2) % 3 else F.TATSU; an = F.FT[3] if int(t * 2.2) % 3 else F.FT[0]   # 主役：つついては顔を上げる。体が太っていく
     put(im, sp, 1010, 940, 0.78, anchor=an, sx=fat, sy=1 + 0.12 * smooth(u), rot=2.5 * math.sin(t * 11) if sp is F.TSUTSUKU else 0); return im
 def map2(t):
@@ -52,11 +55,11 @@ def tobi2(t):
     return tobi(t, 0.8 + 2.0 * seg(t, T_GO, T_TD), (150, 150, 136), ((160, 48), 0.9, lambda m, P: sen(m, P, R3, g, w=22), T_GO + 0.6), riku=smooth(seg(t, T_TD - 1.2, T_TD + 0.2)), sagari=smooth(seg(t, T_TD - 0.6, T_TD + 0.3)))
 _F_END = F.frame(F.T_END - 0.04)
 def frame(t):
-    if t < 0.45: return TS.tate(_F_END, tobi1(t), smooth(seg(t, 0, 0.45)), ue=True)                              # 飛び立った群れを追って、カメラが上がる
+    if t < 0.7: return TS.tsuri(_F_END, tobi1(t), seg(t, 0, 0.7), 470)                                           # 飛び立った群れを追ってカメラが上がる（手前の泥は下へ出ていく）
     if t < T_EAT: return tobi1(t)
-    if t < T_EAT + 0.5: return TS.tate(tobi1(t), eat(t), smooth(seg(t, T_EAT, T_EAT + 0.5)), ue=False)           # 降りる群れを追って、黄海の干潟へ
+    if t < T_EAT + 0.7: return TS.tsuri(eat(t), tobi1(t), 1 - seg(t, T_EAT, T_EAT + 0.7), 440)                    # 降りる群れを追ってカメラが下がる：黄海の干潟が下から上がってくる
     if t < T_GO: return eat(t)
-    if t < T_GO + 0.45: return TS.tate(eat(t), tobi2(t), smooth(seg(t, T_GO, T_GO + 0.45)), ue=True)             # もう一度飛び立つ
+    if t < T_GO + 0.7: return TS.tsuri(eat(t), tobi2(t), seg(t, T_GO, T_GO + 0.7), 440)                           # もう一度飛び立つ
     if t < T_TD: return tobi2(t)
-    return TS.tate(tobi2(t), tundra(t), smooth(seg(t, T_TD, T_TD + 0.5)), ue=False)                              # アラスカのツンドラへ降りる
+    return TS.tsuri(tundra(t), tobi2(t), 1 - seg(t, T_TD, T_TD + 0.7), 560)                                       # アラスカのツンドラへ降りる
 if __name__ == '__main__': run(frame, T_END, 'sj16')

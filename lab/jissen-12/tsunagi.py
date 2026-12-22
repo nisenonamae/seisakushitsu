@@ -30,3 +30,36 @@ def yoko(a, b, k, hidari=True, haba=520):
     r = np.linspace(0, 1, haba, dtype=np.float32)[None, :, None]; r = r * r * (3 - 2 * r)
     pano[:, W - haba:W] = (b[:, W - haba:] * (1 - r) + a[:, :haba] * r).astype(np.uint8)
     x0 = int(round((W - haba) * (1 - k))); return pano[:, x0:x0 + W]
+
+# ---- 12月22日（夜・その3）：作り手「場面転換はこういう安っぽいきりかえじゃない。つながる余地がある場面は、カメラの移動は自然じゃなきゃいけない。横とかからでてくるのは手抜き感がすごいし、受け入れるのにエネルギーが要る」----
+#   制作室に前からあった決まり（docs/refs/tehon.md の 切2、docs/notes/videos.md のカバの序 5〜7版、指摘帳 M8、tools/vis/README.md「カメラ」）を読み直した。守ること：
+#   1. 場面が切り替わる感じにしない。**主役の動きにカメラがついていく**（主役は画面の同じ所に置いたまま）
+#   2. つながる場所は **1枚の続いた景色** にして、その中をカメラが動く（別々の2枚を横や縦から押し出さない・透かして重ねない＝幽霊に見える）
+#   3. 地面から空へ・空から地面へは、本物のカメラと同じ見え方にする：上がるとき、手前の地面と草は下へ速く出ていき、遠くの景色と空はほとんど動かない。降りるときはその逆（tsuri）
+#   4. 速さは一定にしない（ゆっくり始めて加速／着く前にゆるめる）。板や札は横からすべらせず、その場でふくらんで出す（pon）
+#   上の tate・yoko は「押し出し」なので、空だけの絵どうし（つぎ目に物がない）のとき以外は使わない
+def tsuri(a, b, k, ya, oku=0.22):
+    """カメラが上がる：a＝地面の場面（ya 行より下が手前）、b＝上がった先の場面。k 0→1。降りるときは tsuri(着く場面, 飛んでいる場面, 1 - k, ya)"""
+    H, W = a.shape[:2]; k = min(max(k, 0.0), 1.0)
+    if k <= 0: return a
+    if k >= 1: return b
+    acc = k ** 1.8; e = k * k * (3 - 2 * k); d = int((H - ya + 120) * acc); ds = int(d * oku); out = b.astype(np.float32); af = a.astype(np.float32)
+    n = min(ya + 60, H - ds)                                             # 奥（空・遠くの山や木）：少しだけ下がりながら、次の場面の空に替わる
+    if n > 0:
+        w = np.full(n, 1 - e, np.float32); w[max(n - 60, 0):] *= np.linspace(1, 0, min(60, n), dtype=np.float32); w = w[:, None, None]
+        out[ds:ds + n] = out[ds:ds + n] * (1 - w) + af[:n] * w
+    # 手前（地面・草）：カメラが上がるほど、地面は縦にのびて見え、近い物ほど速く下へ出ていく（すき間を作らない）。のびきる頃に、次の場面の地面へ替わる
+    sc = 1 + 3.2 * acc; hh = int((H - ya) * sc); top = ya + ds; n = min(hh, H - top)
+    if n > 0:
+        st = cv2.resize(af[ya:], (W, hh), interpolation=cv2.INTER_LINEAR)[:n]; al = 1 - min(max((k - 0.4) / 0.55, 0.0), 1.0) ** 2
+        w = np.full(n, al, np.float32); w[:min(40, n)] *= np.linspace(0, 1, min(40, n)); w = w[:, None, None]
+        out[top:top + n] = out[top:top + n] * (1 - w) + st * w
+    return out.astype(np.uint8)
+def pon(im, lay, rect, a):
+    """板（lay の rect の所）を、まん中からふくらませて出す。a 0→1（少し行きすぎて戻る）。横からすべらせない"""
+    if a <= 0.02: return im
+    x0, y0, x1, y1 = rect; s = a * (1 + 0.1 * np.sin(np.pi * a)) if a < 1 else 1.0; cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+    if s >= 0.999: out = im.copy(); out[y0:y1, x0:x1] = lay[y0:y1, x0:x1]; return out
+    M = np.float32([[s, 0, cx * (1 - s)], [0, s, cy * (1 - s)]]); m = np.zeros(im.shape[:2], np.uint8); m[y0:y1, x0:x1] = 255
+    wl = cv2.warpAffine(lay, M, (im.shape[1], im.shape[0]), flags=cv2.INTER_LINEAR); wm = cv2.warpAffine(m, M, (im.shape[1], im.shape[0]), flags=cv2.INTER_LINEAR)[..., None].astype(np.float32) / 255
+    return (im * (1 - wm) + wl * wm).astype(np.uint8)

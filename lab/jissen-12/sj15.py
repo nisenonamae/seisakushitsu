@@ -7,7 +7,7 @@
 # 要確認：オオソリハシシギの絵は繁殖羽（赤茶）。3月のオーストラリアでは赤茶に変わりはじめるころ
 import sys, os, math, json, numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import sj13 as D, sj14 as E, tsunagi as TS
+import sj13 as D, sj14 as E, tsunagi as TS, aruki as AK
 from kumi import encode, put
 from zenza3 import seg, smooth
 W, H, FPS = 1920, 1080, 30
@@ -22,78 +22,76 @@ def _dan(path):
     return [(col[y:y + h, x:x + w].copy(), cv2.GaussianBlur(al[y:y + h, x:x + w], (0, 0), 0.7)) for x, y, w, h in bx]
 SP = _dan(D.AI + 'sj15_sori.png'); assert len(SP) == 8, len(SP)
 TATSU, ARUKU, TSUTSUKU, TOBU = SP[0], SP[1:3], SP[3], SP[4:8]; FT = [D.TR.ashi(x) for x in SP[:4]]; HB = [D.TR.hashi(x) for x in TOBU]; HORD = [0, 1, 2, 3, 2, 1]
-HG = cv2.resize(cv2.imread(D.AI + 'sj15_higata.png'), (W, H), interpolation=cv2.INTER_CUBIC)
-T_PAN, T_YORI, T_TATSU = 0.75, M['オオソリハシシギ'] - 0.15, M['3月'] + 0.25
-# 作り手・12月22日（夜）「遠いところにいる鳥はただ小さくしただけ。手抜きしてる。もっと完成度を上げるためにできることあるでしょ」
-#   ・奥ほど数が多く、かたまって見える（手前 6羽・中 12羽・奥 26羽）／・奥の鳥は朝のもやで色がうすく青っぽくなり、細かい模様は見えなくなる（少しぼかす）
-#   ・向きは左右まちまち／・ぬれた泥に姿が映る（逆さの影）／・足もとに影／・奥では、別の小さな群れが低く飛んで移っていく
+# ================= 12月22日（夜・その3）：作り直し =================
+# 作り手「場面と場面がつながってねぇな。この間を全く自然につくることはできないんかな」「この鳥歩き方が不自然。それと後ろの方見にくい」
+#   ・湿地と干潟を、1枚の続いた海辺の絵（E.PANO）にした。4-2 でオオジシギが降りた泥の岸から、同じ絵の中をカメラが左へ動き、引いていくと、干潟と群れが見えてくる（絵を替えない・重ねない）
+#   ・主役への寄りも切り替えにしない：同じ絵の中でカメラが寄り、飛び立つ前に引く
+#   ・歩く鳥は足を計算で描く（aruki.Aruki。地面の足はすべらない）／寄ったときは、奥の鳥のもやを弱めて見えるようにする
+# 座標は「海辺の絵の全体を画面いっぱいにしたとき」の px（E.umibe と同じ）
+T_PAN, T_YORI, T_TATSU = 0.55, M['オオソリハシシギ'] - 0.35, M['3月'] + 0.25; PAN = 2.3
+WALK = AK.Aruki(TATSU, FT[0], (235.0, 202.0), 184.0, 300.0, 193, 46.0, 74.0, 84.0, age=0.16, yubi=24, futo=6.5)
 _r = np.random.RandomState(8); MURE = []
-for y0, y1, n in ((640, 700, 26), (700, 820, 12), (830, 1010, 6)):
-    for _ in range(n): MURE.append((_r.uniform(60, 1880), _r.uniform(y0, y1), _r.uniform(0, 6.28), _r.choice([0, 0, 1, 2]), _r.uniform(0, 0.9), _r.rand() < 0.45))
-MURE.sort(key=lambda b: b[1]); HERO = (1010.0, 930.0); MOYA = np.array((226, 206, 196), np.float32)
-def _oku(sp, d):                                                                         # d：0＝手前 〜 1＝いちばん奥。もやの色に寄せて、少しぼかす
-    if d <= 0.05: return sp
-    o = np.clip(sp[0].astype(np.float32) * (1 - 0.55 * d) + MOYA * 0.55 * d, 0, 255).astype(np.uint8)
-    if d > 0.5: o = cv2.GaussianBlur(o, (0, 0), 1.2 + 1.5 * d)
-    return (o, sp[1])
+for y0, y1, n in ((500, 560, 26), (565, 700, 12), (730, 1000, 6)):
+    for _ in range(n): MURE.append((_r.uniform(40, 840), _r.uniform(y0, y1), _r.uniform(0, 6.28), _r.choice([0, 0, 1, 2]), _r.uniform(0, 0.9), _r.rand() < 0.45))
+MURE.sort(key=lambda b: b[1]); HERO = (700.0, 905.0); MOYA = np.array((226, 206, 196), np.float32); Y0F, Y1F = 500.0, 1010.0
+def fuka(y): return min(max((y - Y0F) / (Y1F - Y0F), 0.0), 1.0)                          # 0＝いちばん奥 〜 1＝手前
+def okisa(y): return 0.07 + 0.5 * fuka(y) ** 1.3
 _OKU = {}
-def oku(sp, d, key):
-    k = (key, int(d * 4)); 
-    if k not in _OKU: _OKU[k] = _oku(sp, int(d * 4) / 4.0)
+def oku(sp, d, key, yori=0.0):
+    q = int(d * 4); yq = int(yori * 2); k = (key, q, yq)
+    if k not in _OKU:
+        dd = q / 4.0 * (1 - 0.5 * yq / 2.0)                                              # 寄っているときは、もやを半分に（奥が見えるように）
+        o = np.clip(sp[0].astype(np.float32) * (1 - 0.55 * dd) + MOYA * 0.55 * dd, 0, 255).astype(np.uint8)
+        if dd > 0.5 and yq == 0: o = cv2.GaussianBlur(o, (0, 0), 0.8 + 1.2 * dd)
+        _OKU[k] = (o, sp[1])
     return _OKU[k]
-def tori(im, x, y, sc, t, ph, kind, tk, d=0.0, gyaku=False, utsuri=True):
-    """kind 0＝歩いてはつつく・1＝立って見回す・2＝つつきつづける。tk＝飛び立つまでの秒（負なら地上）。d＝奥行き・gyaku＝右向き"""
+def tori(im, x, y, sc, t, ph, kind, tk, d=0.0, gyaku=False, utsuri=True, yori=0.0, shu=False):
+    """x,y,sc は画面の上の位置と大きさ。kind 0＝歩いてはつつく・1＝立って見回す・2＝つつきつづける。tk＝飛び立つまでの秒（負なら地上）"""
     def oku_put(sp, key, xx, yy, an, **kw):
-        s2 = oku(sp, d, key); a2 = an
+        s2 = oku(sp, d, key, yori); a2 = an
         if gyaku: s2 = (s2[0][:, ::-1], s2[1][:, ::-1]); a2 = (s2[0].shape[1] - an[0], an[1])
-        if utsuri and tk < 0:                                                            # 泥に映る姿（逆さ・うすく）と、足もとの影
-            cv2.ellipse(im, (int(xx), int(yy + 2 * sc)), (int(60 * sc), max(int(7 * sc), 1)), 0, 0, 360, (96, 104, 138), -1, cv2.LINE_AA)
-            put(im, (s2[0][::-1], s2[1][::-1] * 0.22), xx, yy + 2 * sc, sc, anchor=(a2[0], s2[0].shape[0] - a2[1]), sy=0.7)
         put(im, s2, xx, yy, sc, anchor=a2, **kw)
-    if tk >= 0:
-        # 飛び立ち（作り手・12月22日（夜）「ここの離陸の飛行もひどい」→ 一定の角度ですべるように上がっていたのをやめた）：
-        #   ①0.12秒 身をかがめる ②足でけって、深い打ちおろしを速く（1秒9回）、急な角度（約40度）で上がる ③1秒ほどで角度がゆるみ（約12度）、羽ばたきも1秒6回へ。だんだん速くなる
-        if tk < 0.12: oku_put(TATSU, 'ta', x, y + 6 * sc, FT[0], sy=0.9); return
+    def kage(xx, yy, sp, an):                                                            # 足もとの影と、ぬれた泥に映る姿
+        if not utsuri: return
+        cv2.ellipse(im, (int(xx), int(yy + 2 * sc)), (int(60 * sc), max(int(7 * sc), 1)), 0, 0, 360, (112, 122, 152), -1, cv2.LINE_AA)
+        s2 = oku(sp, d, 'u' + str(id(sp) % 997), yori); a2 = an
+        if gyaku: s2 = (s2[0][:, ::-1], s2[1][:, ::-1]); a2 = (s2[0].shape[1] - an[0], an[1])
+        put(im, (s2[0][::-1], s2[1][::-1] * 0.2), xx, yy + 2 * sc, sc, anchor=(a2[0], s2[0].shape[0] - a2[1]), sy=0.7)
+    if tk >= 0:                                                                          # 飛び立ち：かがむ → 急な角度で速く打つ → 1秒ほどでゆるむ
+        if tk < 0.12: kage(x, y, TATSU, FT[0]); oku_put(TATSU, 'ta', x, y + 6 * sc, FT[0], sy=0.9); return
         u = tk - 0.12; hz = 9.0 - 3.0 * smooth(min(u / 1.0, 1)); p = (u * hz + ph * 0.3) % 1.0; k = HORD[int(p * 6)]; ang = math.radians(40 - 28 * smooth(min(u / 1.1, 1)))
         dist = (2.2 * u + 2.6 * u * u) * 520 * sc; dx = dist * math.cos(ang) * (1 if gyaku else -1); dy = (2.2 * u * math.sin(math.radians(40)) + 1.0 * u * u * math.sin(math.radians(16))) * 520 * sc
-        s2 = oku(TOBU[k], d, 'to%d' % k); an = HB[k]
+        s2 = oku(TOBU[k], d, 'to%d' % k, yori); an = HB[k]
         if gyaku: s2 = (s2[0][:, ::-1], s2[1][:, ::-1]); an = (s2[0].shape[1] - an[0], an[1])
         put(im, s2, x + (-120 if not gyaku else 120) * sc + dx, y - 250 * sc - dy - 14 * sc * math.sin(2 * math.pi * p), sc, anchor=an, rot=(1 if not gyaku else -1) * math.degrees(ang) * 0.55); return
-    c = (t * 0.55 + ph) % 3.0
-    if kind == 1: oku_put(TATSU, 'ta', x, y, FT[0], sy=1 + 0.012 * math.sin(t * 4 + ph)); return
-    if kind == 2 or c > 1.9: oku_put(TSUTSUKU, 'ts', x, y, FT[3], rot=2.5 * math.sin(t * 11 + ph)); return
-    k = int(t * 4.5 + ph) % 2; oku_put(ARUKU[k], 'ar%d' % k, x + (42 if gyaku else -42) * sc * (c if c < 1.9 else 1.9), y - 3 * sc * abs(math.sin(t * 14 + ph)), FT[1 + k])
-def higata(t, yori=False):
-    im = HG.copy(); z = 1.9
-    if yori: im = cv2.warpAffine(im, np.float32([[z, 0, W / 2 - (HERO[0] - 120) * z], [0, z, H * 0.62 - (HERO[1] - 150) * z]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    for j in range(7):                                                                   # 奥を低く飛んで移っていく小さな群れ
-        fx = 2100 - 260 * t - 34 * j - 12 * (j % 2); fy = 600 - 8 * (j % 3) + 5 * math.sin(t * 2 + j); k = HORD[int(((t * 6.5 + j * 0.23) % 1.0) * 6)]; s2 = oku(TOBU[k], 1.0, 'to%d' % k); sc = 0.085
-        if yori: fx, fy, sc = (fx - (HERO[0] - 120)) * z + W / 2, (fy - (HERO[1] - 150)) * z + H * 0.62, sc * z
-        if -100 < fx < W + 100: put(im, s2, fx, fy, sc, anchor=HB[k])
+    c = (t * 0.5 + ph) % 3.4                                                             # 2.1秒 歩く（3回り） → 1.3秒 つつく、のくり返し
+    if kind == 1: kage(x, y, TATSU, FT[0]); oku_put(TATSU, 'ta', x, y, FT[0], sy=1 + 0.006 * math.sin(t * 6 + ph)); return
+    if kind == 2 or c > 2.1:
+        xx = x + (-1 if not gyaku else 1) * (3.0 * WALK.C * sc if kind != 2 else 0); kage(xx, y, TSUTSUKU, FT[3]); oku_put(TSUTSUKU, 'ts', xx, y, FT[3], rot=2.5 * math.sin(t * 11 + ph)); return
+    w = c / 2.1; ws = w - 0.1 * math.sin(2 * math.pi * w) / math.pi; xx = x + (-1 if not gyaku else 1) * 3.0 * WALK.C * sc * ws; kage(xx, y, TATSU, FT[0])
+    WALK.draw(im, xx, y, sc, 3.0 * ws, tatsu=smooth(seg(w, 0.9, 1.0)), gyaku=gyaku, kara=(oku(TATSU, d, 'ta', yori)[0], WALK.kara[1]), iro=lambda c_: c_ * (1 - 0.55 * d * (1 - 0.5 * yori)) + MOYA * 0.55 * d * (1 - 0.5 * yori))
+CAM_Z = [(0.0, E.WCAM), (T_PAN, E.WCAM), (T_PAN + PAN, (960.0, 540.0, 1.0)), (T_YORI, (960.0, 540.0, 1.0)), (T_YORI + 0.9, (HERO[0] - 60, HERO[1] - 170, 1.9)), (T_TATSU - 1.1, (HERO[0] - 60, HERO[1] - 170, 1.9)), (T_TATSU - 0.2, (960.0, 540.0, 1.0)), (T_END + 1, (960.0, 540.0, 1.0))]
+def cam(t):                                                                              # 止まる → ゆっくり動きだす → 着く前にゆるめる
+    i = max(j for j, (tt, _) in enumerate(CAM_Z) if tt <= t); i = min(i, len(CAM_Z) - 2); (t0, a), (t1, b) = CAM_Z[i], CAM_Z[i + 1]; k = smooth(seg(t, t0, t1)); lz = math.log(a[2]) * (1 - k) + math.log(b[2]) * k
+    return a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, math.exp(lz)
+def higata(t, c=None):
+    cx, cy, z = cam(t) if c is None else c; im, P = E.umibe(cx, cy, z); yori = smooth(seg(z, 1.2, 1.8)); lv = np.array((0.95, 0.97, 1.0), np.float32)
+    for j in range(7):                                                                   # 沖を低く飛んで移っていく小さな群れ
+        fx, fy = P(820 - 70 * t - 30 * j - 10 * (j % 2), 452 - 6 * (j % 3) + 4 * math.sin(t * 2 + j)); k = HORD[int(((t * 6.5 + j * 0.23) % 1.0) * 6)]; s2 = oku(TOBU[k], 1.0, 'to%d' % k, yori)
+        if -100 < fx < W + 100: put(im, s2, fx, fy, 0.07 * z, anchor=HB[k])
     for x, y, ph, kind, dl, gy in MURE:
-        f = (y - 640) / 370.0; sc = 0.13 + 0.45 * f ** 1.3; tk = t - T_TATSU - dl * 0.7 - 0.5 * (1 - f); d = 1 - f                    # 手前から順に飛び立つ
-        if yori: x, y, sc = (x - (HERO[0] - 120)) * z + W / 2, (y - (HERO[1] - 150)) * z + H * 0.62, sc * z
-        if -300 < x < W + 300: tori(im, x, y, sc, t, ph, kind, tk, d=d, gyaku=gy and tk < 0, utsuri=not yori or f > 0.4)
-    hx, hy, hs = (W / 2 + 120 * 1.9, H * 0.62 + 150 * 1.9, 0.62 * 1.9) if yori else (HERO[0], HERO[1], 0.62)
-    tori(im, hx, hy, hs, t, 0.4, 0 if t < T_TATSU - 0.6 else 1, t - T_TATSU - 1.0)      # 主役：歩いて、つついて、顔を上げて、飛び立つ
+        f = fuka(y); tk = t - T_TATSU - dl * 0.7 - 0.5 * (1 - f); X, Y = P(x, y); sc = okisa(y) * z
+        if -300 < X < W + 300 and Y < H + 300: tori(im, X, Y, sc, t, ph, kind, tk, d=1 - f, gyaku=gy and tk < 0, yori=yori)
+    X, Y = P(*HERO); tori(im, X, Y, 0.6 * z, t, 0.4, 0 if t < T_TATSU - 0.6 else 1, t - T_TATSU - 1.0, yori=yori)   # 主役
+    # 4-2 のオオジシギ：泥の岸から飛び立ち、左へ低く飛んで、沖のほうへ小さくなっていく（絵の中の位置で動くので、カメラが引くと自然に小さくなる）
+    x0, y0 = E.LANDW[0] - 150 / E.WCAM[2], E.LANDW[1]; s0 = E.SW / E.WCAM[2]; T0 = 0.2
+    if t < T0: X, Y = P(x0, y0); put(im, E.TATSU[0], X, Y, s0 * z, anchor=E.TA_[0])
+    elif t < T0 + 0.2: X, Y = P(x0, y0); put(im, E.TATSU[3], X, Y, s0 * z, anchor=E.TA_[3])
+    elif t < T0 + 4.2:
+        u = t - T0 - 0.2; g = 1 - math.exp(-u * 0.9); far = smooth(seg(u, 1.2, 3.8)); X, Y = P(x0 - 80 - 1050 * g, y0 - 120 - 150 * (1 - math.exp(-u * 3)) - 110 * far)
+        E.tobu(im, t, X, Y, s0 * z * (1 - 0.8 * far), lv, hz=8.0 - 2.0 * seg(u, 0, 0.8), rot=18 - 14 * seg(u, 0, 0.8))
     return im
-def frame(t):
-    # 作り手・12月22日（夜）「海の方に目を向けると…じゃない。この鳥がさらに動いた先に次の鳥がいるかんじに」→ 湿地のオオジシギが飛び立ち、左へ低く飛ぶ。画面がそれを追うと、干潟と群れが見えてくる。オオジシギはそのまま奥へ
-    #   （歩かせる案は、1画面ぶん進むのに足が1秒18回まわる計算になるのでやめた）。語り「この鳥が飛んでいく先、潮の引いた干潟には…」（こちらの案）
-    PAN = 1.7
-    if t < T_PAN + PAN + 0.7:
-        fr = E.WET.copy(); x0, y0 = E.LAND[0] - 150, E.LAND[1]; T0 = 0.25; lv = np.array((0.95, 0.97, 1.0), np.float32)
-        if t >= T_PAN:
-            v = smooth(seg(t, T_PAN, T_PAN + PAN)); fr = TS.yoko(fr, higata(t), v, hidari=True, haba=760)   # 湿地と干潟のつぎ目は 760px かけてなじませる（前は2枚の絵がまっすぐな線でつながっていた）
-            if v >= 1 and t >= T_PAN + PAN + 0.55: return higata(t, yori=False)
-        if t < T0: put(fr, E.TATSU[0], x0, y0, E.SW, anchor=E.TA_[0])
-        elif t < T0 + 0.22: put(fr, E.TATSU[3], x0, y0, E.SW, anchor=E.TA_[3])                 # かがむ
-        else:
-            u = t - T0 - 0.22; far = smooth(seg(t, T_PAN + 0.5, T_PAN + PAN + 0.5))               # 画面の中では左上へ。干潟に入ったら、奥へ小さくなっていく
-            bx = x0 - 150 - 260 * (1 - math.exp(-u * 2.2)) - 500 * far; by = y0 - 215 - 250 * (1 - math.exp(-u * 3.0)) + 60 * far
-            E.tobu(fr, t, bx, by, E.SW * (1 - 0.62 * far), lv, hz=8.0 - 2.0 * seg(u, 0, 0.8), rot=18 - 14 * seg(u, 0, 0.8))
-        return fr
-    return higata(t, yori=(T_YORI <= t < T_TATSU - 0.2))
+def frame(t): return higata(t)
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj15_v.mp4'
     encode(frame, int(T_END * FPS), out); print(out, T_END, LEAD)

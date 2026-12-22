@@ -121,9 +121,13 @@ def umi_frame(t):
     tobu(im, t, 900 - 180 * far - 330 * ta, 420 + 60 * far + 110 * dn, sc, lv, rot=-8 * dn)
     return chizu(im, t)
 # ---- 湿地に降りる ----
-_w = cv2.resize(cv2.imread(D.AI + 'sj14_shicchi.png'), (W, H), interpolation=cv2.INTER_CUBIC); ZW = 1.5
-WET = cv2.warpAffine(_w, np.float32([[ZW, 0, W / 2 - 600 * ZW], [0, ZW, H / 2 - 690 * ZW]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)   # 着地がよく見えるように、泥の岸に寄った画
-LAND = (W / 2 + (455 - 600) * ZW, H / 2 + (752 - 690) * ZW); SW = 0.9
+# 海辺は1枚の続いた絵（ai/sj14_umibe.png：右が湿地、左へ行くほど草が減って干潟。作り手・12月22日（夜）「この間を全く自然につくることはできないんかな」→ 湿地と干潟を別々の2枚にしていたのをやめた）。
+#   4-2 の着陸も 4-3 の干潟も、この絵の中でカメラ（まん中 cx,cy と寄り z。絵の全体を画面いっぱいにしたときの座標）を動かして見せる
+PANO = cv2.imread(D.AI + 'sj14_umibe.png'); PS = W / PANO.shape[1]
+def umibe(cx, cy, z):
+    z = max(z, 1.0); cx = min(max(cx, W / 2 / z), W - W / 2 / z); cy = min(max(cy, H / 2 / z), PANO.shape[0] * PS - H / 2 / z); k = PS * z
+    return cv2.warpAffine(PANO, np.float32([[k, 0, W / 2 - cx * z], [0, k, H / 2 - cy * z]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), (lambda x, y: ((x - cx) * z + W / 2, (y - cy) * z + H / 2))
+WCAM = (1420.0, 640.0, 1.88); WET, _wp = umibe(*WCAM); LANDW = (1372.0, 772.0); LAND = _wp(*LANDW); SW = 0.9; YA_WET = 300   # 湿地の寄り・降りる所（泥の岸）・手前が始まる行
 T_ORI, T_CHAKU = T_WET + 0.45, T_WET + 1.5   # 作り手・12月22日（夜）「着陸する時、速度が遅いかも」→ 降りてくる時間を 2.7秒 → 1.05秒に（この寄りだと体 30センチ＝約300px。入りは秒速4メートルほど、着く直前は1メートルほど）
 def shicchi(t):
     """着陸（作り手 2026-12-22「着陸のアニメーションがない」）：①つばさを広げたまま、すべるように降りてくる ②体を起こして、強く羽ばたいてブレーキ
@@ -171,7 +175,7 @@ _fn = ImageFont.truetype(_sp.run(['fc-match', '-f', '%{file}', 'Poppins:bold'], 
 def tatoe(im, t):
     a = smooth(seg(t, T_A0, T_A0 + 0.4)) * (1 - smooth(seg(t, T_A1 - 0.35, T_A1)))
     if a <= 0: return im
-    ox = int((1 - a) * 980); lay = im.copy(); x0, y0, x1, y1 = 1000 + ox, 50, 1880 + ox, 950
+    ox = 0; lay = im.copy(); x0, y0, x1, y1 = 1000, 50, 1880, 950
     cv2.rectangle(lay, (x0 + 30, y0), (x1 - 30, y1), (44, 30, 34), -1); cv2.rectangle(lay, (x0, y0 + 30), (x1, y1 - 30), (44, 30, 34), -1)
     for px, py in ((x0 + 30, y0 + 30), (x1 - 30, y0 + 30), (x0 + 30, y1 - 30), (x1 - 30, y1 - 30)): cv2.circle(lay, (px, py), 30, (44, 30, 34), -1, cv2.LINE_AA)
     cx, cy = GC[0] + ox, GC[1] + 70; g = smooth(seg(t, M['地球を'] - 1.3, T_A1 - 0.6)) * 0.82; gm = smooth(seg(t, T_A0 + 0.45, T_A0 + 1.3))    # 先に鳥の道すじ（5800 km）→ 次に人が歩く
@@ -185,16 +189,16 @@ def tatoe(im, t):
         if g > 0: cv2.ellipse(lay, (cx, cy), (GR + 16, GR + 16), -90, 0, 360 * g, (80, 170, 255), 9, cv2.LINE_AA)                # 歩いた所（上から時計回り）
         cv2.ellipse(lay, (cx, cy), (GR + 16, GR + 16), -90, 360 * g, 360, (110, 96, 104), 3, cv2.LINE_AA)                        # 残り
         th = -math.pi / 2 + 2 * math.pi * g; _hito(lay, cx + (GR + 22) * math.cos(th), cy + (GR + 22) * math.sin(th), th + math.pi / 2, 112, g * 30)
-    return cv2.addWeighted(im, 1 - 0.96 * a, lay, 0.96 * a, 0) if a < 1 else cv2.addWeighted(im, 0.04, lay, 0.96, 0)
+    return TS.pon(im, lay, (1000, 50, 1880, 950), a)                                   # 横からすべらせず、その場でふくらんで出る
 def frame(t):
     if T_A0 <= t < T_A1: return tatoe(umi_frame(t), t)
-    if t < T_UMI + 0.4:
+    if t < T_UMI + 0.7:
         fr = D.kusa(D.T_END + t, tobu=t - T_TOBU if t > T_TOBU - 0.3 else None)
-        if t >= T_UMI: fr = TS.tate(fr, umi_frame(t), smooth(seg(t, T_UMI, T_UMI + 0.4)), ue=True)   # 飛び立った鳥を追って、カメラが上がる（下に牧草地が広がる）
+        if t >= T_UMI: fr = TS.tsuri(fr, umi_frame(t), seg(t, T_UMI, T_UMI + 0.7), 640)              # 飛び立った鳥を追ってカメラが上がる：手前の草は下へ速く出ていき、遠くの山は空に溶け、下に牧草地が広がる
         return fr
     if t < T_WET: return umi_frame(t)
-    k = smooth(seg(t, T_WET, T_WET + 0.45))
-    return shicchi(t) if k >= 1 else TS.tate(umi_frame(t), shicchi(t), k, ue=False)                   # 降りていく鳥を追って、カメラが湿地へ下がる
+    k = seg(t, T_WET, T_WET + 0.7)
+    return shicchi(t) if k >= 1 else TS.tsuri(shicchi(t), umi_frame(t), 1 - k, YA_WET)                # 降りていく鳥を追ってカメラが下がる：遠くの岸と木はその場に現れ、手前の泥と水が下から上がってくる
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj14_v.mp4'
     encode(frame, int(T_END * FPS), out); print(out, T_END, LEAD)

@@ -258,7 +258,7 @@ HIRU = np.array((0.72, 1.16, 0.86), np.float32)
 MFX, T_MW, MV = 1250.0, 4.5, 150.0                                                      # メスの立つ所・歩きだす時刻（場面の頭から）・歩く速さ px/秒
 def _kaminari(im, u, a):
     """左半分の板：雷（作り手・12月22日（夜）「雷シギとかの話の時、画面半分を雷のアニメーションを出して」）。暗い雲から、いなずまが3回落ちる。落ちた瞬間は板の中が明るくなる"""
-    ox = -int((1 - a) * 900); lay = im.copy(); x0, y0, x1, y1 = 40 + ox, 50, 900 + ox, 950; C0 = (58, 40, 44)
+    ox = 0; lay = im.copy(); x0, y0, x1, y1 = 40, 50, 900, 950; C0 = (58, 40, 44)
     cv2.rectangle(lay, (x0 + 30, y0), (x1 - 30, y1), C0, -1); cv2.rectangle(lay, (x0, y0 + 30), (x1, y1 - 30), C0, -1)
     for px, py in ((x0 + 30, y0 + 30), (x1 - 30, y0 + 30), (x0 + 30, y1 - 30), (x1 - 30, y1 - 30)): cv2.circle(lay, (px, py), 30, C0, -1, cv2.LINE_AA)
     fl = 0.0
@@ -274,7 +274,7 @@ def _kaminari(im, u, a):
         cv2.circle(lay, (cx + ox + int(6 * math.sin(u * 0.8 + cx)), cy), r_, tuple(int(c + 26 * fl) for c in (104, 86, 92)), -1, cv2.LINE_AA)
     for i in range(26):                                                                    # 雨
         q = (u * 1.9 + i * 0.137) % 1.0; rx = 90 + (i * 131) % 760 + ox; ry = 400 + 520 * q; cv2.line(lay, (rx, int(ry)), (rx - 14, int(ry + 44)), (150, 132, 136), 3, cv2.LINE_AA)
-    lay[:, max(x1, 0):] = im[:, max(x1, 0):]; return lay
+    return TS.pon(im, lay, (40, 50, 900, 950), a)
 def mesu(t):
     """メスが聞いている。空の急降下（sora）から、落ちる鳥を追って草むらへ降りてきた続き。
        オスの動きは1本の線でつなぐ（作り手・12月22日（夜）「奥の鳥が消えたり、急降下のはずなのに横に飛んでたり不自然」）：
@@ -286,9 +286,9 @@ def mesu(t):
         nonlocal im
         for j in range(3):
             ph = (n - j * 0.5) % 2.0 / 2.0; r = (50 + 90 * ph) * sc; lay = im.copy(); cv2.ellipse(lay, (int(ox + 20 * sc), int(oy - 26 * sc)), (int(r), int(r)), -52, -26, 26, (150, 110, 120), max(int(4 * sc), 2), cv2.LINE_AA); im = cv2.addWeighted(im, ph, lay, 1 - ph, 0)
-    if u < 1.2: d = u / 1.2; ox, oy = 1560 - 330 * d, -60 + 520 * d; wa(ox, oy, oto_n(u), 1.0); put(im, OTIRU, ox, oy, 0.34, rot=-14)                       # ①
+    if 0.45 <= u < 1.2: d = (u - 0.45) / 0.75; ox, oy = 1130 - 230 * d, 250 + 270 * d; wa(ox, oy, oto_n(u), 1.0); put(im, OTIRU, ox, oy, 0.34, rot=-14, alpha=min(d * 4, 1))   # ①（空の場面で落ちていた鳥の続き。カメラが引いたぶん小さい）
     elif u < 2.5:                                                                                                                                    # ②
-        d = (u - 1.2) / 1.3; ox = 1230 - 420 * d; oy = 460 + 70 * math.sin(math.pi * min(d * 2.2, 1)) * (1 - d) - 620 * d ** 1.5; p = (u * 8.0) % 1.0; k = int(p * 8) % 8
+        d = (u - 1.2) / 1.3; ox = 900 - 420 * d; oy = 460 + 70 * math.sin(math.pi * min(d * 2.2, 1)) * (1 - d) - 620 * d ** 1.5; p = (u * 8.0) % 1.0; k = int(p * 8) % 8
         put(im, HANE[k], ox, oy, 0.24, anchor=HA[k], rot=-10 + 38 * smooth(min(d * 2, 1)))
     if 2.6 <= u < 3.75: d = (u - 2.6) / 1.15; ox, oy = 2000 - 640 * d, -120 + 640 * d; wa(ox, oy, oto_n(d * 1.3), 1.7); put(im, OTIRU, ox, oy, 0.62, rot=-14)   # ③ 45度
     elif 3.75 <= u < 4.9:                                                                                                                            # ④
@@ -337,7 +337,7 @@ def frame(t):
     if t < T_SORA: return denchu(t)
     if t < T_SORA + 0.4: return TS.tate(denchu(t), sora(t), smooth(seg(t, T_SORA, T_SORA + 0.4)), ue=True)       # 飛び立った鳥を追って、カメラが空へ上がる
     if t < T_MESU: return sora(t)
-    if t < T_MESU + 0.5: return TS.tate(sora(t), mesu(t), smooth(seg(t, T_MESU, T_MESU + 0.5)), ue=False)        # 落ちる鳥を追って、草むらへ降りる
+    if t < T_MESU + 0.7: return TS.tsuri(mesu(t), sora(t), 1 - seg(t, T_MESU, T_MESU + 0.7), 600)                # 落ちる鳥を追ってカメラが下がる：遠くの山が現れ、手前の草が下から上がってくる
     if t < T_HINA: return mesu(t)
     if t < T_NATSU: return hina(t)                                                       # メスが歩いていくと、後ろの草からひなが出てくる（同じ草むら）
     if t < T_KUSA + 0.5:                                                                 # 同じ風景のまま、夏の昼 → 夏の終わりの夕方
