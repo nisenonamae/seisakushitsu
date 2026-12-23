@@ -43,13 +43,16 @@ SEG = [('/home/claude/out/sj01_vv_yukkuri.mp4', None, 0, [(0, '空になった�
        ('/tmp/sj33_v.mp4', NV + 'sj33_yukkuri.wav', 0.30, [(0, '旅のふり返り')]),
        ('/tmp/sj34_v.mp4', NV + 'sj34_yukkuri.wav', 0.30, [(0, 'キョクアジサシ・月へ行く鳥')]),
        ('/tmp/sj35_v.mp4', NV + 'sj35_yukkuri.wav', 0.90, [(0, '頭の上')])]
+KUGIRI = {1: 1, 7: 2, 13: 3, 16: 4}
 if __name__ == '__main__':
+    import fcntl; _lk = open('/tmp/tooshi.lock', 'w'); fcntl.flock(_lk, fcntl.LOCK_EX)      # 2つ同時に動くと出力が壊れる（12月22日）ので、前のが終わるまで待つ
+    import heikou; SEG = heikou.seg(SEG); SHOU = os.environ.get('TS_SHOU') == '1'; Z = 0.5 if SHOU else 1.0   # TS_SHOU=1：確かめる用の小さい通し（960×540・番号つきだけ。並行づくり用）
     head = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/out/jo_tooshi'
     ins, fc, lab, t0, k, n = [], [], [], 0.0, 0, 0
-    KUGIRI = {1: 1, 7: 2, 13: 3, 16: 4}; dan, ban = 0, 0                       # 通し番号 → 段（1＝つかみ・2＝証拠・3＝予告）。番号は「段-その中の順」
+    dan, ban = 0, 0                       # 通し番号 → 段（1＝つかみ・2＝証拠・3＝予告）。番号は「段-その中の順」
     for i, (v, w, lead, subs) in enumerate(SEG):
         d = dur(v); vi = len(ins) // 2; ins += ['-i', v]
-        fc.append(f'[{vi}:v]fps=30,setpts=PTS-STARTPTS,trim=0:{d}[v{i}]')
+        fc.append(f'[{vi}:v]fps=30,scale={int(1920 * Z)}:{int(1080 * Z)},setsar=1,setpts=PTS-STARTPTS,trim=0:{d}[v{i}]')
         if w: ai = len(ins) // 2; ins += ['-i', w]; ms = int(lead * 1000); fc.append(f'[{ai}:a]adelay={ms}|{ms},aresample=44100,aformat=channel_layouts=stereo,apad,atrim=0:{d}[a{i}]')
         else: fc.append(f'[{vi}:a]aresample=44100,aformat=channel_layouts=stereo,apad,atrim=0:{d}[a{i}]')
         for j, (s, name) in enumerate(subs):
@@ -57,11 +60,15 @@ if __name__ == '__main__':
         t0 += d
     fc.append(''.join(f'[v{i}][a{i}]' for i in range(len(SEG))) + f'concat=n={len(SEG)}:v=1:a=1[v][a]')
     FONT = subprocess.check_output(['fc-match', '-f', '%{file}', 'Noto Sans CJK JP:bold'], text=True)
-    dt = ','.join(f"drawtext=fontfile='{FONT}':text='{n}  %{{eif\\:t-{a:.3f}\\:d}}秒':x=28:y=24:fontsize=54:fontcolor=white:box=1:boxcolor=0x2A1026@0.78:boxborderw=14:enable='between(t,{a:.3f},{b:.3f})'" for n, name, a, b in lab)
-    fc.append(f'[v]split[vc][vb0];[vb0]{dt}[vb];[a]asplit[a1x][a2x]')
-    enc = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p']
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error'] + ins + ['-filter_complex', ';'.join(fc), '-map', '[vc]', '-map', '[a1x]'] + enc + ['-c:a', 'aac', '-b:a', '192k', head + '.mp4',
-                    '-map', '[vb]', '-map', '[a2x]'] + enc + ['-c:a', 'aac', '-b:a', '192k', head + '_bangou.mp4'], check=True)
+    dt = ','.join(f"drawtext=fontfile='{FONT}':text='{n}  %{{eif\\:t-{a:.3f}\\:d}}秒':x={int(28 * Z)}:y={int(24 * Z)}:fontsize={int(54 * Z)}:fontcolor=white:box=1:boxcolor=0x2A1026@0.78:boxborderw={int(14 * Z)}:enable='between(t,{a:.3f},{b:.3f})'" for n, name, a, b in lab)
+    if SHOU:
+        fc.append(f'[v]{dt}[vb]')
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error'] + ins + ['-filter_complex', ';'.join(fc), '-map', '[vb]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', head + '_bangou.mp4'], check=True)
+    else:
+        fc.append(f'[v]split[vc][vb0];[vb0]{dt}[vb];[a]asplit[a1x][a2x]')
+        enc = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p']
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error'] + ins + ['-filter_complex', ';'.join(fc), '-map', '[vc]', '-map', '[a1x]'] + enc + ['-c:a', 'aac', '-b:a', '192k', head + '.mp4',
+                        '-map', '[vb]', '-map', '[a2x]'] + enc + ['-c:a', 'aac', '-b:a', '192k', head + '_bangou.mp4'], check=True)
     for n, name, a, b in lab: print('%s %s %d:%02d' % (n, name, a // 60, a % 60))
     json.dump([[n, name, round(a, 2), round(b, 2)] for n, name, a, b in lab], open(head + '_bangou.json', 'w'), ensure_ascii=False)   # 確かめる画面（miru.py）用の場面の表
     import miru; miru.make(head + '_bangou.json', os.path.dirname(head) + '/kakunin.html')
