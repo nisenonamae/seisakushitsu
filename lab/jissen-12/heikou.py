@@ -3,6 +3,7 @@
 # 使い方（くわしくは 引き継ぎ_並行.md）：
 #   python3 heikou.py junbi B        … 新しいログの最初に1回。自分の名前を決め、声のファイルを手元に戻す
 #   python3 heikou.py yomu           … 作り手のメモを読む（どのログの担当かを頭に付ける）
+#   python3 heikou.py miharu         … 確かめる画面の「見たよ」が押されたか見る（10分おき。押されていたら受け取りを書いてメモを出す）
 #   python3 heikou.py dasu [場面…]   … 自分の担当の場面（動画＋声）を持ち寄りに出す
 #   python3 heikou.py todokeru       … dasu → 通しを組み立て → 確かめる画面へ（途中でほかのログが出したら組み直す）
 #   python3 heikou.py tantou C sj20 sj21 …  … 担当を付け替える
@@ -94,6 +95,12 @@ def yomu():
     for n in d['notes']:
         st = b.get(n['tag'].split('（')[0], '?'); o = nushi(st) if st != '?' else '?'; print('★' if o == me else '　', '[%s %s]' % (o, st), n['tag'], n['m'])
     print('★＝このログの担当。ほかのログの分は直さない（そのログで作り手が「見たよ」と言う）')
+def miharu():                                 # 見張り：確かめる画面の「見たよ」が新しく押されていたら、受け取りを書いてメモを出す（各ログが10分おきに呼ぶ）
+    pull(NDR); p = ND + 'kakunin/memo.json'; me = watashi(); f = os.path.expanduser('~/.seisaku_tanomu')
+    t = json.load(open(p)).get('tanomu', '') if os.path.exists(p) else ''; old = open(f).read() if os.path.exists(f) else ''
+    if not t or t == old: print('MIHARU なし'); return False
+    open(f, 'w').write(t); u = ND + 'kakunin/uketa_%s.json' % me; json.dump({'log': me, 'tanomu': t, 'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}, open(u, 'w'))
+    push(NDR, [u], '制作室: 見たよの受け取り ' + me); print('MIHARU 新しい「見たよ」', t); yomu(); return True
 def tantou(name, sts):
     pull(HERE); t = tan()
     for s in sts: t['bamen'][s] = name
@@ -116,5 +123,6 @@ if __name__ == '__main__':
     elif a[0] == 'dasu': dasu([x for x in a[1:] if x != '--zenbu'] or None, '--zenbu' in a)
     elif a[0] == 'todokeru': todokeru()
     elif a[0] == 'yomu': yomu()
+    elif a[0] == 'miharu': miharu()
     elif a[0] == 'tantou': tantou(a[1], a[2:])
     elif a[0] == 'kagi': kagi(a[1])
