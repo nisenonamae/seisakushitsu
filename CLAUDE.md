@@ -76,7 +76,7 @@
 - `docs/notes/draw.md`：お絵描きの機能ごとの決まりと経緯
 - `docs/notes/videos.md`：動画ごとの進み具合（洗濯板道路・人工の土地・ロサンゼルスの水・台湾）、チャンネルの設定、エンディングの経緯
 - `tools/WORKER.md`：頼みごとの手順（見出しで探して一部だけ読む）
-- `lab/jissen-12/引き継ぎ_並行.md`：**複数のログで同時に作る**ときの入り方・担当表・持ち寄り（`heikou.py`）。確かめる画面は https://nisenonamae.github.io/seisakushitsu/kakunin.html （「見たよ」ボタン・ログを増やす文もここ）
+- `lab/jissen-12/引き継ぎ_並行.md`：**複数のログで同時に作る**ときの入り方・担当表・持ち寄り（`heikou.py`）。確かめる画面は https://nisenonamae.github.io/seisakushitsu/kakunin.html （担当の印・ログを増やす文もここ。自動の見張りは置かない）
 
 ## 進め方の考え（作り手の方針）
 - 1本あたりの作り手の関わりは長くても30分。直しはすべて「決まり・部品・確認」にして、次から Claude が自動でできるようにする

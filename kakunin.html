@@ -33,7 +33,7 @@ details{margin-top:22px;background:var(--card);border:1px solid var(--line);bord
 <div id="top" class="hide"><video id="v" controls playsinline></video>
 <div id="bar"><div id="now">–</div><input id="memo" placeholder="気になったら、ここに打つ（動画が止まる）→ Enter" autocomplete="off"><button id="save">残す</button></div>
 <div id="nav"><button data-s="-5">← 5秒</button><button data-s="5">5秒 →</button><button id="prev">前の場面</button><button id="next">次の場面</button><span id="name"></span></div></div>
-<div id="list" class="hide"><h2><span>メモ <b id="cnt">0</b>　<span id="st"></span></span><button id="mita">見たよ</button><button id="copy">コピー</button></h2><div id="mst"></div><div id="rows"></div><div id="empty">まだありません。メモは自動で Claude に届きます</div></div>
+<div id="list" class="hide"><h2><span>メモ <b id="cnt">0</b>　<span id="st"></span></span><button id="copy">コピー</button></h2><div id="mst"></div><div id="rows"></div><div id="empty">まだありません。メモは自動で Claude に届きます</div></div>
 <details id="hk" class="hide"><summary>ログを増やす・この画面の場所</summary>
 <div id="tan"></div>
 <div class="pr"><b>この画面</b><code id="p0"></code><button data-cp="p0">コピー</button></div>
@@ -41,7 +41,7 @@ details{margin-top:22px;background:var(--card);border:1px solid var(--line);bord
 <div class="pr"><b>3つめ</b><code id="pC"></code><button data-cp="pC">コピー</button></div>
 <div class="pr"><b>4つめ</b><code id="pD"></code><button data-cp="pD">コピー</button></div>
 <div id="tan2" style="color:var(--sub);font-size:13px">新しいチャットを開いて、上の文を貼るだけ。まず2つめで試して、うまくいったら3つめを足す。</div></details>
-</div><div id="toast"></div><div id="ver">確かめる画面 v2</div>
+</div><div id="toast"></div><div id="ver">確かめる画面 v3</div>
 <script>
 // 確かめる画面（作り手・2026-12-22「いちいちダウンロードするのめんどくさい」）：開くだけで通しが流れ、メモは自動で notion-daily に残る（Claude がそこを読む）。
 //   動画：roadmap/apps/seisakushitsu/videos/<題材>/kakunin/tooshi.mp4、場面の表：tooshi.json、メモ：memo.json（data.json には触らない）。トークンは制作室と同じ（gh_o・gh_r・gh_t）
@@ -104,17 +104,11 @@ async function start(){
     show(URL.createObjectURL(new Blob(parts,{type:"video/mp4"})),"通し "+VER);if(notes.length)st("前のメモがあります")}
   catch(e){$("lmsg").innerHTML="<b>読みこめませんでした</b>（"+e.message+"）";$("pbar").classList.add("hide")}}
 // ---- 見たよ（並行づくり・2026-12-23）：押すと memo.json に印が付き、各ログが見張りで気づいて、自分の担当のメモを直しに入る ----
-let LOGS={}, ukeTimer=null;
+let LOGS={};
 const PROMPT=n=>"制作室の `lab/jissen-12/引き継ぎ_並行.md` を読んで、ログ "+n+" として「渡り鳥の地球一周」の並行づくりに入って。";
 function heikou(){$("hk").classList.remove("hide");$("p0").textContent=location.origin+location.pathname;["B","C","D"].forEach(n=>$("p"+n).textContent=PROMPT(n));
   const by={};Object.entries(NUSHI).forEach(([k,l])=>(by[l]=by[l]||[]).push(k));$("tan").textContent="いまの担当　"+Object.keys(by).sort().map(l=>l+"："+(l==="A"&&Object.keys(by).length>1?"そのほか全部":by[l][0]+"〜"+by[l][by[l].length-1])).join("　／　")}
 document.querySelectorAll("[data-cp]").forEach(b=>b.onclick=async()=>{const x=$(b.dataset.cp).textContent;try{await navigator.clipboard.writeText(x)}catch(e){const a=document.createElement("textarea");a.value=x;document.body.append(a);a.select();document.execCommand("copy");a.remove()}toast("コピーしました")});
-async function uketa(){try{const r=await fetch(API(DIR.slice(0,-1)),{headers:HD("application/vnd.github+json"),cache:"no-store"});if(!r.ok)return;const fs=(await r.json()).filter(f=>/^uketa_.+\.json$/.test(f.name));const got=[];
-    for(const f of fs){const j=await (await fetch(API(DIR+f.name),{headers:HD("application/vnd.github.raw"),cache:"no-store"})).json();if(j.tanomu===TANOMU)got.push(j.log)}
-    const all=Object.keys(LOGS).sort(), rest=all.filter(l=>!got.includes(l));$("mst").textContent="頼みました。"+(got.length?"受け取り："+got.sort().join("・")+" ✓　":"")+(rest.length?"まだ："+rest.join("・")+"（見張りは10分おき。急ぐときはチャットで「見たよ」）":"全部のログが直しに入りました");
-    if(!rest.length){clearInterval(ukeTimer);ukeTimer=null}}catch(e){}}
-$("mita").onclick=async()=>{if(!online){toast("オフラインです。チャットで「見たよ」と言ってください");return}if(!notes.length){toast("メモがまだありません");return}
-  TANOMU=new Date().toISOString();$("mst").textContent="頼んでいます…";clearTimeout(putTimer);await push();$("mst").textContent="頼みました。各ログが気づくのを待っています…";clearInterval(ukeTimer);ukeTimer=setInterval(uketa,45000);uketa()};
 start();
 window.__t={text,notes:()=>notes};
 </script></body></html>
