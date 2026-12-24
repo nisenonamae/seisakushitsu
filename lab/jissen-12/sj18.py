@@ -5,7 +5,7 @@
 #   作り手の指摘（12月24日・前の版）：「画面の暗転、そして波紋、全部突然途切れる」→ 暗転も波紋もやめた。場面は全部カメラの動きでつなぐ
 #   要確認：1987年の衝突が霧の中だったかは確かめていない（霧は、ぶつかる所を見せないための絵作り）。小屋・机は想像の絵。道すじはおおよそ。昼夜は3回＋日数の点11個
 from dougu import *
-import sj15 as F, sj14 as E, sj17 as S17, tsunagi as TS, chikyu as CK, nen as NEN
+import sj15 as F, sj14 as E, sj17 as S17, tsunagi as TS, chikyu as CK, nen as NEN, danmen as DN, hab8 as H8
 from PIL import Image, ImageDraw, ImageFont
 import subprocess as _sp
 M, T_END = narr('sj18')
@@ -19,7 +19,7 @@ def key(t, ks):                                                  # かぎの間�
     return ks[-1][1]
 def _waka(sp):                                                   # 若鳥：赤茶をうすく、灰色がかった色に
     h = cv2.cvtColor(sp[0], cv2.COLOR_BGR2HSV).astype(np.float32); h[..., 1] *= 0.5; h[..., 2] = np.clip(h[..., 2] * 1.06, 0, 255); return (cv2.cvtColor(h.astype(np.uint8), cv2.COLOR_HSV2BGR), sp[1])
-WT = [_waka(s) for s in F.TOBU]; WS = _waka(F.SP[0])
+WT = [_waka(s) for s in F.TOBU]; WS = _waka(F.SP[0]); W8 = H8.wakai()
 T_TOBU, T_HIT, T_MADO, T_NAKA, T_SOTO, T_UMI = M['アラスカの半島'] + 0.25, M['ぶつかり'] + 0.1, M['その鳥が'] + 0.2, M['調べて'] - 0.35, M['その後'] - 0.1, M['2022年'] - 0.35
 DOME = (971.0, 552.0); WAKA = [(300 + 37 * j + 22 * math.sin(j * 2.1), 770 + 26 * (j % 3) + 9 * math.cos(j * 1.7), 0.13 * j) for j in range(9)]
 CAM1 = [(0.0, (540.0, 690.0, 1.22)), (T_TOBU, (560.0, 690.0, 1.22)), (T_HIT, (DOME[0] - 40, DOME[1] + 20, 2.3))]
@@ -41,11 +41,11 @@ MADO = (880.0, 681.0); CAM2 = [(T_HIT, (790.0, 600.0, 1.0)), (T_MADO, (830.0, 61
 def dome(t):                                                     # ② 霧が薄れるとドームと小屋 → 明かりの窓へ寄る
     cx, cy, z = key(t, CAM2); z = math.exp(np.interp(t, [T_MADO, T_NAKA + 0.1], [math.log(1.06), math.log(16.0)])) if t > T_MADO else z; im, P, s = view(DM, cx, cy, z); return fog(im, kiri(t))
 # 体の中の絵（トレイの上）：sj17 と同じ絵・同じ作り
-TRAY = (935.0, 690.0); CAM3 = [(T_NAKA, (900.0, 600.0, 1.0)), (M['内臓だけ'] - 0.2, (925.0, 650.0, 1.22)), (M['内臓だけ'] + 1.3, (TRAY[0] + 20, TRAY[1] + 20, 2.1)), (T_SOTO, (TRAY[0] + 20, TRAY[1] + 20, 2.1)), (T_SOTO + 1.5, (345.0, 190.0, 1.5)), (T_UMI + 0.25, (345.0, 150.0, 7.0))]
+TRAY = (935.0, 690.0); CAM3 = [(T_NAKA, (900.0, 600.0, 1.0)), (M['内臓だけ'] - 0.2, (925.0, 650.0, 1.22)), (M['内臓だけ'] + 1.3, (TRAY[0] + 75, TRAY[1] + 5, 2.3)), (T_SOTO, (TRAY[0] + 75, TRAY[1] + 5, 2.3)), (T_SOTO + 1.5, (345.0, 190.0, 1.5)), (T_UMI + 0.25, (345.0, 150.0, 7.0))]
 def tsukue(t):
-    hk = math.exp(-((t - M['脂肪で'] - 0.5) / 0.45) ** 2); n = S17.naka(1.0, 1.0, hk); bw = 700.0; sc = bw / S17.NKW; nh = int(S17.NKH * sc); n = cv2.resize(n, (int(bw), nh), interpolation=cv2.INTER_AREA)
-    al = cv2.resize(S17._al, (int(bw), nh), interpolation=cv2.INTER_AREA)[..., None].astype(np.float32) / 255; tk = TK.copy(); x0, y0 = int(TRAY[0] - bw / 2), int(TRAY[1] - nh / 2)
-    sh = cv2.GaussianBlur(al, (0, 0), 9); roi = tk[y0 + 10:y0 + 10 + nh, x0 + 8:x0 + 8 + int(bw)]; roi[:] = (roi * (1 - 0.22 * sh[..., None] if sh.ndim == 2 else roi * (1 - 0.22 * sh))).astype(np.uint8)   # トレイに落ちる影
+    hk = math.exp(-((t - M['脂肪で'] - 0.5) / 0.45) ** 2); n = DN.e(1.0, 1.0, hk); bw = 640.0; sc = bw / DN.NW; nh = int(DN.NH * sc); n = cv2.resize(n, (int(bw), nh), interpolation=cv2.INTER_AREA)
+    al = cv2.resize(DN.AL, (int(bw), nh), interpolation=cv2.INTER_AREA)[..., None].astype(np.float32) / 255; tk = TK.copy(); x0, y0 = int(TRAY[0] - bw / 2), int(TRAY[1] - nh * 0.66)
+    sh = cv2.GaussianBlur(al, (0, 0), 9).reshape(nh, int(bw), 1); roi = tk[y0 + 10:y0 + 10 + nh, x0 + 8:x0 + 8 + int(bw)]; roi[:] = (roi * (1 - 0.22 * sh)).astype(np.uint8)   # トレイに落ちる影
     roi = tk[y0:y0 + nh, x0:x0 + int(bw)]; lit = np.clip(n.astype(np.float32) * np.array((0.88, 0.95, 1.0), np.float32), 0, 255); roi[:] = (roi * (1 - al) + lit * al).astype(np.uint8)          # スタンドの光の色に少し寄せる
     cx, cy, z = key(t, CAM3); im, P, s = view(tk, cx, cy, z); return im
 # ---- ③ 2022年：発信機を付けた若鳥 ----
@@ -54,9 +54,9 @@ _fn = ImageFont.truetype(_sp.run(['fc-match', '-f', '%{file}', 'Poppins:bold'], 
 def hiru(t): return float(np.interp(t, [T_UMI, M['5か月'], M['飛びきり'], T_END], [0.24, 0.42, 3.05, 3.12]))      # 夕方に飛び立ち、3回めぐって、朝に着く
 BX, BY = 640.0, 470.0
 def umi(t):
-    im, lv, col = E.umi(t, hiru(t)); p = (t * 5.0) % 1.0; k = F.HORD[int(p * 6)]; sc = 0.62; y = BY - 10 * sc * math.sin(2 * math.pi * (p - 0.3)) + 9 * math.sin(t * 0.9)
-    sp = E.hikari(WT[k], lv); put(im, sp, BX, y, sc, anchor=F.HB[k])
-    bx, by = BX + 250 * sc, y - 6 * sc; c = tuple(int(v) for v in np.clip(np.array((40.0, 40.0, 46.0)) * np.asarray(lv, np.float32).reshape(-1)[:3].mean(), 0, 255)); cv2.line(im, (int(bx), int(by)), (int(bx + 92 * sc), int(by - 30 * sc - 3 * math.sin(t * 9))), c, 2, cv2.LINE_AA)          # 発信機のアンテナ（背中から後ろへ）
+    im, lv, col = E.umi(t, hiru(t)); p = (t * 5.0) % 1.0; sc = 0.66; y = BY + 9 * math.sin(t * 0.9); yb = y - 9 * sc * math.sin(2 * math.pi * (p - 0.25))
+    c = tuple(int(v) for v in np.clip(np.array((40.0, 40.0, 46.0)) * np.asarray(lv, np.float32).reshape(-1)[:3].mean(), 0, 255)); bx, by = BX + 70 * sc, yb - 26 * sc
+    cv2.line(im, (int(bx), int(by)), (int(bx + 96 * sc), int(by - 34 * sc - 3 * math.sin(t * 9))), c, 2, cv2.LINE_AA); H8.oku(im, BX, y, sc, p, lv, sp=W8)                                # 発信機のアンテナ（背中から後ろへ）と若鳥
     a = smooth(seg(t, M['5か月'] - 0.1, M['5か月'] + 0.35))
     if a > 0:
         lay = im.copy(); CK.oku(lay, GL, GX, GY, MICHI, smooth(seg(t, M['5か月'] + 0.4, M['飛びきり'] - 0.1))); CK.hi(lay, GX, GY + 250, 360, 11, seg(t, M['11日'] - 0.1, M['飛びきり'] - 0.1) * 1.001)
