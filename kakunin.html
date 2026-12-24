@@ -48,13 +48,16 @@ details{margin-top:22px;background:var(--card);border:1px solid var(--line);bord
 <div class="pr"><b>3つめ</b><code id="pC"></code><button data-cp="pC">コピー</button></div>
 <div class="pr"><b>4つめ</b><code id="pD"></code><button data-cp="pD">コピー</button></div>
 <div id="tan2" style="color:var(--sub);font-size:13px">新しいチャットを開いて、上の文を貼るだけ。まず2つめで試して、うまくいったら3つめを足す。</div></details>
-</div><div id="toast"></div><div id="ver">確かめる画面 v7</div>
+</div><div id="toast"></div><div id="ver">確かめる画面 v8</div>
 <script>
 // 確かめる画面（作り手・2026-12-22「いちいちダウンロードするのめんどくさい」）：開くだけで通しが流れ、メモは自動で notion-daily に残る（Claude がそこを読む）。
 //   動画：roadmap/apps/seisakushitsu/videos/<題材>/kakunin/tooshi.mp4、場面の表：tooshi.json、メモ：memo.json（data.json には触らない）。トークンは制作室と同じ（gh_o・gh_r・gh_t）
 const LS={get:(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const Q=new URLSearchParams(location.search), PID=Q.get("p")||"pine6tf8zd9yt", DIR="roadmap/apps/seisakushitsu/videos/"+PID+"/kakunin/";
-const G={o:LS.get("gh_o",""),r:LS.get("gh_r",""),t:LS.get("gh_t","")}, API=p=>"https://api.github.com/repos/"+G.o+"/"+G.r+"/contents/"+p;
+const G={o:LS.get("gh_o","")||"nisenonamae",r:LS.get("gh_r","")||"notion-daily",t:LS.get("gh_t","")};
+// この端末で制作室の設定がまだでも、同じ場所（nisenonamae.github.io）のほかの自作アプリが覚えている GitHub のトークンを使う（新しく作らせない・入れ直させない）
+if(!G.t){try{for(let i=0;i<localStorage.length&&!G.t;i++){const m=String(localStorage.getItem(localStorage.key(i))||"").match(/(github_pat_[A-Za-z0-9_]{40,}|ghp_[A-Za-z0-9]{30,})/);if(m)G.t=m[1]}}catch(e){}}
+const API=p=>"https://api.github.com/repos/"+G.o+"/"+G.r+"/contents/"+p;
 const HD=a=>({Authorization:"Bearer "+G.t,Accept:a});
 const $=id=>document.getElementById(id), v=$("v"), memo=$("memo");
 let SCENES=[["–","",0,1e9]], VER="", notes=[], held=null, online=false, NUSHI={}, TANOMU="", STEMS={}, TAN={bamen:{}}, JT={}, URLS={}, KAWA=[], KFROM="", edit=false, pick="B";
@@ -104,7 +107,7 @@ $("copy").onclick=async()=>{if(!notes.length)return;const x=text();try{await nav
 function show(url,label){v.src=url;$("name").textContent=label;$("load").classList.add("hide");$("top").classList.remove("hide");$("list").classList.remove("hide");draw()}
 $("file").onchange=e=>{const f=e.target.files[0];if(f)show(URL.createObjectURL(f),f.name+"・表 "+(VER||"なし"))};
 async function start(){
-  if(!G.t||!G.o||!G.r){$("lmsg").innerHTML="<b>制作室を一度ひらいて、同期の設定を済ませてください</b>";$("pbar").classList.add("hide");return}
+  if(!G.t||!G.o||!G.r){$("lmsg").innerHTML="<b>この端末には GitHub のトークンがまだありません。</b><br>ふだん自作アプリ（Anki2 など）を使っているブラウザで、このページを開いてください。";$("pbar").classList.add("hide");return}
   try{const j=await fetch(API(DIR+"tooshi.json"),{headers:HD("application/vnd.github.raw"),cache:"no-store"});if(!j.ok)throw new Error("表 "+j.status);const d=await j.json();SCENES=d.scenes;VER=d.ver;online=true;NUSHI=d.nushi||{};STEMS=d.stems||{};kawatta(d.sig||{});await watch();heikou();setInterval(watch,60000);
     try{notes=JSON.parse(LS.get(KEY(),"[]"))}catch(e){notes=[]}
     try{const m=await fetch(API(DIR+"memo.json"),{headers:HD("application/vnd.github.raw"),cache:"no-store"});if(m.ok){const r=await m.json();TANOMU=r.tanomu||"";if(r.ver===VER){const have=new Set(notes.map(n=>n.id));r.notes.forEach(n=>{if(!have.has(n.id))notes.push({id:n.id,t:n.t,m:n.m,files:n.files||[]});else{const o=notes.find(q=>q.id===n.id);if(o&&n.files&&!(o.files&&o.files.length))o.files=n.files}})}}}catch(e){}
