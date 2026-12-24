@@ -51,6 +51,7 @@ def make(L0, L1, B0, B1, PD):
     M = (cv2.dilate(mtn, ell(0.5)) > 0) & L & ~I; MB1, MB2, MB3 = (58, 88, 172), (78, 116, 200), (46, 62, 138); n4 = noise(2.0)
     im[M] = MB1; im[M & (n4 > 0.62)] = MB2; im[M & (n1 < 0.34)] = MB3
     Mi = cv2.erode(M.astype(np.uint8), ell(0.9)) > 0; step = PD * 4.6; sz = PD * 1.9
+    im0 = im.copy()                                                                             # 峰を描く前の絵（作り手・2026-12-24「山が海岸線はみ出てる」→ 峰は陸の上だけに残す）
     for yy in np.arange(step / 2, H, step * 0.62):
         for xx in np.arange(step / 2, W, step):
             x, y = int(xx + rng.uniform(-.4, .4) * step), int(yy + rng.uniform(-.2, .2) * step)
@@ -60,6 +61,7 @@ def make(L0, L1, B0, B1, PD):
             cv2.fillPoly(im, [np.array([bl, top, (px + s * 0.12, y + s * 0.3)], np.int32)], (64, 78, 158), cv2.LINE_AA)        # 日の当たる側
             f = 0.42; pl = (top[0] + (bl[0] - top[0]) * f, top[1] + (bl[1] - top[1]) * f); pr = (top[0] + (br[0] - top[0]) * f, top[1] + (br[1] - top[1]) * f)
             cv2.fillPoly(im, [np.array([pl, top, pr, (px + s * 0.2, pr[1] - hgt * 0.1), (px + s * 0.02, pr[1] + hgt * 0.06), (px - s * 0.2, pl[1] - hgt * 0.08)], np.int32)], (236, 222, 250), cv2.LINE_AA)
+    im[~L] = im0[~L]                                                                            # 海にはみ出た峰を消す
     rim = L & (cv2.erode(land, ell(0.34)) == 0); im[rim] = RIMC                                 # 陸のふち
     im[~L & (cv2.dilate(land, ell(0.5)) == 0) & (cv2.dilate(land, ell(2.9)) == 0) & (noise(3.0) > 0.86) & (np.abs((np.arange(H)[:, None] % int(PD * 2.2)) - PD) < PD * 0.12)] = H3   # 海の小さな波の線
     im = cv2.GaussianBlur(im, (0, 0), 0.8); np.save(fn, im); return im
