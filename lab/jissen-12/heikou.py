@@ -18,7 +18,8 @@ def git(d, *a, check=False): return subprocess.run(['git', '-C', d] + list(a), c
 def pull(d): git(d, 'pull', '-q', '--rebase', '--autostash')
 def push(d, paths, msg):
     for k in range(8):
-        git(d, 'add', *paths); git(d, 'commit', '-qm', msg); pull(d)
+        git(d, 'add', *paths); git(d, 'commit', '-qm', msg)
+        if git(d, 'pull', '-q', '--rebase', '--autostash', '-X', 'theirs').returncode: git(d, 'rebase', '--abort'); time.sleep(4); continue   # ほかのログと同じファイルがぶつかったら、自分が今書いた方を採る（12月24日：通しの表に衝突の印が入って確かめる画面が壊れた）
         if git(d, 'push', '-q').returncode == 0: return True
         time.sleep(5)
     print('要確認：push できませんでした', d); return False
