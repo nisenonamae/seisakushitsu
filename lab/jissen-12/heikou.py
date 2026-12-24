@@ -96,6 +96,7 @@ def yomu():
     print('このログ', me, '／メモの版', d['ver'], '／今の通し', v, '／', d['updatedAt'])
     for n in d['notes']:
         st = b.get(n['tag'].split('（')[0], '?'); o = nushi(st) if st != '?' else '?'; print('★' if o == me else '　', '[%s %s]' % (o, st), n['tag'], n['m'])
+        for f in n.get('files', []): print('      📎 参考（%s）：%s' % (f.get('kind'), ND + 'kakunin/' + f['p']))      # 画像は Read で見る。動画は ffmpeg でコマを抜いて見る
     print('★＝このログの担当。ほかのログの分は直さない（そのログで作り手が「見たよ」と言う）')
 def tantou(name, sts):
     pull(NDR); t = tan()
