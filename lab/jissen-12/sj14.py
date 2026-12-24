@@ -1,4 +1,4 @@
-# sj14「南の海へ」（4-2。2版。1版＝地図で点が進むだけ、は sj14_v1.py）
+# sj14「南の海へ」（4-2。4版。3版＝地面を引きのばすつなぎ、は sj14_v3.py。2版。1版＝地図で点が進むだけ、は sj14_v1.py）
 # 作り手（2026-12-21・22）：飛んでいる姿を見せて、その間にその鳥の意外な事実・豆知識を解説し、着くときに「そろそろ着いたようです」で臨場感を出す。
 #   見た目と動作は、もっと自然で洗練させる（作り込む。ただしリアルにはしない）
 # 言葉と画面
@@ -31,7 +31,7 @@ def iro(ph):
 def phase(t): return 0.25 + 5.5 * seg(t, T_UMI + 3.0, T_OYA) + 0.12 * seg(t, T_OYA, T_WET)   # 夕方に出て、6回めの朝に着く
 _r = np.random.RandomState(4)
 HOSHI = [(int(_r.uniform(0, W)), int(_r.uniform(0, HZ - 40)), _r.choice([1, 1, 2])) for _ in range(140)]
-KUMO = [(_r.uniform(0, 2600), _r.uniform(90, 560), _r.uniform(0.5, 1.5)) for _ in range(11)]
+KUMO = [(_r.uniform(0, 2600), _r.uniform(90, 560), _r.uniform(0.5, 1.5)) for _ in range(11)]; KUMO = [(x, max(y, 74 * s + 8), s) for x, y, s in KUMO]   # 上のふちで切れない高さ（つなぎで、この上に空を続けるため）
 NAMI = [(_r.uniform(0, 2200), _r.uniform(0.02, 1.0), _r.uniform(40, 150)) for _ in range(70)]
 def kumo(im, x, y, s, col):
     for dx, dy, r in ((0, 0, 40), (62, -16, 54), (130, -4, 44), (188, 8, 30), (-54, 8, 28)): cv2.circle(im, (int(x + dx * s), int(y + dy * s)), int(r * s), col, -1, cv2.LINE_AA)
@@ -68,14 +68,14 @@ ART = S8.CE_.make(L0, L1, B0, B1, PD); (mx0, my0), (mx1, my1) = XY(118, 52), XY(
 MINI = cv2.resize(ART[int(my0):int(my1), int(mx0):int(mx1)], None, fx=MS, fy=MS, interpolation=cv2.INTER_AREA)
 RP = [((x - mx0) * MS, (y - my0) * MS) for x, y in catmull([XY(*p) for p in ((141.7, 42.7), (144, 30), (147, 12), (150, -4), (152, -20), (151.2, -32.5))], n=200)[0]]
 def chizu(im, t):
-    a = smooth(seg(t, T_TSUI, T_TSUI + 0.4))
+    a = smooth(seg(t, T_TSUI, T_TSUI + 0.35)) * (1 - smooth(seg(t, T_WET - 1.1, T_WET - 0.8)))   # その場でふくらんで出て、着く前にその場で閉じる（横からすべらせない・景色と一緒に落とさない）
     if a <= 0: return im
-    mh, mw = MINI.shape[:2]; x0, y0 = int(W - mw - 70 + 60 * (1 - a)), 90; lay = im.copy(); m = MINI.copy()
+    mh, mw = MINI.shape[:2]; x0, y0 = int(W - mw - 70), 90; lay = im.copy(); m = MINI.copy()
     i = max(int(seg(t, T_UMI, T_WET) * (len(RP) - 1)), 1); pts = np.array(RP[:i + 1], np.int32)
     cv2.polylines(m, [pts], False, (255, 255, 255), 7, cv2.LINE_AA); cv2.polylines(m, [pts], False, (80, 92, 226), 4, cv2.LINE_AA)
     cv2.circle(m, tuple(pts[-1]), 8, (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(m, tuple(pts[-1]), 5, (95, 80, 210), -1, cv2.LINE_AA)
     cv2.rectangle(lay, (x0 - 7, y0 - 7), (x0 + mw + 7, y0 + mh + 7), (250, 246, 240), -1, cv2.LINE_AA); lay[y0:y0 + mh, x0:x0 + mw] = m
-    return cv2.addWeighted(im, 1 - a, lay, a, 0)
+    return TS.pon(im, lay, (x0 - 7, y0 - 7, x0 + mw + 7, y0 + mh + 7), a)
 RIKU = [(i * 60, 20 + 26 * math.sin(i * 0.7) + 14 * math.sin(i * 1.9)) for i in range(40)]
 # ---- 牧草地 → 海岸 → 海（作り手・12月22日（夜）「飛び立ったあといきなり海だけど、今までの景色から海岸、そして海に至るみたいな感じにして」）----
 #   飛び立った鳥を追ってカメラが上がると、下は夕方の牧草地（畑の区切り・林・遠くの丘）。鳥は左へ飛ぶので、陸は右へ流れていき、砂浜と波打ちぎわが左から入ってきて、海だけになる
@@ -98,7 +98,7 @@ def riku(im, t, lv):
         y = HZ + 4 + yf * 60; xx = (x + sc * (0.2 + 0.3 * yf)) % 4200 - 600
         if xx > kishi(y) + 40: cv2.ellipse(lay, (int(xx), int(y)), (int(70 * s_), int(20 * s_ + 14 * yf)), 0, 180, 360, C((60, 104, 74)), -1, cv2.LINE_AA)
     return lay
-def umi_frame(t):
+def umi_frame(t, tori=True):
     im, lv, col = umi(t); im = riku(im, t, lv)
     if t >= T_OYA:                                                  # 水平線に陸が現れる（左から）
         xr = (W + 300) * smooth(seg(t, T_OYA + 0.1, T_WET + 0.3)) - 150; c = tuple(int(v) for v in np.clip(col[HZ - 1].astype(np.float32) * 0.45 + np.array((60, 84, 50), np.float32) * 0.5, 0, 255))
@@ -118,7 +118,7 @@ def umi_frame(t):
     far = smooth(seg(t, T_HIKU, T_HIKU + 1.2)) * (1 - smooth(seg(t, T_TSUI + 2.6, T_TSUI + 3.8)))     # 引くと、広い海に鳥が小さく
     sc = 0.78 - 0.48 * far; dn = smooth(seg(t, T_OYA + 0.6, T_WET + 0.3))
     ta = smooth(seg(t, M['体の大きさ'] - 0.4, M['体の大きさ'])) * (1 - smooth(seg(t, M['そこから'] - 0.5, M['そこから'])))    # たとえの板が出ているあいだ、鳥は左へ寄る
-    tobu(im, t, 900 - 180 * far - 330 * ta, 420 + 60 * far + 110 * dn, sc, lv, rot=-8 * dn)
+    if tori: tobu(im, t, 900 - 180 * far - 330 * ta, 420 + 60 * far + 110 * dn, sc, lv, rot=-8 * dn)
     return chizu(im, t)
 # ---- 湿地に降りる ----
 # 海辺は1枚の続いた絵（ai/sj14_umibe.png：右が湿地、左へ行くほど草が減って干潟。作り手・12月22日（夜）「この間を全く自然につくることはできないんかな」→ 湿地と干潟を別々の2枚にしていたのをやめた）。
@@ -190,15 +190,54 @@ def tatoe(im, t):
         cv2.ellipse(lay, (cx, cy), (GR + 16, GR + 16), -90, 360 * g, 360, (110, 96, 104), 3, cv2.LINE_AA)                        # 残り
         th = -math.pi / 2 + 2 * math.pi * g; _hito(lay, cx + (GR + 22) * math.cos(th), cy + (GR + 22) * math.sin(th), th + math.pi / 2, 112, g * 30)
     return TS.pon(im, lay, (1000, 50, 1880, 950), a)                                   # 横からすべらせず、その場でふくらんで出る
+# ---- つなぎ（作り手・12月25日「前の場面が上下に引き伸ばされて切り替わるのは辞めて。カメラを動かすって感じだけで」「到着するときも引っ張られてたのが戻る表現いらない」）----
+#   絵はのばさない・透かさない。鳥を画面に入れたまま、カメラの向きだけが動く：地面が下へ出ていく → 空だけ → 次の地面が下から見えてくる
+#   空は1つながり：地面の絵のいちばん上の色から、次の空のいちばん上の色へ、なだらかに続ける
+def sageru(im, d):
+    """景色 im が d だけ下にある（カメラが上を向いている）。上には同じ空が続く"""
+    d = int(round(d))
+    if d <= 0: return im
+    out = np.empty_like(im); out[:min(d, H)] = im[0].mean(0).astype(np.uint8)
+    if d < H: out[d:] = im[:H - d]
+    return out
+def tsunagu(oku, jimen, d, boke=520):
+    """oku＝奥に見えている次の空。jimen＝地面の絵（空つき）が d だけ下にある所"""
+    d = int(round(d))
+    if d >= H + boke: return oku
+    c0 = jimen[0].astype(np.float32).mean(0); a = np.clip((np.arange(H, dtype=np.float32) - (d - boke)) / boke, 0, 1) if d > 0 else np.ones(H, np.float32); a = (a * a * (3 - 2 * a))[:, None, None]
+    out = (oku * (1 - a) + c0 * a).astype(np.uint8)
+    if d < H: out[max(d, 0):] = jimen[:H - max(d, 0)]
+    return out
+T_P0, T_P1, T_P2 = T_TOBU, T_TOBU + 0.95, T_TOBU + 1.75                                    # 上を向く → 空だけ → 前を向く
+def tobitatsu(t):
+    d = (H + 520) * smooth(seg(t, T_P0, T_P1)); dy = 620 * (1 - smooth(seg(t, T_P1 - 0.3, T_P2))); tm = max(t, T_UMI); im, lv, _ = umi(t); oku = sageru(riku(im, tm, lv), dy)
+    im = tsunagu(oku, D.kusa(D.T_END + t, tobu=5.0), d) if d < H + 520 else oku            # tobu=5：草むらの絵からは、もう鳥がいない
+    w = t - T_TOBU; e = 1 - (1 - seg(t, T_P0, T_P2)) ** 2.6; x0, y0 = D.BIRDX - 200, 968 - 230
+    x = x0 + (900 - x0) * e; y = y0 + (420 - y0) * e; sc = 1.25 + (0.78 - 1.25) * smooth(seg(t, T_P0 + 0.1, T_P2)); rot = 24 * (1 - smooth(seg(t, T_P0 + 0.45, T_P2)))      # 急な角度で上がり、だんだん水平に
+    p = t * 5.5 + 1.1 * (1 - math.exp(-w * 2.2)); k = int((p % 1.0) * 8) % 8                                                                           # 飛び立ちは速く打ち、だんだん落ち着く
+    put(im, hikari(HANE[k], lv), x, y - 9 * sc * math.sin(2 * math.pi * (p - 0.3)) + 10 * sc * math.sin(t * 0.9), sc, anchor=HA[k], rot=rot); return im
+T_Q0, T_Q1, T_Q2 = T_WET - 0.75, T_WET + 0.1, T_WET + 1.15                                  # 海が下へ → 空だけ → 湿地が下から
+T_CHAKU = T_WET + 1.55
+_ph = PANO.shape[0] * PS; _top = (WCAM[1] - H / 2 / WCAM[2]) * WCAM[2]                       # 着く画面の上に、まだ絵が続いている長さ（px）
+def shicchi_d(d):
+    """着く画面から d だけ上を向いた湿地（同じ1枚の絵の中。絵の上のはしより上は空が続く）"""
+    k = PS * WCAM[2]; return cv2.warpAffine(PANO, np.float32([[k, 0, W / 2 - _wcx * WCAM[2]], [0, k, H / 2 - WCAM[1] * WCAM[2] + d]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+_wcx = min(max(WCAM[0], W / 2 / WCAM[2]), W - W / 2 / WCAM[2])
+def oriru(t):
+    dy = 700 * smooth(seg(t, T_Q0, T_Q1)); d = (H + _top + 420) * (1 - smooth(seg(t, T_Q0 + 0.25, T_Q2))); de = d - _top; lv = iro(phase(t))[2]; oku = sageru(umi_frame(t, False), dy)
+    im = oku if de >= H + 520 else shicchi_d(d) if de <= -1 else tsunagu(oku, shicchi_d(_top), de)
+    u = seg(t, T_Q0, T_CHAKU); e = smooth(u); yb = 530; x = 900 + 230 * math.sin(math.pi * min(e, 1)) * (1 - e) + (LAND[0] + 40 - 900) * e; y = yb - 60 * math.sin(math.pi * e) + (LAND[1] - 215 - yb) * e
+    lv = lv * (1 - e) + np.array((0.95, 0.97, 1.0), np.float32) * e; sc = 0.78 + (SW - 0.78) * e; br = smooth(seg(u, 0.72, 0.88))
+    if u < 0.25 or u > 0.72: p = t * (5.5 if u < 0.25 else 8.0); k = int((p % 1.0) * 8) % 8; bob = -9 * sc * math.sin(2 * math.pi * (p - 0.3))      # 羽ばたき → すべる → ブレーキ
+    else: k = 3; bob = 5 * math.sin(t * 3)
+    put(im, hikari(HANE[k], lv), x, y + bob, sc, anchor=HA[k], rot=-8 + 34 * br); return im
 def frame(t):
     if T_A0 <= t < T_A1: return tatoe(umi_frame(t), t)
-    if t < T_UMI + 0.7:
-        fr = D.kusa(D.T_END + t, tobu=t - T_TOBU if t > T_TOBU - 0.3 else None)
-        if t >= T_UMI: fr = TS.tsuri(fr, umi_frame(t), seg(t, T_UMI, T_UMI + 0.7), 640)              # 飛び立った鳥を追ってカメラが上がる：手前の草は下へ速く出ていき、遠くの山は空に溶け、下に牧草地が広がる
-        return fr
-    if t < T_WET: return umi_frame(t)
-    k = seg(t, T_WET, T_WET + 0.7)
-    return shicchi(t) if k >= 1 else TS.tsuri(shicchi(t), umi_frame(t), 1 - k, YA_WET)                # 降りていく鳥を追ってカメラが下がる：遠くの岸と木はその場に現れ、手前の泥と水が下から上がってくる
+    if t < T_TOBU: return D.kusa(D.T_END + t, tobu=t - T_TOBU if t > T_TOBU - 0.3 else None)
+    if t < T_P2: return tobitatsu(t)
+    if t < T_Q0: return umi_frame(t)
+    if t < T_CHAKU: return oriru(t)
+    return shicchi(t)
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj14_v.mp4'
     encode(frame, int(T_END * FPS), out); print(out, T_END, LEAD)
