@@ -7,8 +7,9 @@ from kumi import encode
 W, H, FPS = 1920, 1080, 30
 TP = 1.0                                                            # 寄るのにかける秒
 T_END = TP + S3.T_END
-F0 = S3.frame(0.0)
+F0 = S3.frame(-0.35)
 def push(t):
+    global F0; F0 = S3.frame(t - TP)                                # 中の景色も動かしておく（つぎ目で止まらない）
     e = Z3.smooth(Z3.seg(t, 0, TP)); tz = Z3.T_END + t
     Z = math.exp(math.log(Z3.FULL) + (math.log(5.3) - math.log(Z3.FULL)) * e)
     cx = 836 + (Z3.CIR[0] - 836) * min(e * 1.5, 1); cy = 470.5 + (Z3.CIR[1] - 470.5) * min(e * 1.5, 1)
@@ -22,11 +23,13 @@ def push(t):
     fr = (rc * ra + fr * (1 - ra)).astype(np.uint8)
     # 輪の中：影絵 → 色のついた景色（sj03 の最初の絵）
     sx, sy = (Z3.CIR[0] - vx) * Z, (Z3.CIR[1] - vy) * Z; rad = (Z3.CIR[2] - 6) * Z
-    c0 = 2 * Z3.CIR[2] * Z3.FULL / H * 1.05; c = c0 + (1 - c0) * e
+    c0 = 2 * Z3.CIR[2] * Z3.FULL / H * 1.05; c = c0 + (1 - c0) * e; c = max(c, min(rad, H / 2 + abs(sy - H / 2)) / (H / 2))   # 景色が輪より小さくならないように（上下に筋が出ていた）
     Mc = np.array([[c, 0, sx - W / 2 * c], [0, c, sy - H / 2 * c]], np.float32)
     inner = cv2.warpAffine(F0, Mc, (W, H), flags=cv2.INTER_AREA if c < 0.7 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    m = np.zeros((H, W), np.float32); cv2.circle(m, (int(sx), int(sy)), int(rad), 1.0, -1, cv2.LINE_AA)
-    m = (m * Z3.smooth(Z3.seg(t, 0.1, 0.75)))[..., None]
+    # 作り手・12月25日の下絵：透かして重ねない。影絵の上に、色が真ん中から広がる
+    q = Z3.smooth(Z3.seg(t, 0.06, 0.72)); m = np.zeros((H, W), np.float32)
+    if q > 0.01: cv2.circle(m, (int(sx), int(sy)), int(rad * q), 1.0, -1, cv2.LINE_AA)
+    m = m[..., None]
     return (fr * (1 - m) + inner * m).astype(np.uint8)
 def frame(t): return push(t) if t < TP else S3.frame(t - TP)
 if __name__ == '__main__':

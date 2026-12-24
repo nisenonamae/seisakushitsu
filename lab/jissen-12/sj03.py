@@ -123,7 +123,41 @@ import fuda as _fuda
 _FUDA = _fuda.make(FUDA, num=1, style='mizu') if FUDA else None
 def fuda(fr, t): return fr if _FUDA is None else _fuda.put(fr, _FUDA, t, t0=0.1)
 
+# ---- 4版（作り手・2026-12-25 下絵 OK）：カメラは止めたまま、中の物を動かす。寝息で体がふくらむ・水草がゆれる・魚が来てつつく → 片目を開ける → 魚があわてて逃げる → また眠る ----
+_bx, _by = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32))
+def _iki(cx, hw, top, base):                                          # 息：底は動かず、背中ほど上へ。まわりへなめらかに消える
+    wx = np.clip(1.25 - np.abs(_bx - cx) / hw, 0, 1); wx = wx * wx * (3 - 2 * wx); h = np.clip((base - _by) / (base - top), 0, 1); up = np.clip((_by - (top - 130)) / 130, 0, 1); return (wx * h * up * up * (3 - 2 * up)).astype(np.float32)
+IKI1, IKI2 = _iki(760, 560, 580, 955), _iki(1460, 270, 735, 920)
+_kk = np.clip((1000 - _by) / 620, 0, 1) ** 1.6 * (np.clip((330 - _bx) / 200, 0, 1) + np.clip((_bx - 1640) / 160, 0, 1))   # 左右のはしの水草（根もとは動かない）
+_EC = (489, 716); _hd = tuple(int(v) for v in YORI[655, 489])
+def _me(k):                                                             # 目：0＝閉じている 〜 1＝開いている（まぶたが上がる）
+    if k <= 0.02: return YORI
+    o = YORI.copy(); cv2.ellipse(o, (_EC[0], _EC[1] + 4), (56, 36), 0, 0, 360, _hd, -1, cv2.LINE_AA)
+    e = o.copy(); cv2.circle(e, _EC, 27, (58, 34, 36), -1, cv2.LINE_AA); cv2.circle(e, (_EC[0] + 9, _EC[1] - 10), 8, (250, 246, 240), -1, cv2.LINE_AA)
+    yl = int(_EC[1] + 28 - 56 * k); o[yl:] = e[yl:]
+    if k < 0.95: cv2.ellipse(o, (_EC[0], yl), (int(27 * math.sqrt(max(1 - ((yl - _EC[1]) / 28.0) ** 2, 0.02))) + 9, 5), 0, 0, 360, (58, 34, 40), -1, cv2.LINE_AA)
+    return o
+_MEC = {i: _me(i / 6) for i in range(7)}
+T_TS = M['眠っているのだ'] + 0.10; T_ME = T_TS + 0.42; T_NI = T_ME + 0.34; T_TJ = T_NI + 0.75   # つつく・目が開く・魚が逃げる・目を閉じる
+def sakana4(fr, t):
+    if t < T_TS:                                                        # 泳いでくる（だんだんゆっくり）
+        e = 1 - (1 - seg(t, -0.9, T_TS)) ** 1.9; x, y = 2120 + (720 - 2120) * e, 330 + (520 - 330) * smooth(e) + 12 * math.sin(t * 3) * (1 - e); rot, sx, k = -8 - 14 * e, 1, int(e * 26) % 6
+    elif t < T_NI:                                                      # つん、つん（2回）→ 目が開くと止まって見る
+        p = sum(math.exp(-((t - T_TS - d) / 0.055) ** 2) for d in (0.10, 0.32)); x, y, rot, sx = 720 - 40 * p, 520 + 17 * p, -22, 1; k = 0 if t < T_ME else 6
+    else:                                                               # くるっと向きを変えて、いちもくさんに逃げる
+        u = t - T_NI; sx = -math.cos(math.pi * (1 - seg(u, 0, 0.16))) ; v = max(u - 0.1, 0); x, y = 720 + 26 * seg(u, 0, .1) + 2600 * v ** 1.45, 520 - 420 * v ** 1.2; rot, k = -22 + 30 * seg(u, 0, .16), int(u * 34) % 6
+        sx = 1 - 2 * smooth(seg(u, 0, 0.16)); sx = sx if abs(sx) > 0.12 else 0.12
+    if x > W + 300: return
+    o, a, off = FISH[k % 8]; an = (FC[0] / 2 - off[0], FC[1] / 2 - off[1])
+    put(fr, (o, a), x, y, 300 / FL, anchor=an, flip=sx < 0, rot=rot, sx=abs(sx))
+def soko(t):
+    k = smooth(seg(t, T_ME, T_ME + 0.12)) * (1 - smooth(seg(t, T_TJ, T_TJ + 0.3))); b1 = 0.5 - 0.5 * math.cos((t + 1.4) * 2 * math.pi / 2.3); b2 = 0.5 - 0.5 * math.cos((t + 0.5) * 2 * math.pi / 1.9)
+    my = _by + 13 * b1 * IKI1 + 8 * b2 * IKI2; mx = _bx + 15 * _kk * np.sin(t * 1.7 + _by / 210)
+    fr = cv2.remap(_MEC[int(round(k * 6))], mx.astype(np.float32), my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    sakana4(fr, t); bubbles(fr, t, np.float32([[1, 0, 0], [0, 1, 0]])); dust(fr, t, Y1 - Y0, -100); return kuusou(fr)
+
 def frame(t):
+    if BONLY: return soko(t)
     fa = None; fb = None
     if t < T_D1:
         Ma = view_a(t); fa = cv2.warpAffine(TALL, Ma, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)

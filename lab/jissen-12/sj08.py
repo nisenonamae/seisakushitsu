@@ -17,10 +17,18 @@ from kumi import encode, put, load, keyG, comps
 from zenza3 import seg, smooth
 from scipy.interpolate import PchipInterpolator as _P
 W, H, FPS = 1920, 1080, 30
-N = json.load(open('/tmp/narr_vv/sj08_yukkuri.json'))['all']; LEAD = 0.4
+def _narr8():
+    # この台本は共通の道具（dougu）からも読まれる。ほかのログの手元の声が前の版（印に「くくり付けて」が無い）でも止まらないよう、持ち寄りの新しい方を使う（12月25日・ログ C）
+    for p in ('/tmp/narr_vv/sj08_yukkuri.json', os.path.join(Z3.AI, '../narr/sj08_yukkuri.json')):
+        if os.path.exists(p):
+            n = json.load(open(p))['all']
+            if 'くくり付けて' in n['marks']: return n
+    m = dict(しかも=0.0, 鉄の穂先=1.07, くくり付けて=1.71, 動物の腱=2.553, 筋肉と骨=3.467, 丈夫な=4.473, 細く裂いて=5.44, ひもに=5.943, ヨーロッパの=6.944, ありません=7.875, アフリカの=8.587, ナイル川=9.066, 上流=9.577, 使われて=10.223, 見られて=11.044); return {'marks': m, 'dur': 11.6937}
+N = _narr8(); LEAD = 0.4
 GAP = 0.0   # 作り手・12月22日「作りで の後の間をなくして」（前は 1.3）                                                             # 腱の図を見せるぶん、「ヨーロッパの」の前に語りの間を足す（画面は動いている）
 M = {w: LEAD + v + (GAP if v >= N['marks']['ヨーロッパの'] else 0) for w, v in N['marks'].items()}; T_END = LEAD + N['dur'] + GAP + 0.35
 def _gapwav():
+    if not os.path.exists('/tmp/narr_vv/sj08_yukkuri.wav') or 'くくり付けて' not in open('/tmp/narr_vv/sj08_yukkuri.json').read(): return
     import soundfile as sf
     a, sr = sf.read('/tmp/narr_vv/sj08_yukkuri.wav'); c0 = int((N['marks']['ヨーロッパの'] + 0.05) * sr)
     # 切る所は、「作りで、」の読点の無音のまん中（作り手・12月22日「2-4 音声が途中で途切れてる」：読点をなくした文を言葉の途中で切っていた → 読点を戻し、いちばん静かな所で切る）
@@ -29,7 +37,7 @@ def _gapwav():
 _gapwav()
 NE = '/home/claude/data_ne/'
 # ---- 地図（経度 -22〜58・緯度 -14〜64。1度＝PD px） ----
-L0, L1, B0, B1, PD = -22.0, 58.0, -14.0, 64.0, 36.0; KX = math.cos(math.radians(25))
+L0, L1, B0, B1, PD = -50.0, 92.0, -18.0, 68.0, 30.0; KX = math.cos(math.radians(25))
 MW, MH = int((L1 - L0) * PD * KX), int((B1 - B0) * PD)
 def XY(lon, lat): return ((lon - L0) * PD * KX, (B1 - lat) * PD)
 def _polys(geom):
@@ -42,16 +50,25 @@ def _fill(mask, geom, v=255):
         if max(p[0] for p in ext) < L0 - 5 or min(p[0] for p in ext) > L1 + 5 or max(p[1] for p in ext) < B0 - 5 or min(p[1] for p in ext) > B1 + 5: continue
         cv2.fillPoly(mask, [np.array([XY(*p[:2]) for p in ext], np.float32).round().astype(np.int32)], v, cv2.LINE_AA)
         for hole in poly[1:]: cv2.fillPoly(mask, [np.array([XY(*p[:2]) for p in hole], np.float32).round().astype(np.int32)], 0, cv2.LINE_AA)
-LAND = np.zeros((MH, MW), np.uint8)
-for f in json.load(open(NE + 'ne_50m_land.geojson'))['features']: _fill(LAND, f['geometry'])
-for f in json.load(open(NE + 'ne_50m_lakes.geojson'))['features']:
-    if (f['properties'].get('scalerank') or 9) <= 1: _fill(LAND, f['geometry'], 0)
-EUR = np.zeros((MH, MW), np.uint8); AFR = np.zeros((MH, MW), np.uint8)
-for f in json.load(open(NE + 'ne_110m_admin_0_countries.geojson'))['features']:
-    c = f['properties']['CONTINENT']
-    if c == 'Europe' and f['properties'].get('ADM0_A3') != 'RUS': _fill(EUR, f['geometry'])
-    if c == 'Africa': _fill(AFR, f['geometry'])
-EUR = cv2.min(cv2.dilate(EUR, np.ones((7, 7), np.uint8)), LAND); AFR = cv2.min(cv2.dilate(AFR, np.ones((7, 7), np.uint8)), LAND)
+_CH = {}
+def chizu5():
+    """画面いっぱいの地図（5版）。重いので、2-4 を描くときだけ作る（この台本は共通の道具からも読まれる）→ [ふつう, ヨーロッパを目立たせた, アフリカを目立たせた]"""
+    if _CH: return _CH['t']
+    LAND = np.zeros((MH, MW), np.uint8); EUR = np.zeros((MH, MW), np.uint8); AFR = np.zeros((MH, MW), np.uint8)
+    for f in json.load(open(NE + 'ne_50m_land.geojson'))['features']: _fill(LAND, f['geometry'])
+    for f in json.load(open(NE + 'ne_50m_lakes.geojson'))['features']:
+        if (f['properties'].get('scalerank') or 9) <= 1: _fill(LAND, f['geometry'], 0)
+    for f in json.load(open(NE + 'ne_110m_admin_0_countries.geojson'))['features']:
+        c = f['properties']['CONTINENT']
+        if c == 'Europe' and f['properties'].get('ADM0_A3') != 'RUS': _fill(EUR, f['geometry'])
+        if c == 'Africa': _fill(AFR, f['geometry'])
+    k7 = np.ones((7, 7), np.uint8); EUR, AFR = [cv2.min(cv2.dilate(m, k7), LAND) for m in (EUR, AFR)]; art = CE_.make(L0, L1, B0, B1, PD); f_ = lambda m: np.clip(CE_.hikari(art.astype(np.float32), m.astype(np.float32)[..., None] / 255, 1.0), 0, 255).astype(np.uint8)
+    _CH['t'] = [art, f_(EUR), f_(AFR)]
+    kita = CE_.make(L0, L1, B1, 84.0, PD); em = np.zeros(kita.shape[:2], np.uint8)     # 傾けるあいだだけ見える、北の先（範囲を変えると模様が変わって 2-5 と合わなくなるので、継ぎ足す）
+    for f in json.load(open(NE + 'ne_110m_admin_0_countries.geojson'))['features']:
+        if f['properties']['CONTINENT'] == 'Europe' and f['properties'].get('ADM0_A3') != 'RUS':
+            for poly in _polys(f['geometry']): cv2.fillPoly(em, [np.array([((p[0] - L0) * PD * KX, (84.0 - p[1]) * PD) for p in poly[0]], np.float32).round().astype(np.int32)], 255, cv2.LINE_AA)
+    _CH['kita'] = np.vstack([np.clip(CE_.hikari(kita.astype(np.float32), em.astype(np.float32)[..., None] / 255, 1.0), 0, 255).astype(np.uint8), _CH['t'][1]]); _CH['dy'] = kita.shape[0]; return _CH['t']
 NILE = []                                                              # 川の線（点の列）
 for f in json.load(open(NE + 'ne_50m_rivers_lake_centerlines.geojson'))['features']:
     if (f['properties'].get('name') or '').strip() in ('Nile', 'Rosetta Branch', 'Damietta Branch', 'El Bahr el Abyad', 'Bahr el Jebel', 'Albert Nile', 'Victoria Nile'):
@@ -79,54 +96,36 @@ def nuri(land, xy=None, A=None):
         sea = sea + (ln.astype(np.float32)[..., None] / 255) * 16
     lm = (land[..., 0] * 255).astype(np.uint8); rim = ((lm.astype(np.float32) - cv2.erode(lm, np.ones((7, 7), np.uint8))) / 255)[..., None]
     return (sea * (1 - land) + (CL + (RIM - CL) * rim) * land) * _VG[(h, w)]
-ART = CE_.make(L0, L1, B0, B1, PD)                                     # 絵の地図（3版）
 DE = (11.2, 53.9)                                                      # 鳥が降りたあたり（ドイツ北部・メクレンブルク）
 UP = (31.4, 6.5)                                                       # ナイル川の上流のあたり（要確認：元の資料は「中央アフリカ」「ナイル上流」くらいの言い方）
-PX0, PY0, PW, PH = 800, 60, 1060, 960                                  # 地図の窓
-_pm = np.zeros((PH, PW), np.float32); cv2.rectangle(_pm, (30, 30), (PW - 30, PH - 30), 1.0, -1); _pm = cv2.GaussianBlur(cv2.dilate(_pm, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (57, 57))), (0, 0), 1.2)[..., None]   # 角の丸い窓
-TM0 = M['ヨーロッパの'] - 0.15;   # 間をなくしたので（12月22日）、腱の図は「作りで」まで見せて、地図は「ヨーロッパの」の頭で出す。前は -0.55
-TA_ = M['アフリカの'] - 0.25; TN0 = M['ナイル川'] - 0.1; TN1 = M['上流'] + 0.55
-MC = [(TM0, 16, 47, 19.0), (TA_, 16, 46, 19.0), (TN0 + 0.2, 22, 15, 16.5), (T_END + 1, 23, 14, 16.8)]
+PX0, PY0, PW, PH = 0, 0, 1920, 1080                                  # 地図の窓
+T_PG0 = M['動物の腱'] - 0.2; T_PG1 = M['ヨーロッパの'] - 0.12            # 図鑑のページが開く・閉じる
+TM0 = T_PG1 + 0.02; TM1 = M['ヨーロッパの'] + 0.72                        # 上を向いた空から、真下（地図）まで
+TA_ = M['アフリカの'] - 0.2; TN0 = M['ナイル川'] - 0.1; TN1 = M['上流'] + 0.55
+MC = [(TM0, 13, 50.0, 30.0), (TA_, 13, 49.4, 30.6), (TN0 + 0.45, 23.5, 14.5, 23.4), (T_END + 1, 24.5, 12.5, 23.8)]
 _mt = [k[0] for k in MC]; _mc = [_P(_mt, [k[i] for k in MC]) for i in (1, 2, 3)]
+def mapP(t):
+    tt = min(max(t, _mt[0]), _mt[-1]); lon, lat, s = [float(f(tt)) for f in _mc]; k = s / PD; cx, cy = XY(lon, lat); A = np.array([[k, 0, W / 2 - cx * k], [0, k, H / 2 - cy * k]], np.float32)
+    return A, s, (lambda lo, la: (XY(lo, la)[0] * k + A[0, 2], XY(lo, la)[1] * k + A[1, 2])), (cx, cy, k)
 def mapview(t):
-    tt = min(max(t, _mt[0]), _mt[-1]); lon, lat, s = [float(f(tt)) for f in _mc]; k = s / PD
-    cx, cy = XY(lon, lat); A = np.array([[k, 0, PW / 2 - cx * k], [0, k, PH / 2 - cy * k]], np.float32)
-    wp = lambda m: cv2.warpAffine(m, A, (PW, PH), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_CONSTANT, borderValue=0).astype(np.float32)[..., None] / 255
-    land, eur, afr = wp(LAND), wp(EUR), wp(AFR)
-    P = lambda lon_, lat_: (XY(lon_, lat_)[0] * k + A[0, 2], XY(lon_, lat_)[1] * k + A[1, 2])
-    e1 = smooth(seg(t, M['ヨーロッパの'] - 0.1, M['ヨーロッパの'] + 0.4)); e2 = smooth(seg(t, M['ありません'] - 0.05, M['ありません'] + 0.5))
-    a1 = smooth(seg(t, M['アフリカの'] - 0.05, M['アフリカの'] + 0.6))
-    im = cv2.warpAffine(ART, A, (PW, PH), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=CE_.SEA).astype(np.float32)
-    im = CE_.hikari(im, eur, e1 * (1 - e2)); im = CE_.hikari(im, afr, a1)
-    im = np.clip(im, 0, 255).astype(np.uint8)
-    g = seg(t, TN0, TN1)                                               # ナイル川：河口（北）から上流（南）へ。緯度で少しずつ見せる
+    A, s, P, _ = mapP(t); T0, TE, TF = chizu5(); wp = lambda m: cv2.warpAffine(m, A, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    e = 1 - smooth(seg(t, M['ありません'] - 0.05, M['ありません'] + 0.45)); a = smooth(seg(t, M['アフリカの'] - 0.05, M['アフリカの'] + 0.5)) * (1 - smooth(seg(t, T_END - 0.75, T_END - 0.1)))      # 終わりで光をもどす（2-5 の頭とそろえる）
+    im = wp(T0)
+    if e > 0: im = cv2.addWeighted(im, 1 - e, wp(TE), e, 0)
+    if a > 0: im = cv2.addWeighted(im, 1 - a, wp(TF), a, 0)
+    g = seg(t, TN0, TN1)                                                # ナイル川：河口（北）から上流（南）へ
     if g > 0:
-        lim = 31.6 - (31.6 - (-1.0)) * smooth(g) ** 0.9
+        lim = 31.6 - 33.6 * smooth(g) ** 0.9; hd = None; w_ = max(int(5 * s / 17), 3) + int(round(4 * (1 - seg(t, TN1 + 0.6, T_END - 0.2))))
         for line in NILE:
             pts = [P(*p) for p in line if p[1] >= lim]
-            if len(pts) > 1: cv2.polylines(im, [np.array(pts, np.float32).round().astype(np.int32)], False, CN.tolist(), 7, cv2.LINE_AA)
-    r1 = smooth(seg(t, M['上流'] + 0.05, M['上流'] + 0.6))              # 上流のあたり：川のその部分が太く光り、ピンが落ちる（丸い輪はやめた）
-    if r1 > 0:
-        pass
-    SH.wa(im, *P(*UP), 5.2 * s * (1 + 0.04 * math.sin((t - M['上流']) * 3.2)), smooth(seg(t, M['上流'] + 0.1, M['上流'] + 0.55)))
-    if t > TM0 + 0.45: SH.ten(im, *P(*DE), 13 * min((t - TM0 - 0.45) / 0.2, 1))
+            if len(pts) > 1:
+                cv2.polylines(im, [np.array(pts, np.float32).round().astype(np.int32)], False, CN.tolist(), w_, cv2.LINE_AA); q = max(pts, key=lambda p: p[1]); hd = q if hd is None or q[1] > hd[1] else hd
+        if hd and g < 1: cv2.circle(im, (int(hd[0]), int(hd[1])), 13, (255, 246, 214), -1, cv2.LINE_AA)          # 川の先で光が進む
+    SH.wa(im, *P(*UP), 5.2 * s * (1 + 0.08 * math.sin((t - T_END + 3) * 3.2)), smooth(seg(t, M['上流'] + 0.1, M['上流'] + 0.55)))
     return im, P
 # ---- 槍 ----
 YL = MO.YL; YH = MO.YARI[0].shape[0]
-SC = [(-0.5, 150, 2.4, 0.5), (M['動物の腱'] - 0.1, 170, 2.5, 0.5), (M['くくり付けた'] + 0.25, 330, 2.9, 0.5), (TM0, 380, 2.6, 0.5)]   # 大写し：槍の上の位置（穂先から px）・倍率
-_st = [k[0] for k in SC]; _sx = _P(_st, [k[1] for k in SC]); _sz = _P(_st, [k[2] for k in SC])
-TIPP = (748.0, 585.0); SP_S = 0.54                                     # 地図の横に置いたときの、穂先の位置と大きさ（穂先を支点に向きを変える）
-def spear_pose(t, P):
-    """（まん中の位置, 大きさ, 穂先の向きの角度）。穂先はずっと右向き（大写しのときも）なので、地図へ移るときに大きく回らない"""
-    if t < TM0:
-        tt = max(t, _st[0]); z = float(_sz(tt)); u = float(_sx(tt)); return (W / 2 - (YL / 2 - u) * z, H / 2 + 20), z, 0.0
-    k = smooth(seg(t, TM0, TM0 + 0.9)); z0 = float(_sz(TM0)); c0 = (W / 2 - (YL / 2 - float(_sx(TM0))) * z0, H / 2 + 20)
-    z = math.exp(math.log(z0) * (1 - k) + math.log(SP_S) * k)
-    tgt = lambda p: math.degrees(math.atan2(PY0 + p[1] - TIPP[1], PX0 + p[0] - TIPP[0]))
-    k2 = smooth(seg(t, M['アフリカの'] + 0.1, M['上流'] + 0.2)); a1 = tgt(P(*DE)) * (1 - k2) + tgt(P(*UP)) * k2
-    ang = a1 * k; r = math.radians(ang)
-    c1 = (TIPP[0] - math.cos(r) * YL / 2 * z, TIPP[1] - math.sin(r) * YL / 2 * z)
-    return (c0[0] + (c1[0] - c0[0]) * k, c0[1] + (c1[1] - c0[1]) * k), z, ang
+def spear_pose(t, P): return (-3000.0, 585.0), 0.54, 0.0                   # 5版：槍だけを地図の横に置くのはやめた（2-5 の台本が読むので、画面の外の値を返す）
 _g = np.zeros((H, W), np.float32); cv2.ellipse(_g, (W // 2, H // 2 + 30), (900, 420), 0, 0, 360, 1.0, -1); GLOW = cv2.GaussianBlur(cv2.resize(_g, (W // 4, H // 4)), (0, 0), 40); GLOW = cv2.resize(GLOW, (W, H))[..., None]
 BASE = (WALL * (1 - GLOW * 0.55) + np.array((108, 62, 98), np.float32) * GLOW * 0.55).astype(np.uint8)   # 暗い台（まん中がほんのり明るい）
 # 動物の腱 2版（作り手・2026-12-19「動物の絵を拡大して、途中から解剖図みたいにして、腱のところにマークをつける」）
@@ -140,56 +139,100 @@ _ys, _xs = np.where(np.maximum(_a1, _a2) > 0.3); _bx0, _by0, _bx1, _by1 = _xs.mi
 ANT = (_o1[_by0:_by1, _bx0:_bx1].copy(), _a1[_by0:_by1, _bx0:_bx1].copy()); KAI = (_o2[_by0:_by1, _bx0:_bx1].copy(), _a2[_by0:_by1, _bx0:_bx1].copy())
 _red = (KAI[0][..., 2] > 200) & (KAI[0][..., 1] < 110) & (KAI[0][..., 0] < 110) & (KAI[1] > 0.7); _ry, _rx = np.where(_red); KEN = (float(_rx.mean()), float(_ry.mean()))
 REDM = cv2.dilate(_red.astype(np.uint8) * 255, np.ones((5, 5), np.uint8))
-_ah, _aw = ANT[1].shape; T_I0 = M['動物の腱'] - 0.3; T_AN = T_I0 + 0.7; T_MK = T_AN + 0.45; T_I1 = M['ヨーロッパの'] - 0.2
-PAGE = np.array((206, 233, 244), np.uint8)
-def mado(fr, t, bind, z=2.5):
-    e = smooth(seg(t, T_I0, T_I0 + 0.4)) * (1 - smooth(seg(t, T_I1, T_I1 + 0.35)))
-    w = seg(t, T_I1 + 0.2, T_I1 + 1.0)                                  # 閉じたあと、巻きのひもの上を光がすべる（丸い輪はやめた）
-    if 0 < w < 1:
-        x0, x1, y0, y1 = int(bind[0] - 80 * z), int(bind[0] + 80 * z), int(bind[1] - 46 * z), int(bind[1] + 46 * z); x0, y0 = max(x0, 0), max(y0, 0); roi = fr[y0:y1, x0:x1]
-        if roi.size:
-            bg = (np.abs(roi.astype(np.int16) - np.array((150, 200, 235), np.int16)).sum(axis=2) < 120).astype(np.float32)
-            xs = np.arange(roi.shape[1], dtype=np.float32); band = np.exp(-((xs - w * 1.3 * roi.shape[1] + 0.15 * roi.shape[1]) / (22 * z)) ** 2)[None, :]
-            g = (bg * np.clip(band * 0.95 + 0.3 * math.sin(math.pi * w), 0, 1))[..., None]; roi[:] = (roi * (1 - g) + 255 * g).astype(np.uint8)
-    if e <= 0.01: return
-    lay = np.empty_like(fr); lay[:] = PAGE
-    cv2.circle(lay, (960, 560), 470, (190, 222, 238), -1, cv2.LINE_AA)
-    zz = smooth(seg(t, T_AN + 0.2, T_MK + 0.5)); k = (820.0 / _ah) * (1 + 0.95 * zz)
-    k0 = 820.0 / _ah; hx, hy = 960 + (KEN[0] - _aw / 2) * k0, 560 + (KEN[1] - _ah / 2) * k0       # 寄る前の、腱の位置
-    kx, ky = hx + (960 - hx) * zz * 0.85, hy + (560 - hy) * zz * 0.85
-    x = smooth(seg(t, T_AN, T_AN + 0.5))
-    sh = lay.copy(); cv2.ellipse(sh, (int(kx + (_aw * 0.45 - KEN[0]) * k), int(ky + (_ah - 6 - KEN[1]) * k)), (int(_aw * 0.42 * k), int(16 * k)), 0, 0, 360, (150, 190, 215), -1, cv2.LINE_AA); cv2.addWeighted(sh, 0.8, lay, 0.2, 0, lay)
-    if x < 1: put(lay, ANT, kx, ky, k, anchor=KEN, alpha=1 - x)
-    if x > 0: put(lay, KAI, kx, ky, k, anchor=KEN, alpha=x)
-    m_ = smooth(seg(t, T_MK, T_MK + 0.45))
-    if m_ > 0:                                                         # 腱だけを残して、まわりを暗くする。腱はふちが白く光り、光のすじが走る（丸い輪はやめた）
-        A_ = np.float32([[k, 0, kx - KEN[0] * k], [0, k, ky - KEN[1] * k]]); tm = cv2.warpAffine(REDM, A_, (W, H), flags=cv2.INTER_LINEAR)
-        gl = (cv2.dilate(tm, np.ones((19, 19), np.uint8)).astype(np.float32) / 255 * m_)[..., None]; tf = (tm.astype(np.float32) / 255)[..., None]
-        dk = cv2.addWeighted(lay, 1 - 0.66 * m_, np.full_like(lay, SH.OUT), 0.66 * m_, 0).astype(np.float32)
-        yb = ky + (((t - T_MK) * 0.8) % 1.0 - 0.5) * 300 * k / k0; band = np.exp(-((np.arange(H, dtype=np.float32) - yb) / (16 * k / k0)) ** 2)[:, None, None]
-        out = dk * (1 - gl) + 255 * gl; red = np.array((70, 70, 245), np.float32) * (1 - band * 0.8) + 255 * band * 0.8; lay[:] = np.clip(out * (1 - tf) + red * tf, 0, 255).astype(np.uint8)
-    mk = np.zeros(fr.shape[:2], np.uint8); Rw = int(e * 2350); cv2.circle(mk, (int(bind[0]), int(bind[1])), Rw, 255, -1, cv2.LINE_AA)
-    cv2.copyTo(lay, mk, fr)
-    if e < 0.999: cv2.circle(fr, (int(bind[0]), int(bind[1])), Rw, (110, 58, 96), 14, cv2.LINE_AA)
+_ah, _aw = ANT[1].shape; PAGE = np.array((206, 233, 244), np.uint8)
+# ---- 5版（作り手・2026-12-25）：下絵 OK＋メモ「『動物のけんが使われている』という直接的な表現がないからわかりずらい。鹿の絵を出してるだけだから」
+#   語り（私の案）で「くくり付けているのは動物の腱」と言い切り、絵も 脚の腱 → 取り出す → 乾く → 裂く → よってひもに → 槍に巻く まで見せる（ai/sj08_ken4.png・sj08_maku6.png）
+#   頭は 2-3 の続き：飛んでいる鳥へ寄って、羽の見える近くの絵（ai/yori_kou.png）と槍のつなぎ目へ。終わりは、引きながらカメラが真下を向いて、画面いっぱいの地図へ（窓・暗い台はやめた）
+_K = {}
+def _buhin():
+    if _K: return _K
+    import sj07 as S7, kirinuki as KN
+    _K.update(S7=S7, kou=S7.chikai('yori_kou.png', 2, 2), wa=KN.masu('sj25_kou_wa.png', 2, 4), maku=KN.masu('sj08_maku6.png', 2, 3)); kn = _ken(); L = []
+    for o, a in kn: ys, xs = np.where(a > 0.3); L.append((o[ys.min():ys.max() + 1, xs.min():xs.max() + 1], a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]))
+    _K['ken'] = L; e = S7.T_END; x, y = S7.tobi_me(e); sc = S7._q1 * 1.16; ev = MO._eye(MO.FLP[3]) or (MO.FA[3][0] - MO._dv[0], MO.FA[3][1] - MO._dv[1]); n = MO.FNECK[3][0]
+    _K['n0'] = (x + (n[0] - ev[0]) * sc, y + (n[1] - ev[1]) * sc); _K['q0'] = sc; _K['ev'] = ev; _K['ang'] = math.degrees(math.atan2(MO.FNECK[3][1][1], MO.FNECK[3][1][0])) + MO.YTURN - 1.0
+    q0 = _K['q0']; n0 = _K['n0']; lg = math.log; T1 = M['鉄の穂先'] - 0.1
+    ks = [(-0.3, lg(q0), *n0), (0.0, lg(q0), *n0), (0.25, lg(q0 * 1.08), n0[0] + 4, n0[1] + 4), (T1, lg(8.2), 1150, 1060), (T_PG0 + 0.5, lg(8.7), 1160, 1092), (TM0, lg(8.9), 1162, 1100), (TM0 + 0.42, lg(2.6), 1010, 640), (TM1, lg(0.95), 905, 400), (TM1 + 9, lg(0.95), 905, 400)]
+    t_ = [k[0] for k in ks]; f = [_P(t_, [k[i] for k in ks]) for i in (1, 2, 3)]; _K['cam'] = lambda t: (math.exp(float(f[0](t))), float(f[1](t)), float(f[2](t))); return _K
+def _ken():                                                             # 腱の4コマ：細い糸は地のマゼンタが透けて緑や桃色に転ぶので、透けぐあいは緑の明るさから取り、透けた所は腱の色で塗る
+    im = load(Z3.AI + 'sj08_ken4.png').astype(np.float32); out = []
+    for i in range(4):
+        r, c = divmod(i, 2); q = im[r * 512 + 3:(r + 1) * 512 - 3, c * 768 + 3:(c + 1) * 768 - 3]; g = q[..., 1]; op = cv2.erode((g > 150).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0; col = np.median(q[op], axis=0); col = np.array((min(col[0], col[1] - 4), col[1], col[2]), np.float32) if i else col
+        a = np.clip((g - 18) / (col[1] * 0.92 - 18), 0, 1); o = np.where((op & (g > np.minimum(q[..., 0], q[..., 2]) - 25))[..., None], q, col); out.append((o.astype(np.uint8), a.astype(np.float32)))
+    return out
+def shita(tex, cx, cy, z, pitch, sora, umi):                            # ryo_b.miorosu と同じ見え方。地図の外は鏡写しにせず海の色・遠くは空の色にかすむ
+    p = math.radians(min(pitch, 89.99)); F = 1150.0; h = F / z; c, s = math.cos(p), math.sin(p); w = np.array([0, c / h, (F * s - H / 2 * c) / h]); X = cx * w + np.array([1, 0, -W / 2.0]); Y = -cy * w + np.array([0, -s, F * c + H / 2 * s]); G = np.array([X, -Y, w])
+    im = np.empty((H, W, 3), np.uint8); im[:] = sora[:, None, :]; hz = H / 2 - F * s / max(c, 1e-6)
+    if hz >= H: return im
+    y0 = max(int(hz) + 2, 0); g = cv2.warpPerspective(tex, G, (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_CONSTANT, borderValue=umi); im[y0:] = g[y0:]
+    ys = np.arange(H, dtype=np.float32); d = np.clip((ys - hz) / 620.0, 0, 1); a = ((1 - d) ** 2.2 * min(1, max(hz + 700, 0) / 700.0))[:, None, None]; a[:y0] = 0; b = sora[min(max(int(hz), 0), H - 1)]; return (im * (1 - a) + b * a).astype(np.uint8)
+def _hikaru(u, ua, ub):                                                  # 槍の絵の ua〜ub（穂先からの割合）の上を、光がすべる
+    if not 0 < u < 1: return MO.YARI
+    o, a = MO.YARI; w = o.shape[1]; xs = np.arange(w, dtype=np.float32) / w; c = ua + (ub - ua) * (1.3 * u - 0.15); g = np.exp(-((xs - c) / 0.012) ** 2) * ((xs > ua) & (xs < ub)) * 0.75; g = g[None, :, None]; return ((o * (1 - g) + 255 * g).astype(np.uint8), a)
+def tori_yori(fr, t):                                                    # 飛んでいる鳥と槍（遠い絵 → 近い絵 → 上から見た小さな姿）
+    K = _buhin(); q, nx, ny = K['cam'](t); ang = K['ang'] + 0.8 * math.sin(t * 1.9); far = q < 3.0; ue = t > TM0 and q < 2.0
+    ny += 5 * math.sin(t * 1.9) * min(q / 3, 1.5)
+    if t > TM1: A, s, P, _ = mapP(t); p0 = mapP(TM1)[2](*DE); p = P(*DE); q *= s / mapP(TM1)[1]; nx += p[0] - p0[0] - 46 * (t - TM1); ny += p[1] - p0[1]      # 地図の上を、そのまま左へ飛んでいく
+    if ue:
+        h = smooth(seg(q, 2.0, 1.0)) if False else 1.0; sh = fr.copy(); put(sh, (np.full_like(K['wa'][0][0], (60, 26, 30)), K['wa'][0][1]), nx + 60 + 38, ny + 130, q * 0.82, anchor=(125, 292)); cv2.addWeighted(sh, 0.32 * seg(t, TM1 - 0.25, TM1), fr, 1 - 0.32 * seg(t, TM1 - 0.25, TM1), 0, fr)
+        put(fr, MO.YARI, nx, ny, MO.YK * q, anchor=MO.YPIV, rot=ang - 180, sy=max(1.0, 3.4 / (14 * MO.YK * q))); put(fr, K['wa'][0], nx, ny, q, anchor=(125, 292), rot=1.5 * math.sin(t * 1.9)); return
+    sp = MO.YARI
+    if t < T_PG0 + 0.5: sp = _hikaru(seg(t, M['鉄の穂先'], M['鉄の穂先'] + 0.6), 0.0, 0.125) if t < M['くくり付けて'] - 0.05 else _hikaru(seg(t, M['くくり付けて'], M['くくり付けて'] + 0.6), 0.115, 0.17)
+    put(fr, sp, nx, ny, MO.YK * q, anchor=MO.YPIV, rot=ang - 180)
+    if far and t < TM0: n = MO.FNECK[3][0]; put(fr, MO.FLP[3], nx, ny, q, anchor=n, rot=-1.0)
+    else: i = (0, 1, 2, 1)[int(t * 5) % 4]; put(fr, K['kou'][i], nx, ny, q / 1.81, anchor=(226, 226), rot=0.8 * math.sin(t * 1.9))
+def sora_ushiro(t):                                                      # 奥：2-3 の空の続き → 上の空へ → 真下の地図
+    K = _buhin(); S7 = K['S7']; b = S7._kb(S7.T_END + min(t, 1.15)); e = smooth(seg(t, 0.1, M['鉄の穂先'])); cy = b[1] + (-420 - b[1]) * e; im = S7.oku(b[0] - 26 * t, cy, b[2] + 0.25 * e, 9 * e)
+    if t < TM0: return im
+    k = smooth(seg(t, TM0, TM1))
+    if k >= 1: return mapview(t)[0]
+    _, s, _, (cx, cy_, kz) = mapP(t); chizu5(); tex = _CH['kita']; u_ = XY(-32, 47); return shita(tex, cx, cy_ + _CH['dy'], kz, -32 + 122 * k, im.mean(axis=1), tuple(int(v) for v in tex[int(u_[1]) + _CH['dy'], int(u_[0])]))
+T_AN = T_PG0 + 0.62; T_MK = M['筋肉と骨'] + 0.15; T_TR = M['丈夫な'] + 0.05; T_KW = T_TR + 0.55; T_SK = M['細く裂いて'] + 0.02; T_HM = M['ひもに'] - 0.05; T_MA = T_HM + 0.36
+def page(t):                                                            # 止まって見えないように、ページ全体へゆっくり寄りつづける
+    z = 1 + 0.075 * seg(t, T_PG0, T_PG1 + 0.4); return cv2.warpAffine(_page(t), np.float32([[z, 0, 960 * (1 - z)], [0, z, 540 * (1 - z)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+def _page(t):                                                            # 図鑑のページ：動物 → 骨と筋 → 腱 → ひも → 槍
+    K = _buhin(); lay = np.empty((H, W, 3), np.uint8); lay[:] = PAGE; cv2.circle(lay, (960, 560), 470, (190, 222, 238), -1, cv2.LINE_AA)
+    out_ = smooth(seg(t, T_TR + 0.1, T_TR + 0.55)); zz = smooth(seg(t, T_AN + 0.15, T_MK + 0.55)); k0 = 820.0 / _ah; k = k0 * (1 + 0.95 * zz + 0.35 * smooth(seg(t, T_TR, T_TR + 0.6)))
+    hx, hy = 960 + (KEN[0] - _aw / 2) * k0, 560 + (KEN[1] - _ah / 2) * k0; kx, ky = hx + (960 - hx) * zz * 0.85, hy + (560 - hy) * zz * 0.85
+    if out_ < 1:
+        L = lay.copy(); x = smooth(seg(t, T_AN, T_AN + 0.45)); sh = L.copy(); cv2.ellipse(sh, (int(kx + (_aw * 0.45 - KEN[0]) * k), int(ky + (_ah - 6 - KEN[1]) * k)), (int(_aw * 0.42 * k), int(16 * k)), 0, 0, 360, (150, 190, 215), -1, cv2.LINE_AA); cv2.addWeighted(sh, 0.8, L, 0.2, 0, L)
+        if x < 1: put(L, ANT, kx, ky, k, anchor=KEN, alpha=1 - x)
+        if x > 0: put(L, KAI, kx, ky, k, anchor=KEN, alpha=x)
+        m_ = smooth(seg(t, T_MK, T_MK + 0.4))
+        if m_ > 0:                                                     # 腱だけを残して、まわりを暗く。腱はふちが白く光る
+            A_ = np.float32([[k, 0, kx - KEN[0] * k], [0, k, ky - KEN[1] * k]]); tm = cv2.warpAffine(REDM, A_, (W, H), flags=cv2.INTER_LINEAR); gl = (cv2.dilate(tm, np.ones((19, 19), np.uint8)).astype(np.float32) / 255 * m_)[..., None]; tf = (tm.astype(np.float32) / 255)[..., None]
+            dk = cv2.addWeighted(L, 1 - 0.66 * m_, np.full_like(L, SH.OUT), 0.66 * m_, 0).astype(np.float32); yb = ky + (((t - T_MK) * 1.1) % 1.0 - 0.5) * 300 * k / k0; band = np.exp(-((np.arange(H, dtype=np.float32) - yb) / (16 * k / k0)) ** 2)[:, None, None]
+            o = dk * (1 - gl) + 255 * gl; red = np.array((70, 70, 245), np.float32) * (1 - band * 0.8) + 255 * band * 0.8; L[:] = np.clip(o * (1 - tf) + red * tf, 0, 255).astype(np.uint8)
+        lay = cv2.addWeighted(L, 1 - out_, lay, out_, 0)
+    if t < T_TR: return lay
+    C = K['ken']; y0 = 500                                              # 腱：脚の所から抜け出て、横になって大きくなる
+    if t < T_KW:
+        u = smooth(seg(t, T_TR, T_KW - 0.05)); ln = 175 * k / C[0][0].shape[1]; put(lay, C[0], kx + (960 - kx) * u, ky + (y0 - ky) * u - 60 * math.sin(math.pi * u), ln + (1.95 - ln) * u, rot=-63 * (1 - u))
+    elif t < T_SK:                                                      # 乾いて細くちぢみ、あめ色に
+        u = smooth(seg(t, T_KW, T_KW + 0.26)); h0, h1 = C[0][0].shape[0], C[1][0].shape[0]; h = h0 + (h1 - h0) * u
+        put(lay, C[0], 960, y0, 1.95, sy=h / h0, sx=1 - 0.02 * u); put(lay, C[1], 960, y0, 1.95 * C[0][0].shape[1] / C[1][0].shape[1], sy=h / h1, alpha=u)
+    elif t < T_HM:                                                      # 右はしから、細い糸に裂けて広がる
+        u = 1 - (1 - seg(t, T_SK, T_SK + 0.36)) ** 2.2; put(lay, C[2], 960, y0, 1.95, anchor=(C[2][0].shape[1] / 2, C[2][0].shape[0] * 0.5), sy=0.22 + 0.78 * u)
+    if t >= T_HM:
+        v = smooth(seg(t, T_MA - 0.06, T_MA + 0.16)); u = smooth(seg(t, T_HM, T_HM + 0.2)); wx, wy, sc = 960, 600, 2.75; n = int((t - T_MA - 0.1) / 0.115) + 1 if t >= T_MA + 0.1 else 0; n = min(max(n, 0), 5)
+        p = seg(t, T_HM + 0.16, T_HM + 0.36)
+        if p > 0: pp = 1 + 0.12 * math.sin(p * math.pi); put(lay, K['maku'][n], wx, wy + 40, sc * (0.55 + 0.45 * smooth(p)) * pp, alpha=min(p * 3, 1))                      # 穂先と柄（その場でぽんと出る）→ ひもが巻かれていく
+        if v < 1:
+            if u < 0.5: put(lay, C[2], 960, y0 - 170 * u, 1.95, sy=1 - 1.7 * u)
+            else: put(lay, C[3], 960 + (wx - 60 - 960) * v, y0 - 170 * u + (wy + 20 - y0 + 170) * v, 1.95 * (1 - 0.72 * v), sy=(0.3 + 0.7 * smooth(seg(u, 0.5, 1))) * (1 + 0.1 * math.sin(t * 22)), rot=70 * v)
+        if n >= 5:
+            g = seg(t, T_MA + 0.72, T_PG1 + 0.1)
+            if 0 < g < 1: pass
+    return lay
 def frame(t):
-    fr = BASE.copy(); P = None
-    if t >= TM0:
-        im, P = mapview(t); k = smooth(seg(t, TM0, TM0 + 0.8)); ox = int((1 - k) * 1200)
-        x0 = PX0 + ox; xa, xb = x0, min(x0 + PW, W)
-        if xb > xa:
-            m = _pm[:, :xb - xa]; reg = fr[PY0:PY0 + PH, xa:xb]; reg[:] = (im[:, :xb - xa] * m + reg * (1 - m)).astype(np.uint8)
-    c, z, ang = spear_pose(t, P)
-    piv = (YL / 2, YH / 2); TH = 1 + 0.6 * smooth(seg(t, TM0, TM0 + 0.9))    # 小さく置くときは少し太らせる
-    sh = fr.copy(); put(sh, (np.zeros_like(MO.YARI[0]) + np.array((40, 16, 34), np.uint8), MO.YARI[1]), c[0] + 6 * z + 4, c[1] + 9 * z + 6, z, anchor=piv, rot=ang - 180, sy=TH); cv2.addWeighted(sh, 0.45, fr, 0.55, 0, fr)   # 台に落ちる影
-    put(fr, MO.YARI, c[0], c[1], z, anchor=piv, rot=ang - 180, sy=TH)
-    if t < TM0:                                                        # 鉄の穂先を、光がすべる
-        g = seg(t, M['鉄の穂先'] - 0.1, M['鉄の穂先'] + 0.9)
-        if 0 < g < 1:
-            tipx = c[0] + YL / 2 * z; hx = tipx - (-60 + 520 * g) * z / 2.4; lay = np.zeros((H, W), np.float32)
-            cv2.line(lay, (int(hx + 60), int(c[1] - 120)), (int(hx - 60), int(c[1] + 120)), 1.0, int(26 * z / 2.4), cv2.LINE_AA)
-            iron = (np.abs(fr.astype(np.int16) - np.array((113, 107, 112), np.int16)).sum(axis=2) < 70).astype(np.float32)
-            lay = (lay * iron * math.sin(math.pi * g) * 0.55)[..., None]; fr = (fr * (1 - lay) + 255 * lay).astype(np.uint8)
-    if t < TM0 + 0.3: mado(fr, t, (c[0] + (YL / 2 - 190) * z, c[1]), z)
+    if t >= TM1 + 1.6: return mapview(t)[0]
+    e = smooth(seg(t, T_PG0, T_PG0 + 0.42)) * (1 - smooth(seg(t, T_PG1, T_PG1 + 0.36)))
+    if e >= 0.999: return page(t)
+    fr = sora_ushiro(t)
+    tori_yori(fr, t)
+    if e > 0.004:                                                       # ひもの巻きの所から、ページが丸く開く・閉じる
+        q, nx, ny = _buhin()['cam'](t); r = math.radians(_buhin()['ang']); d = 215 * q * (0.45 - 0.143); cx, cy = int(nx + d * math.cos(r)), int(ny + d * math.sin(r)); Rw = int(e * 1500); mk = np.zeros((H, W), np.uint8); cv2.circle(mk, (cx, cy), Rw, 255, -1, cv2.LINE_AA); m = mk[..., None].astype(np.float32) / 255
+        fr = (page(t) * m + fr * (1 - m)).astype(np.uint8); cv2.circle(fr, (cx, cy), Rw, (110, 58, 96), 12, cv2.LINE_AA)
     return fr
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj08_v.mp4'
