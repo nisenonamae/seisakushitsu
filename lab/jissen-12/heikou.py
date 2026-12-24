@@ -3,7 +3,7 @@
 # 使い方（くわしくは 引き継ぎ_並行.md）：
 #   python3 heikou.py junbi B        … 新しいログの最初に1回。自分の名前を決め、声のファイルを手元に戻す
 #   python3 heikou.py yomu           … 作り手のメモを読む（どのログの担当かを頭に付ける）
-#   python3 heikou.py miharu         … 確かめる画面の「見たよ」が押されたか見る（10分おき。押されていたら受け取りを書いてメモを出す）
+#   python3 heikou.py ima "4-14 の絵を頼んでいる" sj26  … 確かめる画面の「分担」に今の様子を出す（段が変わるたびに。短く）
 #   python3 heikou.py dasu [場面…]   … 自分の担当の場面（動画＋声）を持ち寄りに出す
 #   python3 heikou.py todokeru       … dasu → 通しを組み立て → 確かめる画面へ（途中でほかのログが出したら組み直す）
 #   python3 heikou.py tantou C sj20 sj21 …  … 担当を付け替える
@@ -24,7 +24,8 @@ def push(d, paths, msg):
     print('要確認：push できませんでした', d); return False
 def stem(v):
     b = os.path.basename(v); return 'sj01' if b.startswith('sj01') else b[:-6] if b.endswith('_v.mp4') else b[:-4]
-def tan(): return json.load(open(TAN))
+TANF = ND + 'kakunin/tantou.json'            # 担当表の本物（確かめる画面からも変えられる）。無ければリポジトリの tantou.json
+def tan(): return json.load(open(TANF if os.path.exists(TANF) else TAN))
 def nushi(st): return tan()['bamen'].get(st, 'A')
 def bangou(SEG, KUGIRI):                      # 通しの番号（4-5 など）→ 場面の名前（sj17 など）
     out, n, dan, ban = {}, 0, 0, 0
@@ -65,6 +66,7 @@ def dasu(names=None, zenbu=False):
         if w: ch += _narr_out([w], [w[:-4] + '.json', NV + st + '_yukkuri.json'])
     if zenbu: ch += _narr_out(glob.glob(NV + '*_yukkuri.wav'), glob.glob(NV + '*.json'))
     if ch: push(NDR, ch, '制作室: 並行づくりの持ち寄り %s %s' % (me, ' '.join(done)[:60]))
+    if done and not zenbu: ima('場面を出した', todoketa=done)
     print('dasu', me, done or '変わりなし')
 def junbi(name):
     open(NAME, 'w').write(name); pull(NDR); pull(HERE); os.makedirs(NV, exist_ok=True); n = 0
@@ -74,7 +76,7 @@ def junbi(name):
     for f in glob.glob(ND_N + '*.flac'):
         o = NV + os.path.basename(f)[:-5] + '.wav'
         if not os.path.exists(o): subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f, o], check=True); n += 1
-    mine = [k for k, v in tan()['bamen'].items() if v == name]; print('このログは', name, '／声を戻した数', n, '／担当', ' '.join(mine) or '（まだなし。tantou で付ける）')
+    mine = [k for k, v in tan()['bamen'].items() if v == name]; ima('準備中'); print('このログは', name, '／声を戻した数', n, '／担当', ' '.join(mine) or '（まだなし。tantou で付ける）')
 def _hash(): pull(NDR); return git(NDR, 'log', '-1', '--format=%H', '--', ND + 'bamen', ND + 'narr').stdout.strip()
 def todokeru():
     import miru; dasu()
@@ -84,7 +86,7 @@ def todokeru():
         if r.returncode: print('要確認：通しが作れませんでした'); return
         e = subprocess.run(['ffmpeg', '-v', 'error', '-i', '/home/claude/out/jo_tooshi_bangou.mp4', '-f', 'null', '-'], capture_output=True, text=True).stderr.strip()
         if e: print('要確認：通しが壊れています'); return
-        if _hash() == h: miru.okuru(); return
+        if _hash() == h: miru.okuru(); ima('通しを届けた'); return
         print('組み立て中にほかのログが場面を出したので、組み直します')
     miru.okuru()
 def yomu():
@@ -95,17 +97,19 @@ def yomu():
     for n in d['notes']:
         st = b.get(n['tag'].split('（')[0], '?'); o = nushi(st) if st != '?' else '?'; print('★' if o == me else '　', '[%s %s]' % (o, st), n['tag'], n['m'])
     print('★＝このログの担当。ほかのログの分は直さない（そのログで作り手が「見たよ」と言う）')
-def miharu():                                 # 見張り：確かめる画面の「見たよ」が新しく押されていたら、受け取りを書いてメモを出す（各ログが10分おきに呼ぶ）
-    pull(NDR); p = ND + 'kakunin/memo.json'; me = watashi(); f = os.path.expanduser('~/.seisaku_tanomu')
-    t = json.load(open(p)).get('tanomu', '') if os.path.exists(p) else ''; old = open(f).read() if os.path.exists(f) else ''
-    if not t or t == old: print('MIHARU なし'); return False
-    open(f, 'w').write(t); u = ND + 'kakunin/uketa_%s.json' % me; json.dump({'log': me, 'tanomu': t, 'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}, open(u, 'w'))
-    push(NDR, [u], '制作室: 見たよの受け取り ' + me); print('MIHARU 新しい「見たよ」', t); yomu(); return True
 def tantou(name, sts):
-    pull(HERE); t = tan()
+    pull(NDR); t = tan()
     for s in sts: t['bamen'][s] = name
-    json.dump(t, open(TAN, 'w'), ensure_ascii=False, indent=1); push(HERE, [TAN], '渡り鳥: 担当の付け替え %s %s' % (name, ' '.join(sts)))
+    t['updatedAt'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()); json.dump(t, open(TANF, 'w'), ensure_ascii=False, indent=1); push(NDR, [TANF], '制作室: 担当の付け替え %s %s' % (name, ' '.join(sts)))
     print(name, '←', ' '.join(sts))
+def ima(text, sts=(), todoketa=()):             # 確かめる画面の「分担」に出す、このログの今の様子。text は短く（20字まで）。sts＝いま作業中の場面（sj17 など）
+    import tooshi; me = watashi(); f = ND + 'kakunin/joutai_%s.json' % me; inv = {}
+    for k, v in bangou(tooshi.SEG, tooshi.KUGIRI).items(): inv.setdefault(v, []).append(k)
+    old = json.load(open(f)) if os.path.exists(f) else {}; done = [x for x in old.get('todoketa', [])]
+    for s in todoketa: done += [k for k in inv.get(s, []) if k not in done]
+    w = [k for s in sts for k in inv.get(s, [])]; done = [k for k in done if k not in w]
+    json.dump({'log': me, 'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'ima': text[:40], 'saigyou': w, 'todoketa': done}, open(f, 'w'), ensure_ascii=False)
+    push(NDR, [f], '制作室: 今の様子 %s %s' % (me, text[:30])); print('ima', me, text, w)
 def kagi(what):
     os.makedirs(HD, exist_ok=True); p = HD + 'chatgpt.json'; me = watashi(); pull(NDR)
     d = json.load(open(p)) if os.path.exists(p) else {'log': '', 'at': 0}; busy = d['log'] not in ('', me) and time.time() - d['at'] < 25 * 60
@@ -123,6 +127,6 @@ if __name__ == '__main__':
     elif a[0] == 'dasu': dasu([x for x in a[1:] if x != '--zenbu'] or None, '--zenbu' in a)
     elif a[0] == 'todokeru': todokeru()
     elif a[0] == 'yomu': yomu()
-    elif a[0] == 'miharu': miharu()
+    elif a[0] == 'ima': ima(a[1], a[2:])
     elif a[0] == 'tantou': tantou(a[1], a[2:])
     elif a[0] == 'kagi': kagi(a[1])
