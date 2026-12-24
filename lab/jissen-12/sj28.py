@@ -68,9 +68,11 @@ def yoko_tori(im, t, x, y, s, ph, yari=False, mul=None):
     if yari:                                                                # 穂先の側だけ、鳥の手前に描く
         o, a = YARI_[0], YARI_[1].copy(); a[:, :168] = 0; put(im, (o, a), x + 96 * s, yy + 6 * s, 0.62 * s, anchor=(150, 20), rot=-58)
 def _yc(t): u = seg(t, T_YOKO, T_YARI + 0.6); v = seg(t, T_YARI, T_END); e = 0.25 * u + 0.75 * smooth(u); return lerp(1500, 395, e), lerp(560, 440, smooth(v)), lerp(1.55, 1.75, v)
-def yoko(t):
-    v = seg(t, T_YARI, T_END); im, P, z = cam(TABI, *_yc(t))
-    for i, (x, y, s) in enumerate(((300, 150, 0.8), (1300, 90, 0.6), (2100, 210, 1.0), (2700, 120, 0.7))): kumo(im, (x + 150 * s * (t - T_YOKO)) % 3000 - 500, y + 130 * smooth(v), s)
+def yoko(t, kumo_=True):
+    im = cam(TABI, *_yc(t))[0]; return yoko_kumo(im, t) if kumo_ else im
+def yoko_kumo(im, t, dy=0):
+    v = seg(t, T_YARI, T_END)
+    for i, (x, y, s) in enumerate(((300, 150, 0.8), (1300, 90, 0.6), (2100, 210, 1.0), (2700, 120, 0.7))): kumo(im, (x + 150 * s * (t - T_YOKO)) % 3000 - 500, y + 130 * smooth(v) + dy, s)
     return im
 YARITORI = {0: 0.0, 3: 0.9, 1: 1.7, 5: 2.3, 6: 2.8, 7: 3.3}                 # やりの刺さった鳥（列の番号：T_25 から何秒後に、後ろから追いついて入れかわるか）。0 は 200年前 の所から
 def retsu(im, t):
@@ -95,7 +97,7 @@ def frame(t):
     k = seg(t, T_Y0, T_Y0 + 0.95); v = seg(t, T_Y0 + 0.70, T_Y0 + 1.65)      # 東の群れと一緒に、カメラが水平へ起きる → 空 → 下から旅の景色
     if v < 1:
         im = ue(t, 1 - k, 1500 * smooth(k), YSORA) if k < 1 else np.repeat(YSORA[:, None, :], W, 1).copy()
-        if v > 0: yo = yoko(t); im = noboru(im, yo, cam(cv2.cvtColor(TMASK, cv2.COLOR_GRAY2BGR), *_yc(t))[0][..., 0], v, 700)
+        if v > 0: yo = yoko(t, False); im = noboru(im, yo, cam(cv2.cvtColor(TMASK, cv2.COLOR_GRAY2BGR), *_yc(t))[0][..., 0], v, 700, chuo=True); im = yoko_kumo(im, t, noboru_d(v, 700))
         im = retsu(im, t)
     else: im = retsu(yoko(t), t)
     g1, g2 = 1.0, lerp(0.2, 1.0, smooth(seg(t, M['東の群れは'], M['アフリカ大陸'] + 1.9)))

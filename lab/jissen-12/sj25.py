@@ -64,11 +64,12 @@ def kaikyou(t, chizu=True, sagari=0.0, tori=True):
     return im if not chizu else mini2(im, C, (-5, 32), 26, lambda m, P_: sen(m, P_, R, 0.35 + 0.65 * g, w=9, hamon_u=None), pop(t, M['だから'] + 0.75, T_ORI - 0.1), box=(1410, 64, 440, 330))
 def kai_list(t, sagari=0.0):                                            # 群れは奥（北）へすべっていく。カメラは後ろからついていく
     u = seg(t, T_KAI - 0.5, T_ORI + 0.9); return [(960 + 760 * a * lerp(1.0, 0.72, u) + 14 * math.sin(t * 0.9 + i), lerp(560, 430, u) + 250 * b * lerp(1.0, 0.7, u) + 10 * math.sin(t * 1.1 + i * 2) + 1.15 * sagari, (0.44 + 0.2 * b) * s * lerp(1.15, 0.8, u), 270 + 26 * a + 8 * math.sin(t * 0.5 + i), 3 * math.sin(t * 0.7 + i)) for i, (a, b, s) in enumerate(sorted(KMURE, key=lambda m: m[1]))]
-KMASK = sorakesu(KAI); T_K0, T_K1 = T_KUMO - 1.25, T_KUMO + 0.75
+_g = (KAI[..., 1] < 212).astype(np.uint8); _g[:360] = 0; _g = cv2.medianBlur(_g, 5); KMASK = cv2.GaussianBlur(np.maximum.accumulate(_g, 0) * 255, (0, 0), 0.8);      # 遠くの青い山なみから下が地面
+T_K0, T_K1 = T_KUMO - 1.25, T_KUMO + 0.75
 def tsunagi_kai(t):
     """輪をかいて昇りきる → 草原は下へ消えて空だけに → 同じ鳥たちが北へ向きを変え、下から海峡が見えてくる（鳥は画面に出たまま）"""
     im = sora(t, False, smooth(seg(t, T_K0, T_KUMO - 0.25))); k = seg(t, T_KUMO - 0.35, T_K1)
-    if k > 0: u = seg(t, T_KAI - 0.5, T_ORI + 0.9) ** 1.25; m = cam(cv2.cvtColor(KMASK, cv2.COLOR_GRAY2BGR), 960, lerp(560, 500, u), lerp(1.0, 2.35, u))[0][..., 0]; im = noboru(im, kaikyou(t, False, 0, False), m, k, 760, agaru=1100)
+    if k > 0: u = seg(t, T_KAI - 0.5, T_ORI + 0.9) ** 1.25; m = cam(cv2.cvtColor(KMASK, cv2.COLOR_GRAY2BGR), 960, lerp(560, 500, u), lerp(1.0, 2.35, u))[0][..., 0]; im = noboru(im, kaikyou(t, False, 0, False), m, k, 760, agaru=1100, chuo=True)
     A = sorted(wa_list(t), key=lambda q: q[1]); B = kai_list(t); lead = max(range(len(B)), key=lambda i: -abs(B[i][0] - 960) - abs(B[i][1] - 560) * 0.3); rest = sorted([b for i, b in enumerate(B) if i != lead], key=lambda q: q[0]); x, y, s, mk = shu_wa(t); P = [((x, y, s, mk, 0.0, 0.0), B[lead])] + [((q[1], q[2], q[3], q[4], 0.0, 0.22 * (1 - q[0])), b) for q, b in zip(A, rest)]; D = []
     for i, (a, b) in enumerate(P): e = smooth(seg(t, T_K0 + 0.05 * i, T_K1 - 0.35 + 0.025 * i)); D.append((lerp(a[2], b[2], e), lerp(a[0], b[0], e), lerp(a[1], b[1], e), kakumaze(a[3], b[3], e), b[4] * e, a[5] * (1 - e)))
     for s, x, y, mk, rot, us in sorted(D): wa(im, x, y, s, mk, rot=rot, usui=us)

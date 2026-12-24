@@ -75,13 +75,13 @@ def sorakesu(a, tol=3):                                # 絵の「空」の面�
         if m[3, x + 1] == 0: cv2.floodFill(f, m, (x, 2), 0, (tol,) * 3, (tol,) * 3, cv2.FLOODFILL_MASK_ONLY | (255 << 8) | 4)
     g = (m[1:-1, 1:-1] == 0).astype(np.uint8) * 255; g = cv2.morphologyEx(g, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)); return cv2.GaussianBlur(g, (0, 0), 0.8)
 def noboru_d(k, dy=760): return int(dy * (1 - min(max(k, 0), 1)) ** 2.4)      # せり上がる絵が、いま何ドット下にいるか
-def noboru(back, front, fmask, k, dy=760, agaru=0, x0=40):
+def noboru(back, front, fmask, k, dy=760, agaru=0, x0=40, chuo=False):      # chuo＝空の色を、横1列のまん中の値で取る（雲の色を拾わない）
     """カメラが地面へ降りる：手前の丘（front の空でない所）が下からせり上がって、奥の景色 back をかくす。空の色は front へ寄せる。k 0→1"""
     e = 1 - (1 - min(max(k, 0), 1)) ** 2.4; d = int(dy * (1 - e)); w = np.zeros((H, W), np.float32); fr = np.zeros_like(front); n = H - d; fr[d:] = front[:n]; w[d:] = fmask[:n].astype(np.float32) / 255
     s = smooth(seg(k, 0.55 if agaru else 0.25, 1.0)); n1 = min(int(agaru * e), H)      # agaru＝奥の景色（空の雲）も一緒に上へ流れて出ていく。x0＝着く先の空の色を取る縦の列
     if n1 > 0: back = np.vstack([back[n1:], np.repeat(np.repeat(np.median(back[-1:], 1, keepdims=True).astype(np.uint8), W, 1), n1, 0)])
     if s > 0:
-        ys = np.where(fmask[:, x0] > 30)[0]; n0 = max(int(ys[0]) - 4 if len(ys) else H - 1, 1); c = front[:, x0:x0 + 1].copy(); c[n0:] = c[n0 - 1]; bk = cv2.addWeighted(back, 1 - s, np.repeat(c, W, 1), s, 0)      # 空だけを、着く先の空の色へ
+        ys = np.where(fmask[:, x0] > 30)[0]; n0 = max(int(ys[0]) - 4 if len(ys) else H - 1, 1); c = front[:, x0:x0 + 1].copy() if not chuo else np.median(front[:, ::8], 1, keepdims=True).astype(np.uint8); c[n0:] = c[n0 - 1]; bk = cv2.addWeighted(back, 1 - s, np.repeat(c, W, 1), s, 0)      # 空だけを、着く先の空の色へ
     else: bk = back
     return (bk * (1 - w[..., None]) + fr * w[..., None]).astype(np.uint8)
 
