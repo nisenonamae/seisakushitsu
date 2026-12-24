@@ -14,6 +14,7 @@ T_23, T_JOG, T_KI, T_FUN, T_KEDO, T_SEOU, T_25 = M['23分'] - 0.6, M['ジョギ�
 _r = np.random.RandomState(6); HOSHI = [(_r.uniform(0, W), _r.uniform(0, 760), _r.choice([1, 1, 2]), _r.uniform(0, 6)) for _ in range(120)]
 TOP, BOT = np.array((84, 22, 8), np.float32), np.array((186, 100, 92), np.float32); _g = np.linspace(0, 1, H, dtype=np.float32)[:, None] ** 1.3
 SORA = np.repeat(np.clip(TOP * (1 - _g) + BOT * _g, 0, 255).astype(np.uint8)[:, None, :], W, axis=1)
+BT = [(iro(q[0], (0.92, 0.82, 0.78), (12, 4, 0)), q[1]) for q in bu12('sj26_koumori12.png')]; BTA = soroe(142, 207)      # 羽ばたき12コマ（12月24日のメモ「影と飛んでる動きの両方がおかしい」：前は4コマで、打ち上げでも翼が開いたままだった。本物は、打ち上げのとき手首を曲げて翼をたたむ）
 def tsuki(im, x, y, r=46):
     gl = im[max(int(y) - 130, 0):int(y) + 130, max(int(x) - 130, 0):int(x) + 130]; lay = gl.copy(); cv2.circle(lay, (int(x) - max(int(x) - 130, 0), int(y) - max(int(y) - 130, 0)), 118, (236, 214, 200), -1, cv2.LINE_AA); gl[:] = cv2.addWeighted(gl, 0.86, lay, 0.14, 0)
     cv2.circle(im, (int(x), int(y)), r, (222, 240, 246), -1, cv2.LINE_AA)
@@ -22,18 +23,20 @@ def hoshi(im, t, dx=0.0, dy=0.0, ymax=760):
     for x, y, r, p in HOSHI:
         yy = (y + dy) % 900
         if yy < ymax: cv2.circle(im, (int((x + dx) % W), int(yy)), int(r), tuple(int(v) for v in np.array((226, 206, 190)) * (0.62 + 0.38 * math.sin(t * 2 + p))), -1, cv2.LINE_AA)
-KC, KK = (156, 104, 92), (128, 78, 66)                                    # 夜の雲：月の光が上に、影が下に
+KC, KK = (156, 104, 92), (148, 97, 85)                                    # 夜の雲：月の光が上に、影が下に
 UMI = [(_r.uniform(0, 3000), y, s) for y, s in ((800, 1.1), (830, 1.4), (870, 1.6), (820, 1.2), (900, 2.0), (930, 2.3), (980, 2.7), (960, 2.4), (1030, 3.0), (1010, 2.8), (1060, 3.3))]
-def yozora(t, vy=0.0, sita=0.0, tk=True):
+def yozora(t, vy=0.0, sita=0.0, tk=True, mae=None):
     im = SORA.copy(); hoshi(im, t, 6 * t, -vy * 0.03); tsuki(im, 1560, 170) if tk else None
     for x, y, s in ((400, 330, 0.7), (1500, 480, 0.9), (2300, 250, 0.6)): kumo(im, (x + 46 * s * t) % 2700 - 350, y - vy * 0.5, s, (140, 82, 70), (124, 68, 56))
-    for x, y, s in UMI: f = (y - 760) / 300.0; c = tuple(lerp(a, b, f) for a, b in zip((168, 104, 90), KC)); kumo(im, (x + (50 + 150 * f) * t) % 3400 - 700, y + sita - vy * (0.7 + f), s, c, KK)   # 足もとの雲の海（手前ほど速い）
+    for x, y, s in sorted(UMI, key=lambda q: q[1]):
+        if mae is not None and y > 940: mae(im); mae = None                 # 雲の海の奥と手前の間に、下から上がってくるコウモリを描く
+        f = (y - 760) / 300.0; c = tuple(lerp(a, b, f) for a, b in zip((168, 104, 90), KC)); kumo(im, (x + (50 + 150 * f) * t) % 3400 - 700, y + sita - vy * (0.7 + f), s, c, KK)   # 足もとの雲の海（手前ほど速い）
     return im
 # ---- 小鳥 ----
 HKO = [0, 1, 2, 3]
 def koma(im, t, x, y, sc, ph=0.0, rot=0.0, hz=6.5, usui=0.0):
     p = (t * hz + ph) % 1.0; k = HKO[int(p * 4)]; put(im, KMN[k], x, y - 10 * sc * math.sin(2 * math.pi * p), sc, anchor=KH[k], rot=rot, **({'tint': ((150, 92, 78), usui)} if usui else {}))
-TORI_ = [(-60, 0, 0.62, 0.0), (330, -170, 0.40, 0.3), (-330, -120, 0.34, 0.55), (560, 60, 0.36, 0.8), (150, 200, 0.44, 0.15), (-430, 150, 0.28, 0.4), (760, -210, 0.25, 0.65), (-150, -260, 0.24, 0.9), (640, 250, 0.30, 0.25)]
+TORI_ = [(-60, 0, 0.62, 0.0), (330, -170, 0.40, 0.3), (-330, -120, 0.34, 0.55), (610, -30, 0.36, 0.8), (-340, 235, 0.42, 0.15), (-520, 170, 0.28, 0.4), (760, -210, 0.25, 0.65), (-150, -260, 0.24, 0.9), (-560, -60, 0.30, 0.25)]
 def mure(im, t):
     m = smooth(seg(t, T_MAE, T_MAE + 1.6)); w = smooth(seg(t, T_WA, T_OCHI))      # コウモリが来ると、まん中の1羽だけが残る（ほかは散っていく）
     for i, (dx, dy, s, ph) in sorted(enumerate(TORI_), key=lambda q: q[1][2]):
@@ -43,11 +46,13 @@ def mure(im, t):
 def nigeru(t):                                                          # 主役の小鳥の位置（夜空のあいだ）
     m = smooth(seg(t, T_MAE, T_MAE + 1.6)); return lerp(820, 420, m) + 1300 * (1 - smooth(seg(t, 0.5, 2.0))) - 230 * smooth(seg(t, T_KAGE, T_NA + 0.6)) * (1 - m) + 14 * math.sin(t * 0.8), lerp(420, 330, m) - 70 * smooth(seg(t, T_KAGE, T_NA + 0.6)) * (1 - m) + 12 * math.sin(t * 1.3) + 46 * smooth(seg(t, T_WA, T_OCHI)) * math.sin((t - T_WA) * 6)
 # ---- コウモリ ----
-def bat(im, t, x, y, sc, hz=4.6, rot=0.0, kuchi=False, ph=0.0):
-    p = (t * hz + ph) % 1.0; k = (0, 1, 2, 1)[int(p * 4)]; k = 7 if kuchi and k == 0 else k; put(im, BATN[k], x, y - 16 * sc * math.sin(2 * math.pi * (p + 0.1)), sc, anchor=BH[k], rot=rot)
-def bat_pos(t):
-    u = smooth(seg(t, T_KAGE, T_NA + 0.7)); m = smooth(seg(t, T_MAE, T_MAE + 1.8)); w = smooth(seg(t, T_WA, T_OCHI))
-    return lerp(lerp(1250, 930, u), 960 - 130 * w, m) + 12 * math.sin(t * 0.9), lerp(1240, 690, u) - 110 * m - 60 * w + 14 * math.sin(t * 1.2), lerp(0.9, 1.35, u) - 0.25 * m
+def bat(im, t, x, y, sc, hz=5.4, rot=0.0, kuchi=False, ph=0.0, kage=0.0):
+    p = (t * hz + ph) % 1.0; k = int(p * 12) % 12; sp = BT[k]; dy = -13 * sc * math.sin(2 * math.pi * (p - 0.12))      # 打ちおろしで体が持ち上がり、打ち上げで少し沈む
+    if kage > 0: sp = (cv2.addWeighted(sp[0], 1 - kage, np.full_like(sp[0], (84, 40, 34)), kage, 0), sp[1])
+    put(im, sp, x, y + dy, sc * 1.22, anchor=BTA[k], rot=rot + 3 * math.sin(2 * math.pi * p))
+def bat_pos(t):                                                         # 雲の切れ間の遠くから、大きくまわりこみながら上がってくる
+    u = seg(t, T_KAGE - 0.3, T_NA + 0.9); e = smooth(u); m = smooth(seg(t, T_MAE, T_MAE + 1.8)); w = smooth(seg(t, T_WA, T_OCHI)); x = lerp(1560, 930, e) + 110 * math.sin(math.pi * u); y = lerp(1130, 690, 1 - (1 - u) ** 1.7)
+    return lerp(x, 960 - 130 * w, m) + 12 * math.sin(t * 0.9), y - 110 * m - 60 * w + 12 * math.sin(t * 1.2), lerp(0.42, 1.12, e) - 0.05 * m
 def wa_oto(im, t, x, y, tx, ty):                                          # 音の輪：口から小鳥へ
     th = math.degrees(math.atan2(ty - y, tx - x)); L = math.hypot(tx - x, ty - y)
     for j in range(4):
@@ -56,12 +61,11 @@ def wa_oto(im, t, x, y, tx, ty):                                          # 音�
         q %= 1.0; r = 40 + (L * 1.05) * q; a = (1 - q) ** 0.7 * min(q * 8, 1); lay = im.copy(); cv2.ellipse(lay, (int(x), int(y)), (int(r), int(r)), th, -17, 17, (150, 226, 246), int(5 + 5 * (1 - q)), cv2.LINE_AA); im = cv2.addWeighted(im, 1 - a, lay, a, 0)
     return im
 def takai(t):
-    im = yozora(t); u = seg(t, T_KAGE - 0.4, T_NA)
-    if t > T_KAGE - 0.4: x, y, s = bat_pos(t)
-    if T_KAGE - 0.4 < t < T_NA - 0.35:                                      # 雲の下を大きな影が横切る → 雲の間から上がってくる
-        lay = im.copy(); k = (0, 1, 2, 1)[int(t * 4.2 * 4) % 4]; put(lay, (np.full_like(BAT[k][0], (92, 50, 42)), BAT[k][1]), x + 40, max(y, 900), s * 1.5, anchor=BH[k]); im = cv2.addWeighted(im, 0.45, lay, 0.55, 0)
+    if t > T_KAGE - 0.3: x, y, s = bat_pos(t)
+    dete = T_NA - 0.35; kg = 1 - smooth(seg(t, dete - 0.5, T_NA + 0.5))       # はじめは暗い影、月明かりの中へ出ると色が見える
+    im = yozora(t, mae=(lambda q: bat(q, t, x, y, s, hz=6.0, rot=-9 * kg, kage=0.85 * kg)) if T_KAGE - 0.3 < t < dete else None)
     mure(im, t); kx, ky = nigeru(t); koma(im, t, kx, ky, 0.62)
-    if t > T_NA - 0.35: bat(im, t, x, y, s, kuchi=t > T_WA)
+    if t >= dete: bat(im, t, x, y, s, hz=5.4 + 0.6 * kg, rot=-9 * kg, kage=0.85 * kg)
     if t > T_WA: im = wa_oto(im, t, x - 10, y + 10, kx + 250, ky + 30)
     return im
 # ---- 急降下 → 森 ----
@@ -103,7 +107,7 @@ def hikuku(t, fuda=True):
     if T_TSUKAMU < t < T_TSUKAMU + 2.2:                                     # つかまえた所から、羽がぱっと
         q = t - T_TSUKAMU
         for i, (a, ph, sz) in enumerate(HANE_): hane(im, 800 + (a - 0.5) * 520 * min(q * 2, 1) + 260 * q, 900 - 330 * math.sin(min(q * 1.3, 1.57)) * (0.6 + 0.5 * sz) + 120 * q * q, 0.9 * sz, ph + 2 * q)
-    bat(im, t, x, y, s, hz=4.2, rot=3 * math.sin(t * 0.8) - 14 * (1 - n)); temae(im, t, -150 * math.sin(math.pi * seg(t, T_TSUKAMU - 0.5, T_HIKUI + 0.5))); return im
+    bat(im, t, x, y, s * 0.95, hz=5.0, rot=3 * math.sin(t * 0.8) - 14 * (1 - n)); temae(im, t, -150 * math.sin(math.pi * seg(t, T_TSUKAMU - 0.5, T_HIKUI + 0.5))); return im
 # ---- たとえの札 ----
 if os.path.exists(AI + 'sj26_tatoe.png'): _t = bu('sj26_tatoe.png'); HITO, SHIKA = _t[:4], _t[4:]
 else: HITO = SHIKA = None
@@ -144,10 +148,10 @@ def ki(t):
     def suwaru(sp): put(im, sp, *P(*HOLE), 0.60 * z, anchor=FT6, sy=1 + 0.014 * math.sin(t * 5))
     def tobu_(u, x0, y0, s0, dark=0.0):
         e = smooth(u); x, y = lerp(x0, HOLE[0] - 70, e), lerp(y0, HOLE[1] - 110, e) - 70 * math.sin(math.pi * u); return (*P(x, y), lerp(s0, 0.5, e) * z)
-    if t < T_KI + 1.45: x, y, s = tobu_(seg(t, T_KI - 0.5, T_KI + 1.45), 1500, 420, 0.75); bat(im, t, x, y, s, hz=4.8)
+    if t < T_KI + 1.45: x, y, s = tobu_(seg(t, T_KI - 0.5, T_KI + 1.45), 1500, 420, 0.75); bat(im, t, x, y, s, hz=5.4)
     elif t < T_DE: suwaru(NASHI)
-    elif t < T_DE + 1.5: u = seg(t, T_DE, T_DE + 1.5); x, y = lerp(HOLE[0] - 40, 1500, u), lerp(HOLE[1] - 90, 210, u ** 0.8); sp = BATN[(0, 1, 2, 1)[int(t * 4.8 * 4) % 4]]; an = BH[(0, 1, 2, 1)[int(t * 4.8 * 4) % 4]]; sp = (cv2.addWeighted(sp[0], 1 - 0.8 * u, np.full_like(sp[0], (80, 30, 18)), 0.8 * u, 0), sp[1]); put(im, flip(sp), *P(x, y), lerp(0.5, 0.16, u) * z, anchor=(sp[0].shape[1] - an[0], an[1]), rot=16)   # 暗い空へ飛び去る
-    elif T_MODORU < t < T_MODORU + 1.2: x, y, s = tobu_(seg(t, T_MODORU, T_MODORU + 1.2), 1650, 160, 0.3); bat(im, t, x, y, s, hz=4.8)
+    elif t < T_DE + 1.5: u = seg(t, T_DE, T_DE + 1.5); x, y = lerp(HOLE[0] - 40, 1500, u), lerp(HOLE[1] - 90, 210, u ** 0.8); _k = int(t * 5.4 * 12) % 12; sp = BT[_k]; an = BTA[_k]; sp = (cv2.addWeighted(sp[0], 1 - 0.8 * u, np.full_like(sp[0], (80, 30, 18)), 0.8 * u, 0), sp[1]); put(im, flip(sp), *P(x, y), lerp(0.6, 0.2, u) * z, anchor=(sp[0].shape[1] - an[0], an[1]), rot=16)   # 暗い空へ飛び去る
+    elif T_MODORU < t < T_MODORU + 1.2: x, y, s = tobu_(seg(t, T_MODORU, T_MODORU + 1.2), 1650, 160, 0.3); bat(im, t, x, y, s, hz=5.4)
     elif t >= T_MODORU + 1.2: suwaru(ARI)
     if T_SEOU + 0.9 < t < T_25 + 0.3:                                       # 背中の記録計から、残っていた音が波になって出てくる
         out = 1 - smooth(seg(t, T_25 - 0.1, T_25 + 0.3)); lx, ly = P(HOLE[0] + 6, HOLE[1] - 148); b = 0.5 + 0.5 * math.sin(t * 9); cv2.circle(im, (int(lx), int(ly)), int(5 + 3 * b), (120, 236, 250), -1, cv2.LINE_AA)

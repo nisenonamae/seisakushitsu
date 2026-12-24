@@ -31,7 +31,7 @@ def oyako(t):                                                           # 親の
         lay = im
         for i, (dx, dy, s, ph) in enumerate(S8B.RET): S8B.yoko_tori(lay, E28 + t, 800 + dx - 1900 * g + 14 * math.sin((E28 + t) * 0.8 + ph * 6), 470 + dy * 0.95 + 10 * math.sin((E28 + t) * 1.2 + ph * 9), s * 0.62, ph, i in S8B.YARITORI)
     e = smooth(seg(t, 0.35, 1.8)); f = lambda q: (18 * math.sin(q * 0.9), 40 * math.sin(q * 1.6)); a, b = f(t), f(t - 0.45); down = -900 * smooth(seg(t, T_ORI - 0.05, T_ORI + 0.62))
-    KOU.tobu(im, lerp(2300, 640, e) + a[0], 400 + a[1] + down, 0.95, t, hz=2.4, rot=-3 * math.cos(t * 1.6)); waka(im, t - 0.45, lerp(2750, 1130, e) + b[0], 500 + b[1] + down, 0.80, rot=-3 * math.cos((t - 0.45) * 1.6)); return im
+    HK.draw(im, lerp(2300, 640, e) + a[0], 400 + a[1] + down, 1.06, t, hz=2.4, utsu=(5, 2), rot=-3 * math.cos(t * 1.6)); waka(im, t - 0.45, lerp(2750, 1130, e) + b[0], 500 + b[1] + down, 0.80, rot=-3 * math.cos((t - 0.45) * 1.6)); return im
 # ---- 汽車 ----
 RY = 891.0
 def noke(t):
@@ -57,7 +57,7 @@ _r = np.random.RandomState(4); TOCHI = [(_r.uniform(300, 1700), _r.uniform(160, 
 def tochi(im, t):                                                       # 土地のコウノトリが、遠くへ飛び去っていく
     u = seg(t, T_AKI + 0.1, T_HANASU + 0.1)
     if 0 < u < 1:
-        for i, (x, y, s, ph) in enumerate(TOCHI): g = min(max(u * 1.35 - 0.03 * i, 0), 1); e = g ** 1.15; ss = lerp(0.62, 0.05, e ** 0.7) * s; xx, yy = lerp(x + 900 * (1 - smooth(seg(t, T_AKI - 0.2 + 0.05 * i, T_AKI + 0.8 + 0.05 * i))), 420 + 0.12 * (x - 900), e), lerp(y, 470 + 0.06 * y, e); (KOU.tobu(im, xx, yy, ss, t, ph=ph, hz=2.4) if ss > 0.07 else None)
+        for i, (x, y, s, ph) in enumerate(TOCHI): g = min(max(u * 1.35 - 0.03 * i, 0), 1); e = g ** 1.15; ss = lerp(0.62, 0.05, e ** 0.7) * s; xx, yy = lerp(x + 900 * (1 - smooth(seg(t, T_AKI - 0.2 + 0.05 * i, T_AKI + 0.8 + 0.05 * i))), 420 + 0.12 * (x - 900), e), lerp(y, 470 + 0.06 * y, e); (HK.draw(im, xx, yy, ss * 1.12, t, ph=ph, hz=2.2 + 0.5 * ph, utsu=(3 + i % 4, 1.5 + i % 3)) if ss > 0.07 else None)
 def waka_pos(t):
     u = t - T_HANASU; e = smooth(seg(u, 0, 2.2)); f = smooth(seg(t, T_YORU, T_YORU + 1.2)); x, y = lerp(560, 1000, e) + 30 * math.sin(u * 0.9), lerp(1230, 420, e) - 60 * math.sin(math.pi * e) + 16 * math.sin(u * 1.5); return lerp(x, 1230, f), lerp(y, 470, f) + 10 * math.sin(t * 1.4) * f, lerp(0.55, 0.95, f)
 def hitori(t, ki=True):

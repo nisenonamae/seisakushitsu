@@ -3,38 +3,34 @@
 #   → 降りた先はスペインの丘（ごみはまだ見せない：カメラが上半分だけを見ている）。鳥が増えていく → 「理由は」でカメラが引くと、足もとはごみの山 → 遠くから1羽が通ってくる → 日が暮れる（4-14 の夜空へ）
 # 要確認：鳥の数は絵としての形（3羽 → 36羽＝およそ12倍）・道すじはおおよそ
 from ryo_b import *
+from ryo_b import _hashiri
 M, T_END = narr('sj25'); M24, E24 = narr('sj24'); U24 = E24 - (M24['草原の向こう'] - 0.3)          # 4-12 の最後の1コマの続きから始める
-HT = tori('sj24_hitaki.png'); SOU, KAI, GOMI = art('sj24_sougen.png'), art('sj25_kaikyou.png'), art('sj25_gomi.png')
+HT = tori('sj24_hitaki.png'); SOU, KAI = art('sj24_sougen.png'), art('sj25_kaikyou.png')
 C = Chizu(-25.0, 25.0, 8.0, 52.0, 44.0); R = C.michi([(-10, 14), (-9, 24), (-6.5, 32), (-5.6, 35.9), (-5, 38.5), (-4, 40)])
-T_HASHI, T_TOBI, T_SORA = M['春、'] - 0.25, M['春、'] + 0.75, M['春、'] + 1.0     # 駆けだす・足が離れる・カメラが上がり始める
+T_HASHI = M['春、'] - 0.35; T_TOBI = T_HASHI + T_HANARE; T_SORA = T_HASHI + 0.74     # 駆けだす・足が離れる・カメラが上がり始める
 T_KUMO, T_KAI = M['だから'] + 0.05, M['だから'] + 0.05                       # 雲のまん中（ここで海峡に替わる）
 T_ORI, T_WAKE, T_KAYO, T_KURE = M['ところが'] - 0.25, M['理由は'] - 0.05, M['巣から'] - 0.2, M['ずっと'] - 0.2
 # ---- 1. 草原 ----
 X0, Y0 = 1500 - 40 * U24, 760.0; SC0 = 0.42
-def michi_x(t):                                                       # 歩いた長さ（絵の座標）。はじめはゆっくり、駆けだすと速く
-    d = 40 * min(t, T_HASHI)
-    if t > T_HASHI: u = t - T_HASHI; d += 40 * u + 210 * u * u
-    return d
+def michi_x(t): return 40 * min(t, T_HASHI)
 def sougen(t, tori=True):
-    e = smooth(seg(t, 0.05, 2.3)); z = lerp(1.0, 2.5, e); d = michi_x(t); x = X0 - d
-    u = max(t - T_TOBI, 0.0); cx, cy = lerp(960, x - 40 + 60 * seg(t, T_HASHI, T_TOBI + 0.6), e), lerp(540, 640, e); im, P, z = cam(SOU, cx, cy, z)
-    th = 0.75                                                          # 小鳥は飛び立って左へ抜ける（コウノトリの前をふさがない）
-    if t < th: HT.tatsu(im, *P(900, 905), 0.75 * z, 0, -1 if t < 0.45 else 1, sy=1 + 0.012 * math.sin(t * 5))
-    elif t < th + 1.2: q = t - th; hx, hy = P(900 - 520 * q - 500 * q * q, 905 - 110 - 330 * q); HT.tobu(im, hx, hy, 0.75 * z, t, hz=9, rot=14)
+    e = smooth(seg(t, 0.05, 2.3)); z = lerp(1.0, 2.5, e); d = michi_x(t); x = X0 - d; run = _hashiri(max(t - T_HASHI, 0.0)) * SC0
+    u = max(t - T_HASHI, 0.0); cx, cy = lerp(960, x - 40 - 0.72 * run, e), lerp(540, 640, e); im, P, z = cam(SOU, cx, cy, z)
+    th = 0.62                                                          # 小鳥：身をかがめて（0.1秒）、はじけるように飛び出す（小さな鳥は1秒に体30こぶん以上進む・12月24日の作り手「飛び立つ速度が遅い」）
+    if t < th: HT.tatsu(im, *P(900, 905), 0.75 * z, 0, -1 if t < 0.36 else 1, sy=(1 + 0.012 * math.sin(t * 5)) * (1 - 0.13 * smooth(seg(t, th - 0.12, th - 0.02))), rot=7 * smooth(seg(t, th - 0.12, th - 0.02)))
+    elif t < th + 0.5: q = t - th; hx, hy = P(900 - 900 * q - 5200 * q * q, 905 - 100 - 900 * q - 900 * q * q); HT.tobu(im, hx, hy, 0.75 * z, t, hz=11, rot=24)
     sx, sy = P(x, Y0); s = SC0 * z; global SHU; SHU = (sx, sy, s, u)
     if not tori: return im
-    cv2.ellipse(im, (int(sx + 4), int(sy + 3)), (int(74 * s), max(int(9 * s), 2)), 0, 0, 360, (72, 140, 200), -1, cv2.LINE_AA) if u <= 0.0 else None
-    if t < T_HASHI: aruku(im, sx, sy, s, d); return im
-    if u <= 0:                                                          # 駆けながら翼を打つ：足は計算、体は羽ばたきの絵
-        aruku(im, sx, sy, s, d); return im
+    if u < T_HANARE + 0.35: q = seg(u, T_HANARE, T_HANARE + 0.35); hx = sx - _hashiri(u) * s; cv2.ellipse(im, (int(hx + 4), int(sy + 3)), (int(74 * s * (1 + 0.8 * q)), max(int(9 * s), 2)), 0, 0, 360, tuple(int(lerp(a, b, q)) for a, b in zip((72, 140, 200), (88, 170, 230))), -1, cv2.LINE_AA)
+    if u <= 0: aruku(im, sx, sy, s, d, tatsu=smooth(seg(t, T_HASHI - 0.35, T_HASHI))); return im
     shuyaku(im, t); return im
-def shuyaku(im, t):                                                     # 飛び立った主役：草原から空まで、1本の線で飛ばす（画面の座標）
-    sx, sy, s, u = SHU if t < T_SORA + 1.0 else (SX1, SY1, SS1, t - T_TOBI); v = seg(t, T_TOBI + 0.15, T_SORA + 0.9); e = smooth(v); q = smooth(seg(t, T_SORA + 1.2, T_SORA + 3.0))
-    x0, y0 = sx - 120 * s, sy - 150 * s - 110 * u - 300 * u * u; x, y = lerp(x0, 760, e), lerp(max(y0, 420), 470, e)
-    x, y, s = lerp(x, 560, q), lerp(y, 330, q), lerp(s, 0.62, q)
-    if q < 1: KOU.tobu(im, x, y + 8 * math.sin(t * 2), s, t, ph=0.1, hz=2.6, rot=12 - 7 * v)
-    else: w = t - T_SORA - 3.0; wa(im, x + 160 - 260 * math.sin(w * 0.5), y + 20 - 24 * w, 0.62, -40 * w)
-# ---- 2. 上昇気流 ----
+def shuyaku(im, t):                                                     # かがむ → 助走 → ふみ切る → 足を後ろへ → 普通の飛ぶ姿（1.26秒）→ カメラと一緒に昇り、輪に加わる
+    sx, sy, s, u = SHU if t < T_SORA + 1.0 else (SX1, SY1, SS1, t - T_HASHI)
+    if u < 1.26: tobidachi(im, sx, sy, s, u); return
+    w = u - 1.26; hx = sx - _hashiri(1.26) * s; x0, y0 = hx - 212 * FT * s, sy - 133 * FT * s - (150 * 0.62 + 260 * 0.62 ** 2) * s; e = smooth(seg(w, 0, 1.5)); q = smooth(seg(w, 0.9, 2.5)); x, y, s = lerp(x0 - 260 * w * (1 - e), 700, e), lerp(y0 - 120 * w * (1 - e), 430, e), s
+    x, y, s = lerp(x, 480, q), lerp(y, 330, q), lerp(s, 0.52, q)
+    if q < 1: HK.draw(im, x, y + 8 * math.sin(t * 2), s * FT, t - T_HASHI - 1.26, hz=2.5, ph=0.02, rot=6 * (1 - 0.6 * e))
+    else: v = w - 2.5; wa(im, 640 + 160 - 260 * math.sin(v * 0.5), y + 20 - 24 * v, 0.62, -40 * v)
 _r = np.random.RandomState(8); MURE = [(_r.uniform(0, 360), 210 + 26 * i, _r.uniform(-1, 1), 0.92 + 0.05 * (i % 4)) for i in range(13)]
 SKY = (244, 170, 100)
 def sora(t):
@@ -46,7 +42,7 @@ def sora(t):
             xs = np.arange(0, W + 41, 40); y = hy + yy * (1 - 0.45 * k) + 7 * np.sin(xs * 0.006 * (1 + 0.3 * i) + i * 2); cv2.fillPoly(im, [np.vstack([np.stack([xs, y], 1), [[W, H + 9], [0, H + 9]]]).astype(np.int32)], c, cv2.LINE_AA)
         for i in range(16): x = (i * 331) % W; s = (0.5 + 0.12 * (i % 4)) * (1 - 0.45 * k); y = hy + (34 + (i * 53) % 90) * (1 - 0.45 * k); cv2.ellipse(im, (x, int(y)), (int(30 * s), int(9 * s)), 0, 0, 360, (84, 138, 128), -1, cv2.LINE_AA); cv2.line(im, (x, int(y)), (x, int(y + 16 * s)), (78, 104, 124), max(int(4 * s), 1))
     for x, y, s, v in ((260, -460, 1.5, 230), (1440, -330, 1.2, 190), (1250, -820, 1.9, 220), (60, -900, 1.4, 200), (820, -1150, 1.2, 210)): kumo(im, x, y + v * u, s)
-    L = []; ok = 760 * (1 - smooth(seg(u, 0.2, 1.7)))                    # 群れは、見上げたカメラの上のほうから見えてくる
+    L = []; ok = 1150 * (1 - smooth(seg(u, 0.2, 1.7)))                    # 群れは、見上げたカメラの上のほうから見えてくる
     for i, (ph, r_, hh, sc) in enumerate(MURE):                         # 輪：上ほど大きい。向きは進む向き（円の接線）
         td = ph + 58 * u * (330 / r_) ** 0.3; th = math.radians(td); d = 0.5 + 0.5 * math.sin(th)
         L.append((d, 1000 + 1.55 * r_ * math.cos(th), 900 - 58 * i - 34 * u + 0.30 * r_ * math.sin(th) + 12 * math.sin(t * 0.8 + i) - ok, (0.27 + 0.030 * i) * sc * (0.86 + 0.28 * d), 90 - td))
@@ -62,49 +58,58 @@ def kaikyou(t, chizu=True, sagari=0.0):
         x = 960 + 760 * a * lerp(1.0, 0.72, u) + 14 * math.sin(t * 0.9 + i); y = lerp(560, 430, u) + 250 * b * lerp(1.0, 0.7, u) + 10 * math.sin(t * 1.1 + i * 2) + 1.15 * sagari; wa(im, x, y, (0.44 + 0.2 * b) * s * lerp(1.15, 0.8, u), 270 + 26 * a + 8 * math.sin(t * 0.5 + i), rot=3 * math.sin(t * 0.7 + i))
     g = seg(t, M['ジブラルタル'], M['スペインへ'] + 0.6)
     return im if not chizu else mini2(im, C, (-5, 32), 26, lambda m, P_: sen(m, P_, R, 0.35 + 0.65 * g, w=9, hamon_u=None), pop(t, M['だから'] + 0.75, T_ORI - 0.1), box=(1410, 64, 440, 330))
-# ---- 4・5. スペインの丘 → ごみの山 ----
-_g = np.random.RandomState(14); T95, T14 = M['1995年'], M['2014年']
-def _tachi():                                                          # (x, y, 着く時刻, 向き, しぐさの位相, 種類)
-    L = [(930, 660, -1, 1, 0.3), (560, 640, M['ところが'] + 1.3, 1, 1.1), (1330, 650, M['冬を越す'] if '冬を越す' in M else M['冬を越すコウノトリ'] + 0.3, -1, 2.2)]
-    ys = np.concatenate([np.linspace(575, 700, 17), np.linspace(720, 940, 16)]); xs = (np.arange(33) * 683 + 140) % 1800 + 60
-    for i, (x, y) in enumerate(zip(xs, ys)): L.append((x + _g.uniform(-30, 30), y, T14 - 0.35 + 2.6 * ((i * 11) % 33) / 33.0, _g.choice([1, 1, -1]), _g.uniform(0, 6)))
-    return sorted(L, key=lambda b: b[1])
-TACHI = _tachi()
-def ookisa(y): return 0.24 + 0.46 * ((y - 560) / 400.0)
-def shigusa(im, sx, sy, s, mk, t, ph, mul=None):
-    c = (t * 0.55 + ph) % 4.0; k, rot, dy = 0, 0.0, 1 + 0.01 * math.sin(t * 4 + ph)
-    if c > 3.0: k = 3; rot = 3 * math.sin(t * 9 + ph)                    # つつく
-    elif c > 2.86: k = 0; rot = -9 * (c - 2.86) / 0.14; dy = 0.95         # つつく前に体を前へ倒す
-    elif c < 0.10: k = 0; rot = -9 * (1 - c / 0.10); dy = 0.95
-    sp = KOU.sp[k]; an = KOU.ft[k]
-    if mul: sp = (iro(sp[0], mul), sp[1])
-    if mk < 0: sp = flip(sp); an = (sp[0].shape[1] - an[0], an[1]); rot = -rot
-    put(im, sp, sx, sy, s, anchor=an, sy=dy, rot=rot)
+# ---- 4・5. スペインの丘 → ごみの埋立地（12月24日のメモ：鳥とごみの重なりがおかしい・手前の鳥がじゃま）----
+#   作り直し：ごみを奥・中・手前の3本の帯に分けた。鳥は ①平らにならした土の上（足が見える・影がつく） ②帯のふちの向こう（足はごみにかくれる）にだけ置く。ごみ袋の上には立たせない。はじめのうちは手前に鳥を置かない
+GOMI = art('sj25_gomi_bg2.png')[:936]; _so = art('sj25_gomi_so.png'); _al = np.clip(1 - (np.minimum(_so[..., 0], _so[..., 2]).astype(np.float32) - _so[..., 1]) / 110.0, 0, 1); OBI = []
+for y0, y1 in ((190, 240), (425, 526), (676, 901)): c = fuchi((_so[y0:y1], _al[y0:y1])); OBI.append((cv2.resize(c[0], None, fx=1920 / 1672.0, fy=1920 / 1672.0, interpolation=cv2.INTER_CUBIC), cv2.resize(c[1], None, fx=1920 / 1672.0, fy=1920 / 1672.0)))
+OBIY = (800, 905, 1090)                                                # 帯の下のふち（絵の座標）
+T95, T14 = M['1995年'], M['2014年']; _g = np.random.RandomState(14)
+def narabi(y0, y1, n, x0, x1, t0, t1, ma, yoke=()):                              # たがいに重ならないように並べる：(x, y, 着く時刻, 向き, しぐさのずれ)
+    L = []
+    for _ in range(9000):
+        x, y = _g.uniform(x0, x1), _g.uniform(y0, y1)
+        if all(abs(x - q[0]) > ma for q in L) and all(abs(x - q[0]) > 92 for q in yoke): L.append([x, y])
+        if len(L) >= n: break
+    k = _g.permutation(len(L)); return [(x, y, lerp(t0, t1, k[i] / max(len(L) - 1, 1)), _g.choice([1, 1, -1]), _g.uniform(0, 6)) for i, (x, y) in enumerate(L)]
+HAJI = [(930, 612, -1, 1, 0.3), (610, 600, M['ところが'] + 1.5, 1, 1.1), (1250, 606, M['冬を越すコウノトリ'] + 0.4, -1, 2.2)]
+OKU = narabi(556, 584, 9, 90, 1600, T14 - 0.7, T14 + 1.6, 128, HAJI); NAKA = narabi(596, 622, 7, 120, 1830, T14 - 0.5, T14 + 2.0, 185, HAJI + OKU)      # 1羽ずつ見分けられるように、どの鳥とも重ねない
+GOMI1 = narabi(862, 872, 6, 120, 1800, T_WAKE + 1.0, T_WAKE + 2.4, 215, [(v + d,) for v in (330, 1010, 1560) for d in (-60, 0, 60)]); GOMI2 = [(330, 1010, T_WAKE + 1.7, 1, 0.8), (1010, 1020, T_WAKE + 2.6, -1, 3.0)]     # ごみの帯の向こう（カメラが引いたあとに降りてくる）
+def ookisa(y): return 0.27 + 0.10 * ((y - 556) / 66.0)
+def shigusa(im, sx, sy, s, mk, t, ph, mul=None, kage=True, ue=False):
+    c = (t * 0.6 + ph) % 5.0; k = 0
+    if kage: cv2.ellipse(im, (int(sx), int(sy)), (int(70 * s), max(int(8 * s), 2)), 0, 0, 360, tuple(int(v * (m if mul else 1)) for v, m in zip((104, 138, 190), mul or (1, 1, 1))), -1, cv2.LINE_AA)
+    for a, b, q in ((0.0, 1.7, 0), (1.7, 1.8, 1), (1.8, 2.7, 2), (2.7, 2.8, 1), (2.8, 5.0, 0)):
+        if a <= c < b: k = q
+    if not kage and k == 2: k = 1                                        # ごみの向こうの鳥は、頭がかくれないように首を前へ出すだけ
+    shigusa8(im, sx, sy, s, k, mk, mul, sy=1 + 0.008 * math.sin(t * 4 + ph), rot=2.5 * math.sin(t * 10 + ph) if k == 2 else 0)
+def tori1(im, t, P, z, q, s0, mul=None, kage=True):
+    x, y, tc, mk, ph = q; s = s0 * z; sx, sy = P(x, y); u = t - tc + 1.0
+    if u < -0.7: return
+    if u < 0: wk = -u / 0.7; HK.draw(im, sx + mk * (330 + 620 * wk) * (s / 0.4), sy - (330 + 150 * wk) * (s / 0.4), FC * s * 1.15, t, k=4, muki=mk, mul=mul); return            # すべって近づく
+    if u < 1.65: chakuchi(im, sx, sy, s, u, (sx + mk * 330 * (s / 0.4), sy - 330 * (s / 0.4)), mk, mul); return
+    shigusa(im, sx, sy, s, mk, t - tc if tc > 0 else t, ph if tc < 0 else 0.0, mul, kage)
 KURE = (0.52, 0.42, 0.50)                                              # 日が暮れたときの色（BGR）
 def gomi(t):
-    w = smooth(seg(t, T_WAKE, T_WAKE + 1.5)); im, P, z = cam(GOMI, lerp(960, 960, w), lerp(381, 540, w), lerp(2.1, 1.0, w)); kumo(im, 300 + 14 * t, lerp(150, 60, w), lerp(0.9, 0.55, w), (252, 244, 232), (244, 230, 212)); kumo(im, 1250 + 9 * t, lerp(260, 130, w), lerp(0.55, 0.35, w), (252, 244, 232), (244, 230, 212))
+    w = smooth(seg(t, T_WAKE, T_WAKE + 1.5)); im, P, z = cam(GOMI, 960, lerp(430, 540, w), lerp(1.75, 1.0, w)); kumo(im, 300 + 14 * t, lerp(150, 90, w), lerp(0.9, 0.55, w), (252, 244, 232), (244, 230, 212)); kumo(im, 1250 + 9 * t, lerp(260, 170, w), lerp(0.55, 0.35, w), (252, 244, 232), (244, 230, 212))
     k = smooth(seg(t, T_KURE, T_END)); mul = iro_mix((1, 1, 1), KURE, k)
-    for x, y, tc, mk, ph in TACHI:
-        s = ookisa(y) * z; sx, sy = P(x, y)
-        if t < tc - 0.9: continue
-        if t < tc:                                                      # 上から、翼を広げてすべり降りてくる → 体を起こして打つ → 着く
-            u = seg(t, tc - 0.9, tc); e = 1 - (1 - u) ** 2; mx, my = sx + mk * 620 * (1 - e), sy - 190 * s - 430 * (1 - e) ** 1.2
-            if u < 0.62: sp = KOU.sp[6]; an = KOU.hb[2]; put(im, sp if mk > 0 else flip(sp), mx - mk * 150 * s, my, s, anchor=an if mk > 0 else (sp[0].shape[1] - an[0], an[1]), rot=-mk * 10)
-            else: KOU.tobu(im, mx - mk * 110 * s, my + 20 * s, s, t, ph=ph, hz=4.0, rot=mk * 26 * seg(u, 0.62, 0.9), muki=mk)
-            continue
-        q = t - tc
-        if q < 0.35 and tc > 0: sq = 1 - 0.12 * math.exp(-q * 9) * math.cos(q * 20); KOU.tatsu(im, sx, sy, s, 0, mk, sx=2 - sq, sy=sq)
-        else: shigusa(im, sx, sy, s, mk, t, ph)
-    if t > T_KAYO:                                                      # 遠くの町のほうから1羽が通ってくる → 手前へ大きくなって降りる
-        u = seg(t, T_KAYO, T_KAYO + 2.7); s = lerp(0.15, 0.80, u ** 1.7); x = lerp(1060, 1290, u) + 210 * math.sin(math.pi * u) ; y = lerp(395, 760, u ** 2.0) - 150 * math.sin(math.pi * u) * (1 - u); gx, gy = 1290, 985
-        if u < 0.80: wa(im, x, y, s, 60 - 50 * u, rot=4 * math.sin(t * 1.3), usui=0.5 * (1 - u) ** 2)
-        elif u < 1: v = seg(u, 0.80, 1.0); KOU.tobu(im, lerp(x, gx, v) - 110 * s, lerp(y, gy - 150 * 0.8, v), s, t, hz=4.0, rot=24 * v)
-        else: q = t - T_KAYO - 2.7; aruku(im, gx - 46 * min(q, 1.6), gy, 0.80, 46 * min(q, 1.6), tatsu=smooth(seg(q, 1.3, 1.7)))
+    for q in sorted(OKU + NAKA + HAJI, key=lambda b: b[1]): tori1(im, t, P, z, q, ookisa(q[1]))
+    def obi(i):
+        x, y = P(960, OBIY[i]); put(im, OBI[i], x, y, z, anchor=(OBI[i][0].shape[1] / 2.0, OBI[i][0].shape[0]))
+    obi(0)
+    for q in GOMI1: tori1(im, t, P, z, q, 0.52, kage=False)
+    obi(1)
+    for q in GOMI2: tori1(im, t, P, z, q, 0.80, kage=False)
+    if t > T_KAYO:                                                      # 遠くの町のほうから1羽が通ってくる → 手前のごみの向こうへ降りる
+        u = seg(t, T_KAYO, T_KAYO + 2.0); gx, gy, s = 1560, 1015, 0.86; p0 = (gx + 330, gy - 640)
+        if u < 1: e = u ** 1.6; HK.draw(im, lerp(1500, p0[0], u) - 330 * math.sin(math.pi * u) * (1 - u) + 260 * math.sin(math.pi * u), lerp(395, p0[1], u) - 40 * math.sin(math.pi * u), lerp(0.10, FC * s, e), t, hz=2.5, utsu=(4, 1.5), usui=0.45 * (1 - u) ** 2)
+        elif t < T_KAYO + 3.65: chakuchi(im, gx, gy, s, t - T_KAYO - 2.0, p0)
+        else: shigusa(im, gx, gy, s, 1, t - T_KAYO - 3.65, 0.0, kage=False)
+    obi(2)
     if k > 0:
-        im = iro(im, mul, (18 * k, 0, 10 * k)); g = np.zeros((H, 1, 3), np.float32); a_ = np.clip(1 - np.abs(np.arange(H) - 380) / 210.0, 0, 1)[:, None] * k; g[:, 0] = a_ * np.array((12, 34, 84), np.float32)
+        im = iro(im, mul, (18 * k, 0, 10 * k)); g = np.zeros((H, 1, 3), np.float32); a_ = np.clip(1 - np.abs(np.arange(H) - 420) / 210.0, 0, 1)[:, None] * k; g[:, 0] = a_ * np.array((12, 34, 84), np.float32)
         im = cv2.add(im, np.repeat(np.clip(g, 0, 255).astype(np.uint8), W, axis=1))                  # 地平線の上にだけ夕焼けが残る
     return im
-GMASK = sorakesu(GOMI); _gm = cam(cv2.cvtColor(GMASK, cv2.COLOR_GRAY2BGR), 960, 381, 2.1)[0][..., 0]
+GMASK = sorakesu(GOMI); _gm = cam(cv2.cvtColor(GMASK, cv2.COLOR_GRAY2BGR), 960, 430, 1.75)[0][..., 0]
 def frame(t):
     if t < T_SORA: return sougen(t)
     if t < T_KUMO + 0.55: return kumo_nuke(sora(t) if t < T_KUMO else kaikyou(t), nuke_u(t, T_KUMO))

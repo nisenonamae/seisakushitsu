@@ -34,10 +34,12 @@ def kumo(im, x, y, s, col=(250, 246, 240), kg=(236, 220, 206)):
         cv2.ellipse(im, (int(x + 64 * s), int(y + (22 + dy) * s)), (max(int(152 * s), 1), max(int(22 * s), 1)), 0, 0, 360, c, -1, cv2.LINE_AA)
 # ---- 部品のふち：マゼンタを抜いたあとのにじみ（緑・桃色）を、内側の色で埋める ----
 def fuchi(sp):
-    o, a = sp[0], sp[1].astype(np.float32); core = (cv2.erode((a > 0.97).astype(np.uint8), np.ones((3, 3), np.uint8)) == 0).astype(np.uint8)
+    """直すのは、本当に透けている所（地）のそばだけ。内がわ（目など、色のせいで少し透けた所）は元の色のまま、透けをなくす"""
+    o, a = sp[0], sp[1].astype(np.float32); soto = (cv2.copyMakeBorder(a, 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=0) < 0.25).astype(np.uint8); soto = cv2.morphologyEx(soto, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)); dd = cv2.distanceTransform(1 - soto, cv2.DIST_L2, 5)[1:-1, 1:-1]; uchi = dd > 4.0
+    a = np.where(uchi, 1.0, a).astype(np.float32); core = (cv2.erode(((a > 0.97) & (dd > 2.5)).astype(np.uint8), np.ones((2, 2), np.uint8)) == 0).astype(np.uint8)
     if core.all(): return o, a
     _, lab = cv2.distanceTransformWithLabels(core, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(core == 0); tab = np.zeros((lab.max() + 1, 3), np.uint8); tab[lab[ys, xs]] = o[ys, xs]
-    d = cv2.distanceTransform(core, cv2.DIST_L2, 5); out = np.where(((core > 0) & (d < 4.5))[..., None], tab[lab], o); return out.astype(np.uint8), np.clip((a - 0.12) / 0.88, 0, 1)
+    d = cv2.distanceTransform(core, cv2.DIST_L2, 5); out = np.where(((core > 0) & (d < 5) & (dd < 3.2))[..., None], tab[lab], o); return out.astype(np.uint8), np.clip((a - 0.12) / 0.88, 0, 1)
 def bu(fn, minA=6000): return [fuchi(s) for s in dan(fn, minA)]
 def tori(fn, minA=6000): t_ = Tori(fn, minA); t_.sp = [fuchi(s) for s in t_.sp]; return t_
 # ---- コウノトリ ----
@@ -95,3 +97,69 @@ def mini2(im, C_, c, hdeg, fn, a, box):                                 # 差し
     bx0, by0, bx1, by1 = [int(v) for v in (max(cx - w / 2 / k, 0), max(cy - h / 2 / k, 0), min(cx + w / 2 / k, ww), min(cy + h / 2 / k, hh))]
     q = cv2.resize(C_.art[by0:by1, bx0:bx1], (w, h), interpolation=cv2.INTER_AREA); fx, fy = w / (bx1 - bx0), h / (by1 - by0); fn(q, lambda p: (int((p[0] - bx0) * fx), int((p[1] - by0) * fy)))
     lay = im.copy(); cv2.rectangle(lay, (x0 - 8, y0 - 8), (x0 + w + 8, y0 + h + 8), (250, 246, 240), -1, cv2.LINE_AA); lay[y0:y0 + h, x0:x0 + w] = q; return TS.pon(im, lay, (x0 - 8, y0 - 8, x0 + w + 8, y0 + h + 8), a)
+# ---- 12コマの動きの絵（3段×4つ・12月24日のメモへの直し：前は羽ばたきが4コマで、カクッと切りかわっていた）----
+def bu12(fn, rows=3, n=12, minA=3000):
+    """マゼンタの地の3段×4つを、左上から順に切り出す（段は、かたまりのまん中の高さで分ける）"""
+    t_ = cv2.imread(AI + fn).astype(np.float32); al = np.clip(1 - (np.minimum(t_[..., 0], t_[..., 2]) - t_[..., 1]) / 110.0, 0, 1); m = (al > 0.5).astype(np.uint8); hh = t_.shape[0]
+    k, l, st, c = cv2.connectedComponentsWithStats(cv2.dilate(m, np.ones((9, 9), np.uint8))); ids = [i for i in range(1, k) if st[i][4] > minA]; ids = sorted(ids, key=lambda i: -st[i][4])[:n]
+    ys = sorted(ids, key=lambda i: c[i][1]); per = n // rows; order = [i for r in range(rows) for i in sorted(ys[r * per:(r + 1) * per], key=lambda i: c[i][0])]
+    col = np.clip((t_ - (1 - al[..., None]) * np.array((255, 0, 255), np.float32)) / np.maximum(al[..., None], 0.3), 0, 255).astype(np.uint8); out = []
+    bu12.box = [tuple(int(v) for v in st[i][:4]) for i in order]
+    for i in order: x, y, w, h = [int(v) for v in st[i][:4]]; a = al * (l == i); out.append(fuchi((col[y:y + h, x:x + w].copy(), cv2.GaussianBlur(a[y:y + h, x:x + w], (0, 0), 0.7))))
+    return out
+class Hane:
+    """羽ばたき12コマ（くちばしの先・鼻先をそろえて置く）。utsu＝打つ区間と、広げてすべる区間をまぜる（鳥ごとに ph と速さを変えて、そろわないようにする）"""
+    def __init__(s, sp, anc=None, suberu=3): s.sp = sp; s.an = anc or [TR.hashi(x) for x in sp]; s.suberu = suberu; s.n = len(sp)
+    def k(s, t, hz, ph=0.0, utsu=None):
+        if utsu is None: return int(((t * hz + ph) % 1.0) * s.n)
+        nb, nd = utsu; T = (nb + nd) / hz; c = (t + ph * T * 7.3) % T; b = c * hz                       # nb 回打って、nd 回ぶんすべる
+        if b < nb: return (s.suberu + int(b * s.n)) % s.n
+        return s.suberu
+    def draw(s, im, x, y, sc, t, hz=2.4, ph=0.0, rot=0.0, muki=1, utsu=None, mul=None, usui=0.0, k=None):
+        k = s.k(t, hz, ph, utsu) if k is None else k; sp, an = s.sp[k], s.an[k]; q = 2 * math.pi * (k / s.n)
+        if mul: sp = (iro(sp[0], mul), sp[1])
+        if muki < 0: sp = flip(sp); an = (sp[0].shape[1] - an[0], an[1]); rot = -rot
+        put(im, sp, x, y - 7 * sc * math.sin(q), sc, anchor=an, rot=rot, **({'tint': ((235, 214, 190), usui)} if usui > 0 else {}))
+def nagashi(sp, an, im, x, y, sc, u, jun, muki=1, rot=0.0, mul=None):   # 順番のある動き（飛び立ち・着地）：jun＝[(コマ, そのコマが終わる u)]
+    k = next((a for a, b in jun if u < b), jun[-1][0]); s, a = sp[k], an[k]
+    if mul: s = (iro(s[0], mul), s[1])
+    if muki < 0: s = flip(s); a = (s[0].shape[1] - a[0], a[1]); rot = -rot
+    put(im, s, x, y, sc, anchor=a, rot=rot); return k
+# ---- コウノトリの新しい動き（12月24日のメモ）：羽ばたき12・助走して飛び立つ12・巣に降りる12・巣の上のしぐさ8。大きさは「立った背の高さ」を KOU（391px）にそろえる ----
+HK = Hane(bu12('sj25_kou_hane12.png'), suberu=4); FT, FC, FS = 1.45, 1.18, 1.0        # 絵の束ごとの倍率（飛び立ち・着地・しぐさ）。飛ぶ絵は飛び立ちに合わせて 1.45 × s
+TOB, CHK, SUW = bu12('sj25_kou_tobidachi12.png'), bu12('sj27_kou_chaku12.png'), bu12('sj27_kou_su8.png', 2, 8)
+KOSHI = [126, 190, 210, 198, 207, 204, 212, 209, 215, 214, 218, 212]; _h = [TR.hashi(x) for x in TOB]; TJUN = [(1, .20), (2, .31), (3, .42), (4, .53), (5, .64), (6, .75), (7, .87), (8, .99), (9, 1.10), (10, 1.18), (11, 1.26)]; T_HANARE = .64
+def _hashiri(u): v = max(u - .16, 0.0); return 150 * v + 620 * v * v         # 助走と飛び立ちで進む長さ（立った背の高さ 391px＝約1m のときの px。だんだん速く）
+def tobidachi(im, x, y, s, u, muki=1, mul=None, noboru_=1.0):
+    """x,y＝立っている足もと。u＝かがみ始めてからの秒。1.26秒で普通の飛ぶ姿になる。返す物：くちばしの先（ここから HK につなぐ）"""
+    f = FT * s; g = -1 if muki < 0 else 1; hx = x - g * _hashiri(u) * s; k = next((a for a, b in TJUN if u < b), 11) if u > 0 else 0; sp, (bx, by) = TOB[k], _h[k]; hh = sp[0].shape[0]
+    if k <= 5: an = (bx - 5 + KOSHI[k], hh - 2.0); yy = y; X, Y = hx, yy; tip = (hx - g * KOSHI[k] * f, y - (hh - by) * f)
+    else: w = u - T_HANARE; tip = (hx - g * 212 * f, y - 133 * f - noboru_ * (150 * w + 260 * w * w) * s); an = (bx, by); X, Y = tip
+    if mul: sp = (iro(sp[0], mul), sp[1])
+    if muki < 0: sp = flip(sp); an = (sp[0].shape[1] - an[0], an[1])
+    put(im, sp, X, Y, f, anchor=an); return tip
+_c = [TR.ashi(x) for x in CHK]; _ch = [TR.hashi(x) for x in CHK]; CJUN = [(0, .22), (1, .36), (2, .50), (3, .64), (4, .78), (5, .90), (6, 1.0), (7, 1.16), (8, 1.28), (9, 1.42), (10, 1.58), (11, 9e9)]
+def chakuchi(im, x, y, s, u, p0, muki=1, mul=None):
+    """x,y＝降りる所（足もと）。p0＝u=0 のときのくちばしの先。1.0秒で足が着く → ひざで受けて、翼をたたむ"""
+    f = FC * s; g = -1 if muki < 0 else 1; k = next(a for a, b in CJUN if u < b); sp = CHK[k]; hh = sp[0].shape[0]
+    if k >= 6: an = (_c[k][0], hh - 3.0); X, Y = x, y
+    else:
+        e = 1 - (1 - min(u, 1.0)) ** 2.1; ax, ay = _c[6][0] - _ch[6][0], CHK[6][0].shape[0] - 3 - _ch[6][1]; q = (x - g * ax * f, y - ay * f); X, Y = lerp(p0[0], q[0], e), lerp(p0[1], q[1], e ** 1.25) + 26 * s * math.sin(math.pi * e); an = _ch[k]       # 少し下をくぐって、すくい上げるように着く
+    if mul: sp = (iro(sp[0], mul), sp[1])
+    if muki < 0: sp = flip(sp); an = (sp[0].shape[1] - an[0], an[1])
+    put(im, sp, X, Y, f, anchor=an)
+_s8 = [TR.ashi(x) for x in SUW]; _s8[1] = (_s8[1][0], _s8[1][1]); SUX = [198, 215, 128, 192, 178, 158, 118, 126]       # しぐさの絵の、足（すわる姿は体）のまん中の x
+def shigusa8(im, x, y, s, k, muki=1, mul=None, sy=1.0, rot=0.0, sx=1.0):
+    sp = SUW[k]; an = (float(SUX[k] if k not in (0,) else _s8[0][0]), sp[0].shape[0] - (10.0 if k not in (4, 5) else 4.0))
+    if mul: sp = (iro(sp[0], mul), sp[1])
+    if muki < 0: sp = flip(sp); an = (sp[0].shape[1] - an[0], an[1]); rot = -rot
+    put(im, sp, x, y, s * FS, anchor=an, sx=sx, sy=sy, rot=rot)
+SU = bu('sj27_su.png', 20000)[0]                                       # 巣：実物は、枝を積み重ねた厚い円柱の台（直径 0.8〜1.5m・厚さ 1〜2m）。上はほぼ平ら
+def soroe(nx, ny, cw=418.0, ch=313.5, cols=4):                          # 「頭と胴はどのコマも同じ位置」の絵：マスの中の1点（nx,ny）をどのコマでも基準にする（bu12 のすぐあとに呼ぶ）
+    return [((i % cols) * cw + nx - b[0], (i // cols) * ch + ny - b[1]) for i, b in enumerate(bu12.box)]
+# ---- 屋根の巣を、実物の形（厚い円柱の台）に替えた絵 ----
+NEST = (648.0, 618.0)                                                   # 立つ所（絵の座標・横1920）
+def yane_e():
+    a = art('sj27_yane.png'); k = a.shape[1] / 1920.0; a = cv2.resize(a, (1920, int(round(a.shape[0] / k))), interpolation=cv2.INTER_CUBIC); cv2.fillPoly(a, [np.array([(478, 778), (822, 778), (808, 796), (492, 796)], np.int32)], (52, 74, 104), cv2.LINE_AA); cv2.rectangle(a, (478, 768), (822, 780), (74, 104, 142), -1, cv2.LINE_AA)
+    m = np.zeros(a.shape[:2], np.float32); lay = np.zeros_like(a); put(lay, SU, 650, 792, 0.335, anchor=(SU[0].shape[1] / 2.0, SU[0].shape[0])); w = np.zeros_like(a); put(w, (np.full_like(SU[0], 255), SU[1]), 650, 792, 0.335, anchor=(SU[0].shape[1] / 2.0, SU[0].shape[0])); put(a, SU, 650, 792, 0.335, anchor=(SU[0].shape[1] / 2.0, SU[0].shape[0]))
+    xs = np.arange(1920); fy = 616 + 17 * np.sqrt(np.clip(1 - ((xs - 650) / 236.0) ** 2, 0, 1)); w[np.arange(a.shape[0])[:, None] < fy[None, :]] = 0; return a, w      # w＝手前のふちから下（ひなの体をかくす）
