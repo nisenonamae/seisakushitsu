@@ -112,9 +112,9 @@ def flap_cell(t, ph=0.0):
     u = (t * 0.9 + ph) % 1.0
     if u > 0.72: return 2
     return int((t * 6.0 + ph) * 8) % 8
-def bird(fr, Mo, so, x, y, sc, t, ph=0.0, alpha=1.0):
+def bird(fr, Mo, so, x, y, sc, t, ph=0.0, alpha=1.0, rot=0.0):
     o, a, off = FL[flap_cell(t, ph)]
-    put(fr, (o, a), Mo[0, 0] * x + Mo[0, 2], Mo[1, 1] * y + Mo[1, 2], sc * so, anchor=(BC[0] / 2 - off[0], BC[1] / 2 - off[1]), alpha=alpha)
+    put(fr, (o, a), Mo[0, 0] * x + Mo[0, 2], Mo[1, 1] * y + Mo[1, 2], sc * so, anchor=(BC[0] / 2 - off[0], BC[1] / 2 - off[1]), alpha=alpha, rot=rot)
 def outside(t, vx, vy, Z):
     k = smooth(seg(math.log(10.6 / Z), 0, math.log(10.6 / FULL))); so = 1.18 - 0.05 * seg(t, 0, T_END)
     wcx, wcy = (WINC[0] - vx) * Z, (WINC[1] + 40 - vy) * Z; w = k ** 2.2
@@ -123,14 +123,15 @@ def outside(t, vx, vy, Z):
     # はじめは1羽を追って空を進む：景色がゆっくり下へ・手前へ流れる
     drift = 1 - smooth(seg(t, 0, T_GO + 0.6)); Md = Mo.copy(); Md[1, 2] += 70 * drift; Md[0, 2] += -40 * drift
     fr = cv2.warpAffine(SOTO, Md, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    g = seg(t, T_GO, T_FAR); d = (1 - g) ** 2.6                           # 遠ざかる：大きさと位置が、夕日のほうの1点へ縮んでいく
+    g = seg(t, T_GO, T_FAR); d = (1 / (1 + 11 * g) - 1 / 12.0) / (1 - 1 / 12.0) * (1 - g) ** 0.5   # 作り手・12月25日「ずっと同じ形で、だんだん小さくなる…違和感」→ 同じ速さで遠ざかる物の見え方（はじめ速く小さくなり、あとはゆっくり）＋体をかたむけて左右へ切り返す
+    d_old = (1 - g) ** 2.6                           # 遠ざかる：大きさと位置が、夕日のほうの1点へ縮んでいく
     for dx, dy, s0 in FLOCK:                                              # 仲間の群れ：主役が追いつくころに見えてきて、いっしょに小さくなる
         fa = smooth(seg(t, T_GO - 0.2, T_GO + 0.9)); fs = 0.085 * s0 * (0.25 + 0.75 * (1 - g) ** 1.5)
         if fa > 0 and g < 1: bird(fr, Mo, so, VP[0] + dx * (0.35 + 0.65 * (1 - g)), VP[1] - 120 + dy * (0.35 + 0.65 * (1 - g)) + 110 * g, fs, t, ph=dx * 0.01, alpha=fa * min((1 - g) * 5, 1))
     if g < 1:
         bob = -16 * math.sin(t * 6.0 * 2 * math.pi) * (0.3 + 0.7 * d)     # 打ちおろしで体が少し浮く
-        x = VP[0] + (800 - VP[0]) * d + 26 * math.sin(t * 1.3) * d; y = VP[1] - 10 + (455 - VP[1] + 10) * d + bob + 18 * math.sin(t * 0.9 + 1) * d
-        bird(fr, Mo, so, x, y, 1.55 * d + 0.02, t, alpha=min((1 - g) * 8, 1))
+        kk = math.sin(t * 2.1) + 0.5 * math.sin(t * 3.4 + 1.3); x = VP[0] + (800 - VP[0]) * d + (26 * math.sin(t * 1.3) + 120 * kk) * d; y = VP[1] - 10 + (455 - VP[1] + 10) * d + bob + (18 * math.sin(t * 0.9 + 1) - 40 * abs(kk)) * d
+        bird(fr, Mo, so, x, y, 1.55 * d + 0.02, t, alpha=min((1 - g) * 8, 1), rot=-16 * (2.1 * math.cos(t * 2.1) + 1.7 * math.cos(t * 3.4 + 1.3)) / 2.6)        # 曲がる向きへ体をかたむける
     return fr
 def frame(t):
     vx, vy, Z = view(t); Mr = np.array([[Z, 0, -vx * Z], [0, Z, -vy * Z]], np.float32)

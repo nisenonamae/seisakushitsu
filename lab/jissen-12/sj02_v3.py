@@ -117,6 +117,22 @@ def kid(fr, t, vwx, vwy, Zw):
         up = smooth(seg(t, M2['南の国に'] + 0.2, M2['南の国に'] + 0.85))                  # 腕を上げて指さす（1→6コマめ）
         dn = smooth(seg(t, M2['答える'] + 0.5, M2['答える'] + 1.1))                      # 腕を下ろす
         seq(STAND, 5 * up * (1 - dn), n=6)
+def snow_w(dst, TT, vx, vy, Z):
+    """外の雪（作り手・12月25日「カメラが引いたとき、降ってた雪はカメラと一緒に動いたからおかしい」）：雪を画面にはりつけず、場所に置く。
+    カメラが引くと、雪のつぶは小さくなって集まり、まわりから新しい雪が画面に入ってくる。手前の雪ほど大きく変わり、遠い雪は少しだけ（奥行き）"""
+    vx0, vy0, Z0 = view_out(0.0); u = TT - V.T_W0; lay = np.zeros((H, W), np.float32); cwx, cwy = vx + W / 2 / Z, vy + H / 2 / Z; c0x, c0y = vx0 + W / 2 / Z0, vy0 + H / 2 / Z0; TW, TH = float(W), float(H + 40)
+    for x0, y0, d, ph in V.SNOW:
+        r, v, a = (1.6, 45, 10) if d == 0 else (3.2, 90, 18) if d == 1 else (7.0, 180, 30); p = (0.35, 0.7, 1.0)[d]; q = (Z / Z0) ** p; br = (0.55, 0.8, 0.95)[d]
+        y = (y0 * TH + v * (u + 6)) % TH - 20; x = (x0 * W + a * math.sin(u * 1.1 + ph) + 15 * u) % W
+        sx = (cwx - c0x) * Z0 * p; sy = (cwy - c0y) * Z0 * p                       # カメラが横・縦へ動いたぶん（遠い雪ほど少なく動く）
+        bx = W / 2 + (x - W / 2 - sx) * q; by = H / 2 + (y - H / 2 - sy) * q; tw, th = TW * q, TH * q; rr = max(r * q, 0.8)
+        i0 = int(math.floor((0 - bx) / tw)); j0 = int(math.floor((0 - by) / th))
+        for i in range(i0, i0 + int(W / tw) + 2):
+            for j in range(j0, j0 + int(H / th) + 2):
+                X, Y = bx + i * tw, by + j * th
+                if -10 < X < W + 10 and -10 < Y < H + 10: cv2.circle(lay, (int(X), int(Y)), int(round(rr)), br if rr >= 1 else br * rr, -1, cv2.LINE_AA)
+    lay = cv2.GaussianBlur(lay, (0, 0), 1.2)
+    dst[:] = (dst * (1 - lay[..., None]) + np.array((252, 248, 246)) * lay[..., None]).astype(np.uint8)
 def outside(t):
     vx, vy, Z = view_out(t); TT = T0 + t; Zw = Z / WS; vwx, vwy = WO[0] + WS * vx, WO[1] + WS * vy
     fr = cv2.warpAffine(WIDE, np.array([[Zw, 0, -vwx * Zw], [0, Zw, -vwy * Zw]], np.float32), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
@@ -127,7 +143,7 @@ def outside(t):
         Hc = warp0(V.HO_W, vx, vy, Z); Ac = ((warp0(V.HA_W, vx, vy, Z) * (1 - kh) * 0 + (warp0(HA_F, vx, vy, Z) * (1 - kh) + warp0(V.HA_W, vx, vy, Z) * kh)) * kh)[..., None]   # ふちのぼかしは、引いた絵に入れかわる途中だけ
         fr = (Hc * Ac + fr * (1 - Ac)).astype(np.uint8)
     kid(fr, t, vwx, vwy, Zw)
-    V.snow(fr, TT, 1.0)
+    snow_w(fr, TT, vx, vy, Z)
     dk = smooth(seg(t, T_IN - 0.35, T_IN))
     return cv2.addWeighted(fr, 1 - dk, np.full_like(fr, DARK), dk, 0) if dk > 0 else fr
 
