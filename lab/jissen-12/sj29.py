@@ -60,16 +60,16 @@ def tochi(im, t):                                                       # 土地
         for i, (x, y, s, ph) in enumerate(TOCHI): g = min(max(u * 1.35 - 0.03 * i, 0), 1); e = g ** 1.15; ss = lerp(0.62, 0.05, e ** 0.7) * s; xx, yy = lerp(x + 900 * (1 - smooth(seg(t, T_AKI - 0.2 + 0.05 * i, T_AKI + 0.8 + 0.05 * i))), 420 + 0.12 * (x - 900), e), lerp(y, 470 + 0.06 * y, e); (HK.draw(im, xx, yy, ss * 1.12, t, ph=ph, hz=2.2 + 0.5 * ph, utsu=(3 + i % 4, 1.5 + i % 3)) if ss > 0.07 else None)
 def waka_pos(t):
     u = t - T_HANASU; e = smooth(seg(u, 0, 2.2)); f = smooth(seg(t, T_YORU, T_YORU + 1.2)); x, y = lerp(560, 1000, e) + 30 * math.sin(u * 0.9), lerp(1230, 420, e) - 60 * math.sin(math.pi * e) + 16 * math.sin(u * 1.5); return lerp(x, 1230, f), lerp(y, 470, f) + 10 * math.sin(t * 1.4) * f, lerp(0.55, 0.95, f)
-def hitori(t, ki=True):
+def hitori(t, ki=True, waka_=True):
     im, P, z = no(t); kisha(im, t, P, z) if ki else None; tochi(im, t); f = smooth(seg(t, T_YORU, T_YORU + 1.4))
     if t > T_YORU - 0.1:                                                # 迷わず進む：景色が右へ流れる
         g = t - T_YORU; im, P, z = cam(NO, lerp(960, 760, f) + 150 * max(g, 0) * f, lerp(540, 480, f), lerp(1.0, 1.45, f)); [kumo(im, x - 330 * s * max(g, 0), y, s, (250, 246, 242), (238, 226, 214)) for x, y, s in ((2150, 130, 0.9), (2100, 290, 0.6), (2620, 90, 0.7)) if f > 0.02]
-    if t > T_HANASU:
+    if t > T_HANASU and waka_:
         x, y, s = waka_pos(t); mayou = smooth(seg(t, T_HANASU + 1.3, T_HANASU + 1.6)) * (1 - smooth(seg(t, T_YORU - 0.5, T_YORU - 0.2))); u = t - T_HANASU; waka(im, t, x, y, s, rot=-16 * (1 - seg(u, 0.4, 1.8)) - 7 * mayou * math.sin(t * 4), hz=2.9 if u < 1.5 else 2.4, muki=-1)
     g2 = smooth(seg(t, T_YORU + 0.4, M['生まれた群れ'] + 0.5))
     def fn(m, P_): sen(m, P_, HAKOBU, 1.0, w=5, dot=False); sen(m, P_, MUKI, max(g2, 0.02), w=10)
     g1 = smooth(seg(t, M['東へ渡る'] + 0.6, M['運んで'] + 0.6)); im = mini2(im, C, (14, 51), 18, lambda m, P_: sen(m, P_, HAKOBU, max(g1, 0.02), w=10), pop(t, M['東へ渡る'] + 0.7, T_AKI - 0.1), box=(70, 70, 470, 330))
-    return mini2(im, C, (14, 48), 19, fn, pop(t, T_YORU + 0.35, T_UE - 0.1), box=(70, 64, 450, 330))
+    return mini2(im, C, (14, 48), 19, fn, pop(t, T_YORU + 0.35, T_UE - 0.85), box=(70, 64, 450, 330))
 # ---- 真上から：親2羽と子 ----
 def zu(im, t, x, y, s, rot, ko, ph=0.0, kage=True):
     c = (t * 1.3 + ph) % 1.0; k = (0, 1, 2, 3)[int(t * 7 * 4 + ph * 4) % 4] if c < 0.72 else 2; k += 4 if ko else 0
@@ -78,8 +78,8 @@ def zu(im, t, x, y, s, rot, ko, ph=0.0, kage=True):
 def ato(im, p0, p1, col, a=0.75, w=9):                                    # 飛んだあとの線（点々）
     L = math.hypot(p1[0] - p0[0], p1[1] - p0[1]); n = int(L / 34)
     for i in range(n): q0, q1 = i * 34 / L, (i * 34 + 18) / L; cv2.line(im, (int(lerp(p0[0], p1[0], q0)), int(lerp(p0[1], p1[1], q0))), (int(lerp(p0[0], p1[0], q1)), int(lerp(p0[1], p1[1], q1))), col, w, cv2.LINE_AA)
-def ue(t):
-    u = t - T_UE; f = smooth(seg(t, M['進む向き'] - 0.4, M['進む向き'] + 0.8)); im, P, z = cam(UE, 960, 400 + 14 * u + 60 * f * seg(t, M['進む向き'], T_END), lerp(1.12, 1.5, f)); O = (960.0, 90.0)
+def ue(t, k=1.0, gaku=0.0, sora=None):
+    u = t - T_UE; f = smooth(seg(t, M['進む向き'] - 0.4, M['進む向き'] + 0.8)); _c = (960, 400 + 14 * u + 60 * f * seg(t, M['進む向き'], T_END), lerp(1.12, 1.5, f)); im = cam(UE, *_c)[0] if k >= 1 else miorosu(UE, 960, max(_c[1], 482), _c[2], kaku(k), sora); O = (960.0, 90.0 + gaku)
     a = smooth(seg(u, 0.35, 2.9)); b = seg(t, M['掛け合わせ'] + 0.1, M['真南'] + 0.7); b = b ** 0.85; L = 780 * a + 26 * max(u - 2.9, 0) + 900 * f; th = math.radians(45); D = []
     for sd, ph in ((-1, 0.0), (1, 0.4)):
         x, y = O[0] + sd * L * math.sin(th) * 1.05, O[1] + L * math.cos(th) + 40; (ato(im, (O[0] + sd * 40, O[1] + 60), (x - sd * 70, y - 70), (250, 250, 250), w=int(9 * (1 - f)) + 1) if f < 0.9 else None); D.append(zu(im, t, x, y, 0.62, 180 - sd * 45, sd > 0, ph))
@@ -98,6 +98,13 @@ def frame(t):
     k = seg(t, T_ORI, T_ORI + 0.95)
     if k < 1:
         d = 860 * (1 - k) ** 2.4; im = noboru(oyako(t), hitori(t, False), cam(cv2.cvtColor(NMASK, cv2.COLOR_GRAY2BGR), *noke(t))[0][..., 0], k, 860); P, z = cam(NO, *noke(t))[1:]; kisha(im, t, lambda x, y: (P(x, y)[0], P(x, y)[1] + int(d)), z); return im
-    if t < T_UE + 0.5: return kumo_nuke(hitori(t) if t < T_UE else ue(t), nuke_u(t, T_UE, 0.5), seed=6)
-    return ue(t)
+    T0 = T_UE - 0.75
+    if t < T0: return hitori(t)
+    if t < T0 + 2.0:                                                       # 若鳥を追って見上げる → 空 → カメラがそのまま真下へ向くと、秋の森
+        a = seg(t, T0, T0 + 0.75); k = seg(t, T0 + 0.7, T0 + 2.0); im = miageru(hitori(t, True, False), a, (228, 190, 150))
+        if k > 0: im = ue(t, k, -900 * (1 - smooth(seg(t, T0 + 1.2, T0 + 2.3))), im[:, 0].copy())
+        q = smooth(seg(t, T0 + 0.55, T0 + 1.4)); x, y, s = waka_pos(t)
+        if q < 0.95: waka(im, t, x + 500 * q, y - 1100 * q, s, rot=-14 * smooth(a), hz=2.5, muki=-1)
+        return im
+    return ue(t, 1.0, -900 * (1 - smooth(seg(t, T0 + 1.2, T0 + 2.3))))
 if __name__ == '__main__': run(frame, T_END, 'sj29')

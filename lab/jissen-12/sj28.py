@@ -28,12 +28,12 @@ def pan(t): return 420 * smooth(seg(t, T_TATSU + 0.25, T_TATSU + 1.55))      # �
 def _kc(t): e = smooth(seg(t, 0.2, 2.2)); return lerp(960, 800, e) + pan(t), lerp(540, 470, e), lerp(1.0, 1.42, e)
 _K = _kc(T_TATSU); _z = _K[2]; NX, NY = (NEST[0] - _K[0]) * _z + W / 2, (NEST[1] - _K[1]) * _z + H / 2
 SORA_T = (240, 184, 136); SS = 0.62 * _z
-def shu(im, t):                                                         # 巣のふちまで助走して右へ飛び立つ（1.26秒）→ カメラと並んで飛ぶ
+def shu(im, t, dy=0.0):                                                         # 巣のふちまで助走して右へ飛び立つ（1.26秒）→ カメラと並んで飛ぶ
     u = t - T_TATSU; px = pan(t) * _z
     if u < 1.26: tobidachi(im, NX - px, NY, SS, u, muki=-1); return
-    w = u - 1.26; f = FT * SS; x0, y0 = NX + _hashiri(1.26) * SS + 212 * f - px, NY - 133 * f - (150 * 0.62 + 260 * 0.62 ** 2) * SS; e = smooth(seg(w, 0, 1.4)); HK.draw(im, lerp(x0, 1240, e), lerp(y0 - 60 * w * (1 - e), 440, e), f, w, hz=2.5, ph=0.02, rot=5 * (1 - e), muki=-1)
+    w = u - 1.26; f = FT * SS; x0, y0 = NX + _hashiri(1.26) * SS + 212 * f - px, NY - 133 * f - (150 * 0.62 + 260 * 0.62 ** 2) * SS; e = smooth(seg(w, 0, 1.4)); HK.draw(im, lerp(x0, 1240, e), lerp(y0 - 60 * w * (1 - e), 440, e) + dy, f, w, hz=2.5, ph=0.02, rot=5 * (1 - e), muki=-1)
 def tobitatsu(t):
-    im = miageru(mura(t, False), seg(t, T_TATSU + 0.7, T_TATSU + 1.75), SORA_T); return im
+    im = miageru(mura(t, False), seg(t, T_TATSU + 0.6, T_TATSU + 1.45), SORA_T); return im
 # ---- 真上から（12月24日のメモ「全部のとりが連動してるのがおかしい」）：1羽ずつ、曲がり始める時・速さ・ふらつき・羽ばたきの速さと休みを変える。体の向きは、その鳥が本当に進んだ向き ----
 U12 = bu12('sj28_ue12.png'); UA = soroe(209, 150)
 _r = np.random.RandomState(12); GUN = []                                 # 互いに重ならないように並べる
@@ -45,11 +45,11 @@ def ichi(q, t):
     """前を飛ぶ鳥（b が大きい＝下）から順に曲がり始め、後ろの鳥はそれについて行く"""
     d = 0.75 * (1 - q['b']) * 0.5 + q['ok']; w = smooth(seg(t, T_WARE - 0.45 + d, T_YOKO + 0.25 + d)); u = t - T_UE; p = q['ph'] * 6.28
     return (960 + 330 * q['a'] + q['sd'] * (110 * w + 760 * w ** 1.7) + 30 * math.sin(t * q['f1'] + p) + 14 * q['v'] * u, 470 + 400 * q['b'] + 60 * w + 26 * math.sin(t * q['f2'] + p * 2.3) + 26 * q['v'] * (u - 2.5))
-def ue(t):
+def ue(t, k=1.0, gaku=0.0, sora=None):
     """南（画面の下）へ飛ぶ群れを真上から。地面は上へ流れる。境目で、西（左）の群れと東（右）の群れに割れる。最後はカメラが東の群れへ"""
-    u = t - T_UE; e = smooth(seg(t, T_YOKO - 1.1, T_YOKO + 0.4)); im, P, z = cam(UE, 960 + 150 * e, 360 + 52 * u, 1.32); L = []
+    u = t - T_UE; e = smooth(seg(t, T_YOKO - 1.1, T_YOKO + 0.4)); im = cam(UE, 960 + 150 * e, 360 + 52 * u, 1.32)[0] if k >= 1 else miorosu(UE, 960 + 150 * e, min(max(360 + 52 * u, 409), 666), 1.32, kaku(k), sora); L = []
     for q in GUN:
-        (x0, y0), (x1, y1) = ichi(q, t - 0.12), ichi(q, t + 0.12); x, y = (x0 + x1) / 2, (y0 + y1) / 2; rot = 180 + math.degrees(math.atan2((x1 - x0) / 0.24, 430 + (y1 - y0) / 0.24)); T = (q['nb'] + q['nd']) / q['hz']; c = ((t + q['ph'] * T) % T) * q['hz']; k = int(c * 12) % 12 if c < q['nb'] else 0; L.append((x - 620 * e, y, 0.42 * q['s'] * (1 + 0.45 * e), rot, k))
+        (x0, y0), (x1, y1) = ichi(q, t - 0.12), ichi(q, t + 0.12); x, y = (x0 + x1) / 2, (y0 + y1) / 2; rot = 180 + math.degrees(math.atan2((x1 - x0) / 0.24, 430 + (y1 - y0) / 0.24)); T = (q['nb'] + q['nd']) / q['hz']; c = ((t + q['ph'] * T) % T) * q['hz']; k = int(c * 12) % 12 if c < q['nb'] else 0; L.append((x - 620 * e, y + gaku, 0.42 * q['s'] * (1 + 0.45 * e), rot, k))
     for x, y, s, rot, k in L: put(im, (np.full_like(U12[k][0], (60, 74, 50)), U12[k][1] * 0.32), x + 150, y + 190, s * 0.5, anchor=UA[k], rot=rot)
     for x, y, s, rot, k in sorted(L, key=lambda b: b[2]): put(im, U12[k], x, y, s, anchor=UA[k], rot=rot)
     g1, g2 = smooth(seg(t, M['西へ飛ぶ'], M['西の群れは'] + 1.0)), smooth(seg(t, M['東へ飛ぶ'], T_YOKO + 1.0))
@@ -67,13 +67,14 @@ def yoko_tori(im, t, x, y, s, ph, yari=False, mul=None):
     put(im, sp, x, yy, s, anchor=an)
     if yari:                                                                # 穂先の側だけ、鳥の手前に描く
         o, a = YARI_[0], YARI_[1].copy(); a[:, :168] = 0; put(im, (o, a), x + 96 * s, yy + 6 * s, 0.62 * s, anchor=(150, 20), rot=-58)
+def _yc(t): u = seg(t, T_YOKO, T_YARI + 0.6); v = seg(t, T_YARI, T_END); e = 0.25 * u + 0.75 * smooth(u); return lerp(1500, 395, e), lerp(560, 440, smooth(v)), lerp(1.55, 1.75, v)
 def yoko(t):
-    u = seg(t, T_YOKO, T_YARI + 0.6); v = seg(t, T_YARI, T_END); e = 0.25 * u + 0.75 * smooth(u); im, P, z = cam(TABI, lerp(1500, 395, e), lerp(560, 440, smooth(v)), lerp(1.55, 1.75, v))
+    v = seg(t, T_YARI, T_END); im, P, z = cam(TABI, *_yc(t))
     for i, (x, y, s) in enumerate(((300, 150, 0.8), (1300, 90, 0.6), (2100, 210, 1.0), (2700, 120, 0.7))): kumo(im, (x + 150 * s * (t - T_YOKO)) % 3000 - 500, y + 130 * smooth(v), s)
     return im
 YARITORI = {0: 0.0, 3: 0.9, 1: 1.7, 5: 2.3, 6: 2.8, 7: 3.3}                 # やりの刺さった鳥（列の番号：T_25 から何秒後に、後ろから追いついて入れかわるか）。0 は 200年前 の所から
 def retsu(im, t):
-    b = smooth(seg(t, T_YARI - 0.2, T_YARI + 1.2)) * (1 - smooth(seg(t, T_25 - 0.2, T_25 + 1.0))); kita = smooth(seg(t, T_YOKO - 0.1, T_YOKO + 1.3))
+    b = smooth(seg(t, T_YARI - 0.2, T_YARI + 1.2)) * (1 - smooth(seg(t, T_25 - 0.2, T_25 + 1.0))); kita = smooth(seg(t, T_YOKO + 0.05, T_YOKO + 1.35))
     for i, (dx, dy, s, ph) in sorted(enumerate(RET), key=lambda q: q[1][2]):
         z = 1 + 0.55 * b; x = 800 + dx * z + 14 * math.sin(t * 0.8 + ph * 6); y = 470 + dy * z * 0.95 + 10 * math.sin(t * 1.2 + ph * 9) - 620 * (1 - kita); yari = False
         if i == 0: q = smooth(seg(t, T_YARI - 0.6, T_YARI + 0.9)); a = smooth(seg(t, T_YARI - 1.6, T_YARI - 0.5))
@@ -83,15 +84,19 @@ def retsu(im, t):
             if 0 < g < 0.5: continue
         yoko_tori(im, t, x, y, s * z * 0.62, ph, yari)
     return im
+TMASK = sorakesu(TABI); YSORA = cam(TABI, *_yc(T_YOKO + 0.5))[0][:, 0].copy(); YSORA[330:] = YSORA[330]; T_U0, T_U1, T_Y0 = T_TATSU + 1.45, T_TATSU + 2.75, T_YOKO - 0.55
 def frame(t):
     if t < T_TATSU: return mura(t)
-    if t < T_UE + 0.5:
-        if t < T_UE: im = tobitatsu(t); shu(im, t)
-        else: im = ue(t)
-        return kumo_nuke(im, nuke_u(t, T_UE, 0.5), seed=3)
-    if t < T_YOKO - 0.05: return ue(t)
-    k = seg(t, T_YOKO - 0.05, T_YOKO + 0.95)
-    if k < 1: im = kumo_nuke(ue(t) if k < 0.5 else retsu(yoko(t), t), k, ue=False, seed=5)                 # 群れの高さまで降りる
+    if t < T_U1:
+        k = seg(t, T_U0, T_U1); im = tobitatsu(t)
+        if k > 0: im = ue(t, k, -1500 * (1 - smooth(seg(t, T_U0 + 0.45, T_U1 + 0.5))), im[:, 0].copy())      # 空まで追ったカメラが、そのまま真下へ向く（群れは上から入ってくる）
+        lay = im if k <= 0 else im; sh = 1500 * smooth(seg(t, T_U0, T_U0 + 0.95)); shu(im, t, -sh) if sh < 1100 else None; return im
+    if t < T_Y0: return ue(t, 1.0, -1500 * (1 - smooth(seg(t, T_U0 + 0.45, T_U1 + 0.5))))
+    k = seg(t, T_Y0, T_Y0 + 0.95); v = seg(t, T_Y0 + 0.70, T_Y0 + 1.65)      # 東の群れと一緒に、カメラが水平へ起きる → 空 → 下から旅の景色
+    if v < 1:
+        im = ue(t, 1 - k, 1500 * smooth(k), YSORA) if k < 1 else np.repeat(YSORA[:, None, :], W, 1).copy()
+        if v > 0: yo = yoko(t); im = noboru(im, yo, cam(cv2.cvtColor(TMASK, cv2.COLOR_GRAY2BGR), *_yc(t))[0][..., 0], v, 700)
+        im = retsu(im, t)
     else: im = retsu(yoko(t), t)
     g1, g2 = 1.0, lerp(0.2, 1.0, smooth(seg(t, M['東の群れは'], M['アフリカ大陸'] + 1.9)))
     return mini2(im, C, (22, 12), 92, lambda m, P_: sen(m, P_, RE, g2, w=9), pop(t, T_YOKO + 1.1, T_YARI - 0.1), box=(1490, 64, 360, 460))

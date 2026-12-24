@@ -74,12 +74,14 @@ def sorakesu(a, tol=3):                                # 絵の「空」の面�
     for x in range(4, a.shape[1], 60):
         if m[3, x + 1] == 0: cv2.floodFill(f, m, (x, 2), 0, (tol,) * 3, (tol,) * 3, cv2.FLOODFILL_MASK_ONLY | (255 << 8) | 4)
     g = (m[1:-1, 1:-1] == 0).astype(np.uint8) * 255; g = cv2.morphologyEx(g, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)); return cv2.GaussianBlur(g, (0, 0), 0.8)
-def noboru(back, front, fmask, k, dy=760):
+def noboru_d(k, dy=760): return int(dy * (1 - min(max(k, 0), 1)) ** 2.4)      # せり上がる絵が、いま何ドット下にいるか
+def noboru(back, front, fmask, k, dy=760, agaru=0, x0=40):
     """カメラが地面へ降りる：手前の丘（front の空でない所）が下からせり上がって、奥の景色 back をかくす。空の色は front へ寄せる。k 0→1"""
     e = 1 - (1 - min(max(k, 0), 1)) ** 2.4; d = int(dy * (1 - e)); w = np.zeros((H, W), np.float32); fr = np.zeros_like(front); n = H - d; fr[d:] = front[:n]; w[d:] = fmask[:n].astype(np.float32) / 255
-    s = smooth(seg(k, 0.25, 1.0)); 
+    s = smooth(seg(k, 0.55 if agaru else 0.25, 1.0)); n1 = min(int(agaru * e), H)      # agaru＝奥の景色（空の雲）も一緒に上へ流れて出ていく。x0＝着く先の空の色を取る縦の列
+    if n1 > 0: back = np.vstack([back[n1:], np.repeat(np.repeat(np.median(back[-1:], 1, keepdims=True).astype(np.uint8), W, 1), n1, 0)])
     if s > 0:
-        ys = np.where(fmask[:, 40] > 30)[0]; n0 = max(int(ys[0]) - 4 if len(ys) else H - 1, 1); c = front[:, 40:41].copy(); c[n0:] = c[n0 - 1]; bk = cv2.addWeighted(back, 1 - s, np.repeat(c, W, 1), s, 0)      # 空だけを、着く先の空の色へ
+        ys = np.where(fmask[:, x0] > 30)[0]; n0 = max(int(ys[0]) - 4 if len(ys) else H - 1, 1); c = front[:, x0:x0 + 1].copy(); c[n0:] = c[n0 - 1]; bk = cv2.addWeighted(back, 1 - s, np.repeat(c, W, 1), s, 0)      # 空だけを、着く先の空の色へ
     else: bk = back
     return (bk * (1 - w[..., None]) + fr * w[..., None]).astype(np.uint8)
 
@@ -163,3 +165,23 @@ def yane_e():
     a = art('sj27_yane.png'); k = a.shape[1] / 1920.0; a = cv2.resize(a, (1920, int(round(a.shape[0] / k))), interpolation=cv2.INTER_CUBIC); cv2.fillPoly(a, [np.array([(478, 778), (822, 778), (808, 796), (492, 796)], np.int32)], (52, 74, 104), cv2.LINE_AA); cv2.rectangle(a, (478, 768), (822, 780), (74, 104, 142), -1, cv2.LINE_AA)
     m = np.zeros(a.shape[:2], np.float32); lay = np.zeros_like(a); put(lay, SU, 650, 792, 0.335, anchor=(SU[0].shape[1] / 2.0, SU[0].shape[0])); w = np.zeros_like(a); put(w, (np.full_like(SU[0], 255), SU[1]), 650, 792, 0.335, anchor=(SU[0].shape[1] / 2.0, SU[0].shape[0])); put(a, SU, 650, 792, 0.335, anchor=(SU[0].shape[1] / 2.0, SU[0].shape[0]))
     xs = np.arange(1920); fy = 616 + 17 * np.sqrt(np.clip(1 - ((xs - 650) / 236.0) ** 2, 0, 1)); w[np.arange(a.shape[0])[:, None] < fy[None, :]] = 0; return a, w      # w＝手前のふちから下（ひなの体をかくす）
+# ---- 白もや（雲の中を抜ける kumo_nuke）は使わない（作り手・12月24日「白もや禁止！！！」）。代わりのつなぎ ----
+def miorosu(tex, cx, cy, z, pitch, sora, moya=(232, 214, 196)):
+    """真上から見た絵 tex を地面に敷いて、カメラの向き pitch（度。-32＝空だけ・0＝水平・90＝真下）で見る。90 のとき cam(tex, cx, cy, z) と同じ。sora＝空の色（画面の縦に並んだ色か、1色）"""
+    p = math.radians(min(pitch, 89.99)); F = 1150.0; h = F / z; ps = tex.shape[1] / 1920.0; c, s = math.cos(p), math.sin(p)
+    w = np.array([0, c / h, (F * s - H / 2 * c) / h]); X = cx * w + np.array([1, 0, -W / 2.0]); Y = -cy * w + np.array([0, -s, F * c + H / 2 * s]); G = np.array([X * ps, -Y * ps, w])
+    im = np.empty((H, W, 3), np.uint8); im[:] = sora if np.ndim(sora) == 1 else np.asarray(sora)[:, None, :]; hz = H / 2 - F * s / max(c, 1e-6)
+    if hz >= H: return im
+    y0 = max(int(hz) + 2, 0); g = cv2.warpPerspective(tex, G, (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REFLECT); im[y0:] = g[y0:]
+    if hz > -900:                                                       # 遠くほど空の色にかすむ
+        ys = np.arange(H, dtype=np.float32); d = np.clip((ys - hz) / 520.0, 0, 1); a = ((1 - d) ** 3 * min(1, (hz + 900) / 500.0))[:, None, None]; a[:y0] = 0; b = np.array(moya, np.float32); im = (im * (1 - a) + b * a).astype(np.uint8)
+        q = np.clip(1 - (hz - ys) / 260.0, 0, 1) ** 2 * (ys < y0) * 0.9; im = (im * (1 - q[:, None, None]) + b * q[:, None, None]).astype(np.uint8)
+    return im
+def kaku(k): return lerp(-32.0, 90.0, smooth(min(max(k, 0), 1)))        # 空だけ → 真下
+def kakumaze(a, b, u): d = (b - a + 180) % 360 - 180; return a + d * u
+def masu(fn, rows, cols):                                               # マス目のまま切り出す（どのコマもマスの中の位置で合わせられる）
+    t_ = cv2.imread(AI + fn).astype(np.float32); al = np.clip(1 - (np.minimum(t_[..., 0], t_[..., 2]) - t_[..., 1]) / 110.0, 0, 1); col = np.clip((t_ - (1 - al[..., None]) * np.array((255, 0, 255), np.float32)) / np.maximum(al[..., None], 0.3), 0, 255).astype(np.uint8); hh, ww = al.shape; out = []
+    for i in range(rows * cols):
+        r, c = divmod(i, cols); y0, y1, x0, x1 = [int(round(v)) for v in (r * hh / rows, (r + 1) * hh / rows, c * ww / cols, (c + 1) * ww / cols)]; a = al[y0:y1, x0:x1].copy(); a[:2] = 0; a[-2:] = 0; a[:, :2] = 0; a[:, -2:] = 0
+        out.append(fuchi((col[y0:y1, x0:x1].copy(), cv2.GaussianBlur(a, (0, 0), 0.7))))
+    return out

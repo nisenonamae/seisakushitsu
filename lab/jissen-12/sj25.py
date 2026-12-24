@@ -33,31 +33,46 @@ def shuyaku(im, t):                                                     # かが
     else: v = w - 2.5; wa(im, 640 + 160 - 260 * math.sin(v * 0.5), y + 20 - 24 * v, 0.62, -40 * v)
 _r = np.random.RandomState(8); MURE = [(_r.uniform(0, 360), 210 + 26 * i, _r.uniform(-1, 1), 0.92 + 0.05 * (i % 4)) for i in range(13)]
 SKY = (244, 170, 100)
-def sora(t):
+def sora(t, tori=True, sage=0.0):
     u = t - T_SORA; im = miageru(sougen(t, False), seg(u, 0, 1.0), SKY) if u < 1.0 else np.repeat(np.clip(np.array(SKY, np.float32) + (np.array(BOT, np.float32) - SKY) * np.linspace(0.47, 1.0, H, dtype=np.float32)[:, None], 0, 255).astype(np.uint8)[:, None, :], W, axis=1)
-    k = smooth(seg(u, 1.6, 5.0)); hy = 1130 - 270 * smooth(seg(u, 0.75, 1.9)) + 170 * k                  # 見上げたあと、カメラが水平に戻って遠い地平線が見え、昇るにつれて下がっていく
+    k = smooth(seg(u, 1.6, 5.0)); hy = 1130 - 270 * smooth(seg(u, 0.75, 1.9)) + 170 * k + 420 * sage                  # 見上げたあと、カメラが水平に戻って遠い地平線が見え、昇るにつれて下がっていく
     if hy < H:
         cv2.rectangle(im, (0, int(hy) + 4), (W, H), (92, 176, 232), -1)
         for i, (yy, c) in enumerate(((0, (176, 190, 214)), (26, (108, 186, 236)), (70, (80, 160, 218)), (140, (70, 146, 206)))):
             xs = np.arange(0, W + 41, 40); y = hy + yy * (1 - 0.45 * k) + 7 * np.sin(xs * 0.006 * (1 + 0.3 * i) + i * 2); cv2.fillPoly(im, [np.vstack([np.stack([xs, y], 1), [[W, H + 9], [0, H + 9]]]).astype(np.int32)], c, cv2.LINE_AA)
         for i in range(16): x = (i * 331) % W; s = (0.5 + 0.12 * (i % 4)) * (1 - 0.45 * k); y = hy + (34 + (i * 53) % 90) * (1 - 0.45 * k); cv2.ellipse(im, (x, int(y)), (int(30 * s), int(9 * s)), 0, 0, 360, (84, 138, 128), -1, cv2.LINE_AA); cv2.line(im, (x, int(y)), (x, int(y + 16 * s)), (78, 104, 124), max(int(4 * s), 1))
     for x, y, s, v in ((260, -460, 1.5, 230), (1440, -330, 1.2, 190), (1250, -820, 1.9, 220), (60, -900, 1.4, 200), (820, -1150, 1.2, 210)): kumo(im, x, y + v * u, s)
-    L = []; ok = 1150 * (1 - smooth(seg(u, 0.2, 1.7)))                    # 群れは、見上げたカメラの上のほうから見えてくる
+    if not tori: return im
+    for d, x, y, sc, mk in sorted(wa_list(t)): wa(im, x, y, sc, mk, usui=0.22 * (1 - d))
+    shuyaku(im, t); return im
+def wa_list(t):
+    u = t - T_SORA; L = []; ok = 1150 * (1 - smooth(seg(u, 0.2, 1.7)))      # 群れは、見上げたカメラの上のほうから見えてくる
     for i, (ph, r_, hh, sc) in enumerate(MURE):                         # 輪：上ほど大きい。向きは進む向き（円の接線）
         td = ph + 58 * u * (330 / r_) ** 0.3; th = math.radians(td); d = 0.5 + 0.5 * math.sin(th)
         L.append((d, 1000 + 1.55 * r_ * math.cos(th), 900 - 58 * i - 34 * u + 0.30 * r_ * math.sin(th) + 12 * math.sin(t * 0.8 + i) - ok, (0.27 + 0.030 * i) * sc * (0.86 + 0.28 * d), 90 - td))
-    for d, x, y, sc, mk in sorted(L): wa(im, x, y, sc, mk, usui=0.22 * (1 - d))
-    shuyaku(im, t); return im
+    return L
+def shu_wa(t): v = t - T_HASHI - 1.26 - 2.5; return 800 - 260 * math.sin(v * 0.5), 350 - 24 * v, 0.62, -40 * v
 sougen(T_SORA + 1.0, False); SX1, SY1, SS1, _ = SHU; BOT = tuple(float(v) for v in sougen(T_SORA + 1.0, False)[0].mean(0))
 # ---- 3. 海峡 ----
-_k = np.random.RandomState(3); KMURE = [(-0.02, 0.0, 1.0)] + [(_k.uniform(-1, 1), _k.uniform(-0.25, 1), _k.uniform(0.6, 0.95)) for _ in range(12)]
-def kaikyou(t, chizu=True, sagari=0.0):
+_k = np.random.RandomState(3); KMURE = [(-0.02, 0.0, 1.0)] + [(_k.uniform(-1, 1), _k.uniform(-0.25, 1), _k.uniform(0.6, 0.95)) for _ in range(13)]
+def kaikyou(t, chizu=True, sagari=0.0, tori=True):
     u = seg(t, T_KAI - 0.5, T_ORI + 0.9); e = u ** 1.25; z = lerp(1.0, 2.35, e); im, P, z = cam(KAI, 960, lerp(560, 500, e), z); im = np.vstack([np.repeat(im[:1], int(sagari), 0), im])[:H] if sagari >= 1 else im
     for i in range(12): y0 = 640 + (i * 47) % 190; x0 = (i * 419) % 1800 + 60; x, y = P(x0, y0); cv2.line(im, (int(x), int(y)), (int(x + 60 * z), int(y)), (226, 176, 70), max(int(3 * z), 2), cv2.LINE_AA) if y < H and 650 < y0 < 800 else None
-    for i, (a, b, s) in enumerate(sorted(KMURE, key=lambda m: m[1])):    # 群れは奥（北）へすべっていく。カメラは後ろからついていく
-        x = 960 + 760 * a * lerp(1.0, 0.72, u) + 14 * math.sin(t * 0.9 + i); y = lerp(560, 430, u) + 250 * b * lerp(1.0, 0.7, u) + 10 * math.sin(t * 1.1 + i * 2) + 1.15 * sagari; wa(im, x, y, (0.44 + 0.2 * b) * s * lerp(1.15, 0.8, u), 270 + 26 * a + 8 * math.sin(t * 0.5 + i), rot=3 * math.sin(t * 0.7 + i))
+    if tori:
+        for x, y, s, mk, rot in kai_list(t, sagari): wa(im, x, y, s, mk, rot=rot)
     g = seg(t, M['ジブラルタル'], M['スペインへ'] + 0.6)
     return im if not chizu else mini2(im, C, (-5, 32), 26, lambda m, P_: sen(m, P_, R, 0.35 + 0.65 * g, w=9, hamon_u=None), pop(t, M['だから'] + 0.75, T_ORI - 0.1), box=(1410, 64, 440, 330))
+def kai_list(t, sagari=0.0):                                            # 群れは奥（北）へすべっていく。カメラは後ろからついていく
+    u = seg(t, T_KAI - 0.5, T_ORI + 0.9); return [(960 + 760 * a * lerp(1.0, 0.72, u) + 14 * math.sin(t * 0.9 + i), lerp(560, 430, u) + 250 * b * lerp(1.0, 0.7, u) + 10 * math.sin(t * 1.1 + i * 2) + 1.15 * sagari, (0.44 + 0.2 * b) * s * lerp(1.15, 0.8, u), 270 + 26 * a + 8 * math.sin(t * 0.5 + i), 3 * math.sin(t * 0.7 + i)) for i, (a, b, s) in enumerate(sorted(KMURE, key=lambda m: m[1]))]
+KMASK = sorakesu(KAI); T_K0, T_K1 = T_KUMO - 1.25, T_KUMO + 0.75
+def tsunagi_kai(t):
+    """輪をかいて昇りきる → 草原は下へ消えて空だけに → 同じ鳥たちが北へ向きを変え、下から海峡が見えてくる（鳥は画面に出たまま）"""
+    im = sora(t, False, smooth(seg(t, T_K0, T_KUMO - 0.25))); k = seg(t, T_KUMO - 0.35, T_K1)
+    if k > 0: u = seg(t, T_KAI - 0.5, T_ORI + 0.9) ** 1.25; m = cam(cv2.cvtColor(KMASK, cv2.COLOR_GRAY2BGR), 960, lerp(560, 500, u), lerp(1.0, 2.35, u))[0][..., 0]; im = noboru(im, kaikyou(t, False, 0, False), m, k, 760, agaru=1100)
+    A = sorted(wa_list(t), key=lambda q: q[1]); B = kai_list(t); lead = max(range(len(B)), key=lambda i: -abs(B[i][0] - 960) - abs(B[i][1] - 560) * 0.3); rest = sorted([b for i, b in enumerate(B) if i != lead], key=lambda q: q[0]); x, y, s, mk = shu_wa(t); P = [((x, y, s, mk, 0.0, 0.0), B[lead])] + [((q[1], q[2], q[3], q[4], 0.0, 0.22 * (1 - q[0])), b) for q, b in zip(A, rest)]; D = []
+    for i, (a, b) in enumerate(P): e = smooth(seg(t, T_K0 + 0.05 * i, T_K1 - 0.35 + 0.025 * i)); D.append((lerp(a[2], b[2], e), lerp(a[0], b[0], e), lerp(a[1], b[1], e), kakumaze(a[3], b[3], e), b[4] * e, a[5] * (1 - e)))
+    for s, x, y, mk, rot, us in sorted(D): wa(im, x, y, s, mk, rot=rot, usui=us)
+    return im
 # ---- 4・5. スペインの丘 → ごみの埋立地（12月24日のメモ：鳥とごみの重なりがおかしい・手前の鳥がじゃま）----
 #   作り直し：ごみを奥・中・手前の3本の帯に分けた。鳥は ①平らにならした土の上（足が見える・影がつく） ②帯のふちの向こう（足はごみにかくれる）にだけ置く。ごみ袋の上には立たせない。はじめのうちは手前に鳥を置かない
 GOMI = art('sj25_gomi_bg2.png')[:936]; _so = art('sj25_gomi_so.png'); _al = np.clip(1 - (np.minimum(_so[..., 0], _so[..., 2]).astype(np.float32) - _so[..., 1]) / 110.0, 0, 1); OBI = []
@@ -112,7 +127,8 @@ def gomi(t):
 GMASK = sorakesu(GOMI); _gm = cam(cv2.cvtColor(GMASK, cv2.COLOR_GRAY2BGR), 960, 430, 1.75)[0][..., 0]
 def frame(t):
     if t < T_SORA: return sougen(t)
-    if t < T_KUMO + 0.55: return kumo_nuke(sora(t) if t < T_KUMO else kaikyou(t), nuke_u(t, T_KUMO))
+    if t < T_K0: return sora(t)
+    if t < T_K1: return tsunagi_kai(t)
     if t < T_ORI: return kaikyou(t)
     k = seg(t, T_ORI, T_ORI + 1.15)                                      # 群れを追ってカメラが降りる：手前の丘が下からせり上がり、海と群れはその向こうへかくれる
     if k < 1: return noboru(kaikyou(t, True, 420 * smooth(k)), gomi(t), _gm, k)
