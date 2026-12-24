@@ -32,6 +32,7 @@ details{margin-top:22px;background:var(--card);border:1px solid var(--line);bord
 #pk{display:flex;gap:6px;align-items:center;margin-bottom:8px}#pk button{font-weight:800;color:#1b1420;border:3px solid transparent;padding:3px 14px}#pk button.on{border-color:#fff}#pk span{color:var(--sub);font-size:13px}
 #neu{background:var(--ac);color:#231505;font-weight:800;border-radius:9px;padding:7px 12px;margin-top:8px;cursor:pointer;text-align:center}
 #att{flex:none;padding:8px 12px;font-size:18px}.fs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:flex-start}.fs img{height:74px;border-radius:7px;cursor:pointer;display:block}.fs .vc{background:#17131c;border:1px solid var(--line);border-radius:7px;padding:4px 10px;font-size:13px;cursor:pointer;color:var(--ac2)}.row .mm{flex:1;min-width:0}.row .cl{flex:none;background:none;border:0;padding:0 4px;font-size:17px;color:var(--sub)}
+.c.n{box-shadow:0 0 0 3px #fff inset}.c.n::before{content:"新";position:absolute;left:-5px;top:-9px;font-size:11px;font-weight:800;color:#fff;background:#d6455d;border-radius:99px;padding:0 5px}#kw{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--sub);margin:2px 0 10px}#kw button{padding:3px 12px;font-size:14px;font-weight:800;background:#d6455d;color:#fff;border:0}
 .hide{display:none!important}#ver{position:fixed;right:8px;bottom:6px;color:#5d536a;font-size:11px}
 </style></head><body><div id="wrap">
 <div id="load"><div id="lmsg"><b>通しの動画を読みこんでいます</b></div><div id="pbar"><div id="pin"></div></div>
@@ -39,7 +40,7 @@ details{margin-top:22px;background:var(--card);border:1px solid var(--line);bord
 <div id="top" class="hide"><video id="v" controls playsinline></video>
 <div id="bar"><div id="now">–</div><input id="memo" placeholder="気になったら、ここに打つ（動画が止まる）→ Enter　／　📎 で参考の画像・動画" autocomplete="off"><button id="att" title="参考の画像・動画を付ける">📎</button><button id="save">残す</button><input id="af" type="file" accept="image/*,video/*" multiple hidden></div>
 <div id="nav"><button data-s="-5">← 5秒</button><button data-s="5">5秒 →</button><button id="prev">前の場面</button><button id="next">次の場面</button><span id="name"></span></div></div>
-<div id="list" class="hide"><div id="neu" class="hide"></div><h2><span>分担</span><button id="ed">担当を変える</button></h2><div id="pk" class="hide"></div><div id="strip"></div><div id="logs"></div><h2><span>メモ <b id="cnt">0</b>　<span id="st"></span></span><button id="copy">コピー</button></h2><div id="mst"></div><div id="rows"></div><div id="empty">まだありません。メモは自動で Claude に届きます</div></div>
+<div id="list" class="hide"><div id="neu" class="hide"></div><h2><span>分担</span><button id="ed">担当を変える</button></h2><div id="pk" class="hide"></div><div id="kw" class="hide"></div><div id="strip"></div><div id="logs"></div><h2><span>メモ <b id="cnt">0</b>　<span id="st"></span></span><button id="copy">コピー</button></h2><div id="mst"></div><div id="rows"></div><div id="empty">まだありません。メモは自動で Claude に届きます</div></div>
 <details id="hk" class="hide"><summary>ログを増やす・この画面の場所</summary>
 <div id="tan" class="hide"></div>
 <div class="pr"><b>この画面</b><code id="p0"></code><button data-cp="p0">コピー</button></div>
@@ -47,7 +48,7 @@ details{margin-top:22px;background:var(--card);border:1px solid var(--line);bord
 <div class="pr"><b>3つめ</b><code id="pC"></code><button data-cp="pC">コピー</button></div>
 <div class="pr"><b>4つめ</b><code id="pD"></code><button data-cp="pD">コピー</button></div>
 <div id="tan2" style="color:var(--sub);font-size:13px">新しいチャットを開いて、上の文を貼るだけ。まず2つめで試して、うまくいったら3つめを足す。</div></details>
-</div><div id="toast"></div><div id="ver">確かめる画面 v6</div>
+</div><div id="toast"></div><div id="ver">確かめる画面 v7</div>
 <script>
 // 確かめる画面（作り手・2026-12-22「いちいちダウンロードするのめんどくさい」）：開くだけで通しが流れ、メモは自動で notion-daily に残る（Claude がそこを読む）。
 //   動画：roadmap/apps/seisakushitsu/videos/<題材>/kakunin/tooshi.mp4、場面の表：tooshi.json、メモ：memo.json（data.json には触らない）。トークンは制作室と同じ（gh_o・gh_r・gh_t）
@@ -56,7 +57,7 @@ const Q=new URLSearchParams(location.search), PID=Q.get("p")||"pine6tf8zd9yt", D
 const G={o:LS.get("gh_o",""),r:LS.get("gh_r",""),t:LS.get("gh_t","")}, API=p=>"https://api.github.com/repos/"+G.o+"/"+G.r+"/contents/"+p;
 const HD=a=>({Authorization:"Bearer "+G.t,Accept:a});
 const $=id=>document.getElementById(id), v=$("v"), memo=$("memo");
-let SCENES=[["–","",0,1e9]], VER="", notes=[], held=null, online=false, NUSHI={}, TANOMU="", STEMS={}, TAN={bamen:{}}, JT={}, URLS={}, edit=false, pick="B";
+let SCENES=[["–","",0,1e9]], VER="", notes=[], held=null, online=false, NUSHI={}, TANOMU="", STEMS={}, TAN={bamen:{}}, JT={}, URLS={}, KAWA=[], KFROM="", edit=false, pick="B";
 const KEY=()=>"kakunin_memo_"+PID+"_"+VER;
 function keepLocal(){LS.set(KEY(),JSON.stringify(notes.map(n=>({id:n.id,t:n.t,m:n.m,files:(n.files||[]).map(f=>({n:f.n,p:f.p,kind:f.kind}))}))))}
 function sceneAt(t){for(const s of SCENES){if(t>=s[2]&&t<s[3])return s}return SCENES[SCENES.length-1]}
@@ -104,7 +105,7 @@ function show(url,label){v.src=url;$("name").textContent=label;$("load").classLi
 $("file").onchange=e=>{const f=e.target.files[0];if(f)show(URL.createObjectURL(f),f.name+"・表 "+(VER||"なし"))};
 async function start(){
   if(!G.t||!G.o||!G.r){$("lmsg").innerHTML="<b>制作室を一度ひらいて、同期の設定を済ませてください</b>";$("pbar").classList.add("hide");return}
-  try{const j=await fetch(API(DIR+"tooshi.json"),{headers:HD("application/vnd.github.raw"),cache:"no-store"});if(!j.ok)throw new Error("表 "+j.status);const d=await j.json();SCENES=d.scenes;VER=d.ver;online=true;NUSHI=d.nushi||{};STEMS=d.stems||{};await watch();heikou();setInterval(watch,60000);
+  try{const j=await fetch(API(DIR+"tooshi.json"),{headers:HD("application/vnd.github.raw"),cache:"no-store"});if(!j.ok)throw new Error("表 "+j.status);const d=await j.json();SCENES=d.scenes;VER=d.ver;online=true;NUSHI=d.nushi||{};STEMS=d.stems||{};kawatta(d.sig||{});await watch();heikou();setInterval(watch,60000);
     try{notes=JSON.parse(LS.get(KEY(),"[]"))}catch(e){notes=[]}
     try{const m=await fetch(API(DIR+"memo.json"),{headers:HD("application/vnd.github.raw"),cache:"no-store"});if(m.ok){const r=await m.json();TANOMU=r.tanomu||"";if(r.ver===VER){const have=new Set(notes.map(n=>n.id));r.notes.forEach(n=>{if(!have.has(n.id))notes.push({id:n.id,t:n.t,m:n.m,files:n.files||[]});else{const o=notes.find(q=>q.id===n.id);if(o&&n.files&&!(o.files&&o.files.length))o.files=n.files}})}}}catch(e){}
     const r=await fetch(API(DIR+"tooshi.mp4"),{headers:HD("application/vnd.github.raw"),cache:"no-store"});if(!r.ok)throw new Error("動画 "+r.status);
@@ -120,8 +121,14 @@ const logs=()=>[...new Set(SCENES.map(x=>own(x[0])).concat(Object.keys(JT)))].so
 const ago=at=>{const m=Math.max(0,Math.round((Date.now()-new Date(at))/60000));return m<1?"今":m<60?m+"分前":m<1440?Math.floor(m/60)+"時間前":Math.floor(m/1440)+"日前"};
 const raw=async p=>{try{const r=await fetch(API(DIR+p),{headers:HD("application/vnd.github.raw"),cache:"no-store"});return r.ok?await r.json():null}catch(e){return null}};
 function heikou(){$("hk").classList.remove("hide");$("p0").textContent=location.origin+location.pathname;["B","C","D"].forEach(n=>$("p"+n).textContent=PROMPT(n));$("tan").textContent="";board()}
-function board(){const st=$("strip");st.textContent="";const w=new Set(),d=new Set();Object.values(JT).forEach(j=>{(j.saigyou||[]).forEach(x=>w.add(x));(j.todoketa||[]).forEach(x=>d.add(x))});
-  SCENES.forEach(x=>{const c=document.createElement("div");c.className="c"+(w.has(x[0])?" w":"")+(d.has(x[0])?" d":"");c.textContent=x[0];c.title=x[1];c.style.background=LC[own(x[0])]||"#888";
+// 変わった所（作り手・2026-12-24「更新した時、変わった範囲がどこかわかるように」）：この端末で前に開いた版とくらべて、中身が変わった場面に「新」を付け、上に並べる
+function kawatta(sig){let p=null;try{p=JSON.parse(LS.get("kakunin_sig_"+PID,"null"))}catch(e){}
+  if(p&&p.ver===VER){KAWA=p.kawa||[];KFROM=p.from||""}
+  else{KAWA=p&&p.sig?Object.keys(sig).filter(k=>sig[k]&&sig[k]!==p.sig[k]):[];KFROM=p?p.ver:"";LS.set("kakunin_sig_"+PID,JSON.stringify({ver:VER,sig,kawa:KAWA,from:KFROM}))}}
+function kw(){const e=$("kw");e.textContent="";if(!KFROM){e.classList.add("hide");return}e.classList.remove("hide");const t=document.createElement("span");t.textContent=KAWA.length?"前に見た版（"+KFROM+"）から変わった所":"前に見た版（"+KFROM+"）から、変わった場面はありません";e.append(t);
+  KAWA.forEach(k=>{const s=SCENES.find(x=>x[0]===k);if(!s)return;const b=document.createElement("button");b.textContent=k;b.title=s[1];b.onclick=()=>{v.currentTime=s[2]+0.01;v.play().catch(()=>{})};e.append(b)})}
+function board(){kw();const st=$("strip");st.textContent="";const w=new Set(),d=new Set();Object.values(JT).forEach(j=>{(j.saigyou||[]).forEach(x=>w.add(x));(j.todoketa||[]).forEach(x=>d.add(x))});
+  SCENES.forEach(x=>{const c=document.createElement("div");c.className="c"+(w.has(x[0])?" w":"")+(d.has(x[0])?" d":"")+(KAWA.includes(x[0])?" n":"");c.textContent=x[0];c.title=x[1];c.style.background=LC[own(x[0])]||"#888";
     c.onclick=()=>{if(edit){if(!STEMS[x[0]])return;TAN.bamen[STEMS[x[0]]]=pick;c.style.background=LC[pick];rows();pills();tanChanged()}else{v.currentTime=x[2]+0.01;v.play().catch(()=>{})}};st.append(c)});rows()}
 function rows(){const b=$("logs");b.textContent="";logs().forEach(l=>{const mine=SCENES.filter(x=>own(x[0])===l).map(x=>x[0]),j=JT[l],r=document.createElement("div");r.className="lg";
     const n=document.createElement("div");n.className="n";n.textContent=l;n.style.background=LC[l]||"#888";const g=document.createElement("div");g.className="r";const ix=SCENES.map((x,k)=>own(x[0])===l?k:-1).filter(k=>k>=0),run=[];ix.forEach(k=>{const q=run[run.length-1];if(q&&q[1]===k-1)q[1]=k;else run.push([k,k])});g.textContent=run.length?run.map(q=>q[0]===q[1]?SCENES[q[0]][0]:SCENES[q[0]][0]+"〜"+SCENES[q[1]][0]).join("・"):"担当なし";
