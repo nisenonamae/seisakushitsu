@@ -74,15 +74,21 @@ CAM_Z = [(0.0, E.WCAM), (T_PAN, E.WCAM), (T_PAN + PAN, (960.0, 540.0, 1.0)), (T_
 def cam(t):                                                                              # 止まる → ゆっくり動きだす → 着く前にゆるめる
     i = max(j for j, (tt, _) in enumerate(CAM_Z) if tt <= t); i = min(i, len(CAM_Z) - 2); (t0, a), (t1, b) = CAM_Z[i], CAM_Z[i + 1]; k = smooth(seg(t, t0, t1)); lz = math.log(a[2]) * (1 - k) + math.log(b[2]) * k
     return a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, math.exp(lz)
+import yori as YR, yoria as YA
+YS = YR.Yori('oosori'); T_Y0, T_Y1 = T_YORI + 0.35, T_TATSU - 1.0                    # 近づいて見せる（12月24日・作り手の指示）：手前の1羽がくちばしを根元まで差し、ゴカイを引き出して飲む
 def higata(t, c=None):
-    cx, cy, z = cam(t) if c is None else c; im, P = E.umibe(cx, cy, z); yori = smooth(seg(z, 1.2, 1.8)); lv = np.array((0.95, 0.97, 1.0), np.float32)
+    cY = YA.chika(t, T_Y0, T_Y1, 0.7, 0.55) if c is None else 0.0; cx, cy, z = cam(t) if c is None else c
+    if cY > 0: cx, cy, z = YA.yoseru((cx, cy, z), cY, (HERO[0] - 3.0 * WALK.C * 0.6 - 30, HERO[1] - 120), 3.6)
+    im, P = E.umibe(cx, cy, z); yori = smooth(seg(z, 1.2, 1.8)); lv = np.array((0.95, 0.97, 1.0), np.float32)
     for j in range(7):                                                                   # 沖を低く飛んで移っていく小さな群れ
         fx, fy = P(820 - 70 * t - 30 * j - 10 * (j % 2), 452 - 6 * (j % 3) + 4 * math.sin(t * 2 + j)); k = HORD[int(((t * 6.5 + j * 0.23) % 1.0) * 6)]; s2 = oku(TOBU[k], 1.0, 'to%d' % k, yori)
         if -100 < fx < W + 100: put(im, s2, fx, fy, 0.07 * z, anchor=HB[k])
     for x, y, ph, kind, dl, gy in MURE:
         f = fuka(y); tk = t - T_TATSU - dl * 0.7 - 0.5 * (1 - f); X, Y = P(x, y); sc = okisa(y) * z
         if -300 < X < W + 300 and Y < H + 300: tori(im, X, Y, sc, t, ph, kind, tk, d=1 - f, gyaku=gy and tk < 0, yori=yori)
-    X, Y = P(*HERO); tori(im, X, Y, 0.6 * z, t, 0.4, 0 if t < T_TATSU - 0.6 else 1, t - T_TATSU - 1.0, yori=yori)   # 主役
+    X, Y = P(*HERO)
+    if cY > 0.5: sy_ = 0.6 * z * TATSU[0].shape[1] / 700.0; YS.kaku(im, X - 3.0 * WALK.C * 0.6 * z + 40 * sy_, Y - 236 * sy_, sy_, (t - T_Y0 - 0.3) * 1.5, t, kurikaesu=False)      # 近くの絵（寄っている途中で入れかえる）
+    else: tori(im, X, Y, 0.6 * z, t, 0.4, (2 if cY > 0 else 0) if t < T_TATSU - 0.6 else 1, t - T_TATSU - 1.0, yori=yori)   # 主役
     # 4-2 のオオジシギ：泥の岸から飛び立ち、左へ低く飛んで、沖のほうへ小さくなっていく（絵の中の位置で動くので、カメラが引くと自然に小さくなる）
     x0, y0 = E.LANDW[0] - 150 / E.WCAM[2], E.LANDW[1]; s0 = E.SW / E.WCAM[2]; T0 = 0.2
     if t < T0: X, Y = P(x0, y0); put(im, E.TATSU[0], X, Y, s0 * z, anchor=E.TA_[0])

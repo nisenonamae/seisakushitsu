@@ -10,7 +10,7 @@
 #     23秒「移動が全部手抜き」→ 地図の上の移動をやめ、鳥が飛んでいる所を映す。道すじは隅の小さな地球
 #   要確認：1円玉は見やすいよう実際より大きい。秋のこの鳥は主に虫を食べ、実も食べる（実を食べる絵にした）。道すじはおおよそ。小鳥の羽ばたきは実際はもっと速い
 from dougu import *
-import sj14 as E, sj18 as S18, tsunagi as TS, chikyu as CK, tori as TR
+import sj14 as E, sj18 as S18, tsunagi as TS, chikyu as CK, tori as TR, yori as YR, yoria as YA
 M, T_END = narr('sj19'); view, key = S18.view, S18.key
 MK = dan('sj19_mushikui.png'); assert len(MK) == 8, len(MK); FT = [TR.ashi(x) for x in MK[:4]]
 def _mid(s): ys, xs = np.nonzero(s[1] > 0.5); return (float(xs.min() + xs.max()) / 2, float(np.median(ys)))
@@ -74,9 +74,12 @@ def mori(t, tori=True):
 # ---- ③ 東海岸のやぶ ----
 def eda2(x): return float(np.interp(x, [560, 640, 720, 800, 880], [589, 616, 623, 630, 646]))
 CAM2 = [(T_O1, (800.0, 640.0, 1.25)), (T_O1 + 1.6, (760.0, 640.0, 1.7)), (T_T2, (748.0, 625.0, 2.05)), (T_T2 + 1.2, (800.0, 620.0, 1.4))]; BX2, SC2 = 742.0, 0.2; EV2 = yotei(T_O1 + TS_ + 0.5, T_T2 - 0.3, 9)
+YZ = YR.Yori('zuguro'); T_Y0, T_Y1 = M['そこで'] + 0.15, min(M['そして海'] - 0.05, T_T2 - 0.2)        # 近づいて見せる（12月24日・作り手の指示）：やぶの実をくわえて飲みこむ
 def yabu(t, tori=True):
-    cx, cy, z = key(t, CAM2); im, P, s = view(YB, cx, cy, z)
-    if tori and T_O1 + TS_ + 0.3 <= t < T_T2: tomaru(im, P, s, t, BX2, eda2, SC2, EV2, muki0=-1, futo=smooth(seg(t, M['そこで'] + 0.5, M['2倍'] + 0.7)))
+    c = YA.chika(t, T_Y0, T_Y1, 0.8, 0.65) if tori else 0.0; cam = key(t, CAM2); cx, cy, z = YA.yoseru(cam, c, (BX2, eda2(BX2) - 30), 9.0) if c > 0 else cam; im, P, s = view(YB, cx, cy, z)
+    if tori and T_O1 + TS_ + 0.3 <= t < T_T2:
+        if c > 0.5: X, Y = P(BX2, eda2(BX2)); sy_ = SC2 * s * MK[0][0].shape[1] / 505.0; YZ.kaku(im, X + 6 * sy_, Y - 150 * sy_, sy_, t - T_Y0 - 0.4, t, kurikaesu=False, muki=-1)
+        else: tomaru(im, P, s, t, BX2, eda2, SC2, [e for e in EV2 if e[0] + e[1] < T_Y0 - 0.1], muki0=-1, futo=smooth(seg(t, M['そこで'] + 0.5, M['2倍'] + 0.7)))
     return im, P, s
 # ---- ④ 海の上 → 南アメリカの岸 ----
 GL2 = CK.make(-62.0, 25.0, 185); MICHI2 = [(-66, 44), (-63, 30), (-59, 16), (-55, 6)]

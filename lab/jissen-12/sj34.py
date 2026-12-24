@@ -26,8 +26,15 @@ def chizu(t):
     sen(im, P, MINAMI, g1, dot=t < T_MAP2)
     if t >= T_MAP2: sen(im, P, KITA, g2, hamon_u=seg(t, T_ZEN + 0.8, T_ORI) if g2 >= 1 else None)
     return im
+import yori as YR
+YJ = YR.Yori('ajisashi')                                             # 近づいて見せる（12月24日・作り手の指示）：南極の海で、空中で止まってねらい → 飛びこむ → 魚をくわえて上がる
 def nankyoku(t):
-    im = NAN.copy(); u = seg(t, T_NAN - 0.2, T_MAP2 + 0.4); AJ.tobu(im, 2150 - 2300 * u, 380 - 90 * math.sin(math.pi * u), 0.62, t, hz=4.5, rot=-4); AJ.tobu(im, 2500 - 2300 * u, 250 - 40 * math.sin(math.pi * u), 0.34, t, ph=0.4, hz=4.5); return im
+    t0 = T_NAN - 0.2; e = smooth(seg(t, t0, t0 + 0.75)); zf = 1 + 0.45 * e; im = cv2.warpAffine(NAN, np.float32([[zf, 0, 900 * (1 - zf)], [0, zf, 700 * (1 - zf)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)   # カメラが海へ寄る
+    u = seg(t, t0, T_MAP2 + 0.4); AJ.tobu(im, 2500 - 2300 * u, 250 - 40 * math.sin(math.pi * u), 0.34 * zf, t, ph=0.4, hz=4.5)
+    sc = 0.62 + 0.9 * e; x, y = 2150 - 1250 * e, 380 + 60 * e
+    if e < 0.55: AJ.tobu(im, x, y, sc, t, hz=4.5, rot=-4)                # 遠くから近づいてくる
+    else: YJ.kaku(im, x + 60, y + 40, sc * AJ.sp[4][0].shape[1] / 760.0, (t - t0 - 0.42) * 1.75, t, kurikaesu=False)   # 近くの絵（近づいてくる途中で入れかえる）
+    return im
 def kaeri(t):
     im = hama(t); AJ.oriru(im, t, T_ORI + 0.1, T_ORI + 1.5, (2050, 260), (1040, 930), 0.92); return im
 def aji(t):

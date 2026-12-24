@@ -2,21 +2,26 @@
 #   ① 4-11 と同じ北極の岩場の絵。岩の上の小鳥：ちょこちょこ走っては止まり、体を起こして、おじぎのように体をふる（作り手「歩き方がおかしい」→ 調べた：地面や岩の上を走っては止まる鳥。立つときは体を起こし、体と尾を上下にふる）
 #   ② 飛び立つのをカメラが追って空へ → 海の上を飛ぶ。大きめの地球に、カナダからの道（赤）と日数の点26個 → 地球が回って、アラスカからの道（黄）→ 2本がアフリカで出会う
 #   ③ 下りると西アフリカの乾いた草原（4-13 と同じ絵・同じ場所）。岩にとまる。背中に小さな記録計 → カメラが引くと、奥を白い鳥が歩いている（4-13 の頭にぴったり続く）
+#   近づいて見せる（12月24日・作り手の指示）：場面の頭で岩の上の小鳥にカメラが寄る（虫をつかまえる。yori.py の絵）→ 引いて、飛び立つ
 #   前の版は 4-4 のツンドラの絵を使いまわしていた → やめた。画面に数字は出さない。要確認：道すじはおおよそ。記録計の形と大きさは絵としての形
 from dougu import *
-import sj14 as E, tsunagi as TS, chikyu as CK, hama as HA, ryo_b as RB
+import sj14 as E, tsunagi as TS, chikyu as CK, hama as HA, ryo_b as RB, yori as YR, yoria as YA
 M, T_END = narr('sj24')
 HK = cv2.imread(AI + 'sj23_hokkyoku.png')[:, :-10]; HT = RB.tori('sj24_hitaki.png'); SOU = RB.art('sj24_sougen.png')
 T_TOBU, T_ORI, T_K = M['カナダの'] - 0.4, M['この道'] - 0.5, M['草原の向こう'] - 0.3; IY = 664.0
 # 岩の上のしぐさ：(始まり, 長さ, 種類, x0, x1)。走る＝1秒に体10こぶんほど。止まる＝体を起こして2回おじぎ
 _r = np.random.RandomState(4); EV = []; _t = -6.0; _x = 1300.0
-while _t < T_TOBU:
+while _t < 0.15:
     k = _r.choice(['hashiru', 'tomaru', 'tomaru', 'tsutsuku']) if EV and EV[-1][2] != 'hashiru' else 'tomaru'
     if not EV: k = 'tomaru'
     if k == 'hashiru': x1 = min(max(_x + _r.choice([-1, 1]) * _r.uniform(70, 170), 1120), 1540); d = abs(x1 - _x) / 330.0 + 0.05; EV.append((_t, d, k, _x, x1)); _x = x1
     else: d = _r.uniform(0.7, 1.5) if k == 'tomaru' else 0.28; EV.append((_t, d, k, _x, _x))
     _t += d
-def iwa_tori(im, P, s, u, tobu=True):
+EV.append((_t, T_TOBU - _t + 2.0, 'tomaru', _x, _x)); _MK = 1                # 4-12 の頭：1か所に止まる（ここでカメラが寄る）→ 飛び立つ
+for _e in EV:
+    if _e[2] == 'hashiru': _MK = 1 if _e[4] < _e[3] else -1
+YH = YR.Yori('hitaki'); T_Y0, T_Y1 = 0.25, T_TOBU - 0.15; SHX = _x
+def iwa_tori(im, P, s, u, tobu=True, c=0.0):
     sc = 0.36 * s / HA.SB; muki = 1; cur = EV[0]
     for e in EV:
         if e[0] <= u: 
@@ -30,11 +35,12 @@ def iwa_tori(im, P, s, u, tobu=True):
         else: HT.tobu(im, X, Y, sc, u, hz=11, rot=22)
         return
     X, Y = P(x0 + (x1 - x0) * v, IY)
+    if c > 0.5: YH.kaku(im, X, Y - 92 * sc * 0.95, sc * 0.95, u - T_Y0 - 0.35, u, muki=muki); return                                  # 近くの絵：身をかがめ、虫をつかまえて、背をのばす
     if k == 'hashiru': HT.tatsu(im, X, Y - 3 * sc * abs(math.sin(u * 44)), sc, 1 + int(u * 15) % 2, muki, sy=0.95, rot=-4 * muki)
     elif k == 'tsutsuku': HT.tatsu(im, X, Y, sc, 3, muki)
     else: b = math.exp(-((v * d - 0.22) / 0.07) ** 2) + math.exp(-((v * d - 0.5) / 0.07) ** 2); HT.tatsu(im, X, Y, sc, 0, muki, sy=1 + 0.012 * math.sin(u * 5), rot=10 * b * muki)
 CAMH = (1240.0, 640.0, 1.9)
-def hokkyoku(t): im, P, s = HA.view(*CAMH, HK); iwa_tori(im, P, s, t); return im
+def hokkyoku(t): c = YA.chika(t, T_Y0, T_Y1, 0.8, 0.7); im, P, s = HA.view(*(YA.yoseru(CAMH, c, (SHX, IY - 50), 5.6) if c > 0 else CAMH), HK); iwa_tori(im, P, s, t, c=c); return im
 G1 = [(-72, 68), (-52, 62), (-30, 58), (-6, 54), (0, 46), (2, 38), (0, 26), (-8, 15)]; G2 = [(-150, 65), (-178, 66), (150, 62), (110, 58), (75, 48), (50, 30), (40, 8)]; GC = (1450, 470); GR = 270
 def sora(t):
     im, lv, col = E.umi(t, float(np.interp(t, [0, T_ORI - 6, T_ORI], [0.04, 0.10, 0.20]))); HT.tobu(im, 620 + 14 * math.sin(t * 0.8), 520 + 12 * math.sin(t * 1.1), 0.72, t, hz=11); return im
