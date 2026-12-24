@@ -9,7 +9,8 @@ import sj15 as F, sj14 as E, sj17 as S17, tsunagi as TS, chikyu as CK, nen as NE
 from PIL import Image, ImageDraw, ImageFont
 import subprocess as _sp
 M, T_END = narr('sj18')
-AL, DM, TK = [cv2.imread(AI + f) for f in ('sj18_alaska.png', 'sj18_dome.png', 'sj18_tsukue.png')]; DM = np.ascontiguousarray(DM[:, ::-1]); SB = max(W / AL.shape[1], H / AL.shape[0])   # 岬に近づいた絵は左右を返す（遠くの絵と同じく、ドームが左・小屋が右になるように）
+AL, DM, TK = [cv2.imread(AI + f)[:, :-10] for f in ('sj18_alaska.png', 'sj18_dome.png', 'sj18_tsukue.png')]  # 取り込みのとき右の端に白い線が入るので、端を落とす
+DM = np.ascontiguousarray(DM[:, ::-1]); SB = max(W / AL.shape[1], H / AL.shape[0])   # 岬に近づいた絵は左右を返す（遠くの絵と同じく、ドームが左・小屋が右になるように）
 def view(img, cx, cy, z):                                        # 絵の (cx, cy) を画面のまん中に、z 倍で。返り値：画面の絵と、絵の点 → 画面の点
     s = SB * z; w, h = W / s, H / s; cx = min(max(cx, w / 2), img.shape[1] - w / 2); cy = min(max(cy, h / 2), img.shape[0] - h / 2)
     Mx = np.float32([[s, 0, W / 2 - cx * s], [0, s, H / 2 - cy * s]]); return cv2.warpAffine(img, Mx, (W, H), flags=cv2.INTER_LINEAR if z > 0.8 else cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE), (lambda x, y: (W / 2 + (x - cx) * s, H / 2 + (y - cy) * s)), s
