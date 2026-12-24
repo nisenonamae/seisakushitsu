@@ -34,11 +34,22 @@ def bangou(SEG, KUGIRI):                      # 通しの番号（4-5 など）�
         for s in subs:
             n += 1; dan, ban = (KUGIRI[n], 1) if n in KUGIRI else (dan, ban + 1); out['%d-%d' % (dan, ban)] = stem(v)
     return out
+_FU = {}
+def furui(st, v):
+    """担当が途中で入れかわったとき用：手元の動画が、ほかのログが最後に届けた物より古ければ True（古い手元の物で、新しい持ち寄りを上書きしない）"""
+    if st in _FU: return _FU[st]
+    m = BD + st + '.moto'; r = False
+    if os.path.exists(m) and os.path.exists(v):
+        p = open(m).read().split()
+        if len(p) >= 3 and p[-1] != watashi():
+            c = subprocess.run(['git', '-C', NDR, 'log', '-1', '--format=%ct', '--', m], capture_output=True, text=True).stdout.strip()
+            r = bool(c) and os.path.getmtime(v) <= int(c)
+    _FU[st] = r; return r
 def seg(SEG):                                 # 通しに使うファイル：自分の担当で手元にあれば手元、ほかは持ち寄り
     me, out = watashi(), []
     for v, w, lead, subs in SEG:
         st = stem(v); bv = BD + st + '.mp4'; bw = ND_N + os.path.basename(w)[:-4] + '.flac' if w else None
-        if (nushi(st) == me and os.path.exists(v)) or not os.path.exists(bv): out.append((v, w, lead, subs))
+        if (nushi(st) == me and os.path.exists(v) and not furui(st, v)) or not os.path.exists(bv): out.append((v, w, lead, subs))
         else: out.append((bv, bw if bw and os.path.exists(bw) else w, lead, subs))
     return out
 def _narr_out(wavs, jsons):
@@ -59,6 +70,7 @@ def dasu(names=None, zenbu=False):
         if not names and not zenbu and nushi(st) != me: continue
         if nushi(st) != me and not zenbu: print('担当ではありません（出さない）', st, nushi(st)); continue
         if not os.path.exists(v): continue
+        if furui(st, v): print('手元の動画が、ほかのログの届けた物より古い（出さない。直すなら描き出し直す）', st); continue
         o = BD + st + '.mp4'; m = BD + st + '.moto'; key = '%d %d' % (os.path.getsize(v), int(os.path.getmtime(v)))   # 元の動画が変わったときだけ作り直す
         if not (os.path.exists(o) and os.path.exists(m) and open(m).read() == key + ' ' + me):
             au = ['-an'] if w else ['-c:a', 'aac', '-b:a', '128k']
