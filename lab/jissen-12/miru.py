@@ -82,7 +82,8 @@ import os, subprocess
 KDIR = '/home/claude/notion-daily/roadmap/apps/seisakushitsu/videos/pine6tf8zd9yt/kakunin/'
 def okuru(src='/home/claude/out/jo_tooshi_bangou'):
     os.makedirs(KDIR, exist_ok=True); subprocess.run(['git', '-C', KDIR, 'pull', '-q', '--rebase', '--autostash'], check=False)
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', src + '.mp4', '-vf', 'scale=960:540', '-c:v', 'libx264', '-preset', 'slow', '-crf', '29', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', KDIR + 'tooshi.mp4'], check=True)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', src + '.mp4', '-vf', 'scale=960:540', '-c:v', 'libx264', '-preset', 'slow', '-crf', '29', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', '/tmp/okuru_tooshi.mp4'], check=True)   # リポジトリの外で作る（書いている途中に別の git の作業が重なって、途中で切れた動画を届けた・12月25日）
+    assert float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/tmp/okuru_tooshi.mp4'])) > 60; import shutil; shutil.copy('/tmp/okuru_tooshi.mp4', KDIR + 'tooshi.mp4')
     ver = time.strftime('%m/%d %H:%M', time.gmtime(time.time() + 9 * 3600)); n = os.path.getsize(KDIR + 'tooshi.mp4'); assert n < 95e6, n
     import heikou, tooshi; nb = heikou.bangou(tooshi.SEG, tooshi.KUGIRI)
     json.dump({'ver': ver, 'bytes': n, 'by': heikou.watashi(), 'nushi': {k: heikou.nushi(v) for k, v in nb.items()}, 'stems': nb, 'sig': {k: (open(heikou.BD + v + '.moto').read() if os.path.exists(heikou.BD + v + '.moto') else '') for k, v in nb.items()}, 'scenes': json.load(open(src + '.json'))}, open(KDIR + 'tooshi.json', 'w'), ensure_ascii=False)   # sig＝場面ごとの中身の印（確かめる画面が、前に見た版とくらべて変わった場面を出す）
