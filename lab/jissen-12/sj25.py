@@ -27,13 +27,36 @@ def sougen(t, tori=True):
 def shuyaku(im, t):                                                     # かがむ → 助走 → ふみ切る → 足を後ろへ → 普通の飛ぶ姿（1.26秒）→ カメラと一緒に昇り、輪に加わる
     sx, sy, s, u = SHU if t < T_SORA + 1.0 else (SX1, SY1, SS1, t - T_HASHI)
     if u < 1.26: tobidachi(im, sx, sy, s, u); return
-    w = u - 1.26; hx = sx - _hashiri(1.26) * s; x0, y0 = hx - 212 * FT * s, sy - 133 * FT * s - (150 * 0.62 + 260 * 0.62 ** 2) * s; e = smooth(seg(w, 0, 1.5)); q = smooth(seg(w, 0.9, 2.5)); x, y, s = lerp(x0 - 260 * w * (1 - e), 700, e), lerp(y0 - 120 * w * (1 - e), 430, e), s
+    w = u - 1.26; hx = sx - _hashiri(1.26) * s; x0, y0 = hx - 212 * FT * s, sy - 133 * FT * s - (150 * 0.62 + 260 * 0.62 ** 2) * s; e = smooth(seg(w, 0, 1.5)); q = 0.0; x, y, s = lerp(x0 - 260 * w * (1 - e), 700, e), lerp(y0 - 120 * w * (1 - e), 430, e), s
     x, y, s = lerp(x, 480, q), lerp(y, 330, q), lerp(s, 0.52, q)
     if q < 1: HK.draw(im, x, y + 8 * math.sin(t * 2), s * FT, t - T_HASHI - 1.26, hz=2.5, ph=0.02, rot=6 * (1 - 0.6 * e))
     else: v = w - 2.5; wa(im, 640 + 160 - 260 * math.sin(v * 0.5), y + 20 - 24 * v, 0.62, -40 * v)
+# ---- 近くで見る（作り手・12月24日の直接の指示：全種類の鳥を、近づいて本物らしく）：「大きな翼で上昇気流に乗って」の所で寄る → 翼の先の羽が風でしなる・頭を下げて地面を見る → 引いて輪へもどる ----
+from yori import Yori
+YK = Yori('kou'); YB, YL = (78.0, 252.0), 615.0                            # くちばしの先・体の長さ（近くの絵の中）
+T_Y0, T_Y1, T_Y2, T_Y3 = M['大きな翼'] - 0.65, M['大きな翼'] + 0.35, M['広い海'] - 0.75, M['広い海'] + 0.02
+LH = float(np.where(HK.sp[3][1] > 0.5)[1].max() - HK.an[3][0]); LW = 0.62 * WN      # 遠くの横向きの体の長さ・輪の絵の体の長さ
+def y_cam(t): return smooth(seg(t, T_Y0, T_Y1)) * (1 - smooth(seg(t, T_Y2, T_Y3)))
+def y_shu(t):                                                           # 主役のくちばしの先と、体の長さ（画面）
+    a, b = smooth(seg(t, T_Y0, T_Y1)), smooth(seg(t, T_Y2, T_Y3)); w = t - T_HASHI - 1.26; l0 = LH * SS1 * FT; bx, by = lerp(700, 330, a), lerp(430, 470, a) + 8 * math.sin(t * 2); ex, ey, _, _ = shu_wa(T_Y3)
+    return lerp(bx, ex - LW * 0.48, b), lerp(by, ey, b), math.exp(lerp(lerp(math.log(l0), math.log(1240.0), a), math.log(LW), b))
+def yokeru(x, y, cx, cy, rx, ry, k):                                      # 仲間は、主役の体に重ならないように外へよける
+    dx, dy = (x - cx) / rx, (y - cy) / ry; d = max(math.hypot(dx, dy), 0.05); n = d if d > 2.2 else (1.0 + (d / 2.2) * 1.2); q = 1 + (n / d - 1) * k; return cx + (x - cx) * q, cy + (y - cy) * q
+def mure_wa(im, t, z=1.0):
+    if t < T_Y0 - 0.12: x, y, L = 700, 430, LH * SS1 * FT; k = smooth(seg(t, T_SORA + 0.7, T_SORA + 1.2))
+    else: (x, y, L), k = y_shu(t), 1 - smooth(seg(t, T_Y3 - 0.45, T_Y3 + 0.03))
+    for d, a, b, sc, mk in sorted(wa_list(t)):
+        a, b = 960 + (a - 960) * z, 380 + (b - 380) * z; m = 60 + 130 * sc * z; a, b = yokeru(a, b, x + 0.5 * L, y + 0.04 * L, 0.66 * L + m, 0.40 * L + m, k); wa(im, a, b, sc * z, mk, usui=0.22 * (1 - d))
+def yoru_sora(t):
+    c = y_cam(t); x, y, L = y_shu(t); im = sora(t, False)
+    if c > 0.002: z = 1 + 0.75 * c; px, py = 960, 380; im = cv2.warpAffine(im, np.float32([[z, 0, px * (1 - z)], [0, z, py * (1 - z)]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    mure_wa(im, t, 1 + 0.75 * c)
+    if L < LH * SS1 * FT * 1.25 and t < T_Y1: HK.draw(im, x, y, L / LH, t - T_HASHI - 1.26, hz=2.5, ph=0.02, rot=2.4, k=3 if t > T_Y0 - 0.1 else None); return im      # 寄りはじめ：翼を広げてすべる
+    sc = L / YL; u = max(t - T_Y0 - 0.2, 0.0); YK.kaku(im, x + (YK.k[0] - YB[0]) * sc, y + (YK.k[1] - YB[1]) * sc, sc, u, t); return im
 _r = np.random.RandomState(8); MURE = [(_r.uniform(0, 360), 210 + 26 * i, _r.uniform(-1, 1), 0.92 + 0.05 * (i % 4)) for i in range(13)]
 SKY = (244, 170, 100)
 def sora(t, tori=True, sage=0.0):
+    if tori and t >= T_Y0 - 0.12: return yoru_sora(t)
     u = t - T_SORA; im = miageru(sougen(t, False), seg(u, 0, 1.0), SKY) if u < 1.0 else np.repeat(np.clip(np.array(SKY, np.float32) + (np.array(BOT, np.float32) - SKY) * np.linspace(0.47, 1.0, H, dtype=np.float32)[:, None], 0, 255).astype(np.uint8)[:, None, :], W, axis=1)
     k = smooth(seg(u, 1.6, 5.0)); hy = 1130 - 270 * smooth(seg(u, 0.75, 1.9)) + 170 * k + 420 * sage                  # 見上げたあと、カメラが水平に戻って遠い地平線が見え、昇るにつれて下がっていく
     if hy < H:
@@ -43,15 +66,14 @@ def sora(t, tori=True, sage=0.0):
         for i in range(16): x = (i * 331) % W; s = (0.5 + 0.12 * (i % 4)) * (1 - 0.45 * k); y = hy + (34 + (i * 53) % 90) * (1 - 0.45 * k); cv2.ellipse(im, (x, int(y)), (int(30 * s), int(9 * s)), 0, 0, 360, (84, 138, 128), -1, cv2.LINE_AA); cv2.line(im, (x, int(y)), (x, int(y + 16 * s)), (78, 104, 124), max(int(4 * s), 1))
     for x, y, s, v in ((260, -460, 1.5, 230), (1440, -330, 1.2, 190), (1250, -820, 1.9, 220), (60, -900, 1.4, 200), (820, -1150, 1.2, 210)): kumo(im, x, y + v * u, s)
     if not tori: return im
-    for d, x, y, sc, mk in sorted(wa_list(t)): wa(im, x, y, sc, mk, usui=0.22 * (1 - d))
-    shuyaku(im, t); return im
+    mure_wa(im, t); shuyaku(im, t); return im
 def wa_list(t):
     u = t - T_SORA; L = []; ok = 1150 * (1 - smooth(seg(u, 0.2, 1.7)))      # 群れは、見上げたカメラの上のほうから見えてくる
     for i, (ph, r_, hh, sc) in enumerate(MURE):                         # 輪：上ほど大きい。向きは進む向き（円の接線）
         td = ph + 58 * u * (330 / r_) ** 0.3; th = math.radians(td); d = 0.5 + 0.5 * math.sin(th)
         L.append((d, 1000 + 1.55 * r_ * math.cos(th), 900 - 58 * i - 34 * u + 0.30 * r_ * math.sin(th) + 12 * math.sin(t * 0.8 + i) - ok, (0.27 + 0.030 * i) * sc * (0.86 + 0.28 * d), 90 - td))
     return L
-def shu_wa(t): v = t - T_HASHI - 1.26 - 2.5; return 800 - 260 * math.sin(v * 0.5), 350 - 24 * v, 0.62, -40 * v
+def shu_wa(t): v = max(t - T_Y3, 0.0); return 760 - 260 * math.sin(v * 0.5), 360 - 24 * v, 0.62, -40 * v
 sougen(T_SORA + 1.0, False); SX1, SY1, SS1, _ = SHU; BOT = tuple(float(v) for v in sougen(T_SORA + 1.0, False)[0].mean(0))
 # ---- 3. 海峡 ----
 _k = np.random.RandomState(3); KMURE = [(-0.02, 0.0, 1.0)] + [(_k.uniform(-1, 1), _k.uniform(-0.25, 1), _k.uniform(0.6, 0.95)) for _ in range(13)]
