@@ -185,3 +185,10 @@ def masu(fn, rows, cols):                                               # マス
         r, c = divmod(i, cols); y0, y1, x0, x1 = [int(round(v)) for v in (r * hh / rows, (r + 1) * hh / rows, c * ww / cols, (c + 1) * ww / cols)]; a = al[y0:y1, x0:x1].copy(); a[:2] = 0; a[-2:] = 0; a[:, :2] = 0; a[:, -2:] = 0
         out.append(fuchi((col[y0:y1, x0:x1].copy(), cv2.GaussianBlur(a, (0, 0), 0.7))))
     return out
+def noboru_sora(back, front, k, dy=H, boke=520):
+    """空（夜空など）の下から、次の景色が空ごと上がってくる。空の境目は、上の空の色から下の空の色へなだらかに続く（もやは使わない）"""
+    d = int(dy * (1 - min(max(k, 0), 1)) ** 2.2)
+    if d <= 0: return front
+    r = max(boke * (d / dy) ** 0.5, 1.0); q = smooth(seg(k, 0.0, 0.5)); back = back if q <= 0 else cv2.addWeighted(back, 1 - q, np.repeat(np.repeat(front[:1, :1], H, 0), W, 1), q, 0)      # 上の空も、先に次の空の色へ明るんでいく（境目の線を出さない）
+    f = np.vstack([np.repeat(front[:1], min(d, H), 0), front[:max(H - d, 0)]])[:H]; a = np.clip((np.arange(H) - d + r * 0.35) / r, 0, 1); a = (smooth(a) if False else a * a * (3 - 2 * a))[:, None, None].astype(np.float32)
+    return (back * (1 - a) + f * a).astype(np.uint8)

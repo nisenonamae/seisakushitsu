@@ -28,6 +28,8 @@ def pan(t): return 420 * smooth(seg(t, T_TATSU + 0.25, T_TATSU + 1.55))      # �
 def _kc(t): e = smooth(seg(t, 0.2, 2.2)); return lerp(960, 800, e) + pan(t), lerp(540, 470, e), lerp(1.0, 1.42, e)
 _K = _kc(T_TATSU); _z = _K[2]; NX, NY = (NEST[0] - _K[0]) * _z + W / 2, (NEST[1] - _K[1]) * _z + H / 2
 SORA_T = (240, 184, 136); SS = 0.62 * _z
+def hajime(t):                                                          # 4-15 の終わりの夜空 → アマツバメの群れは左上へ飛び去り、下から夏の朝の村が上がってくる
+    k = seg(t, 0.05, 1.25); im = noboru_sora(S7.yozora_ue(S7.T_END + t), mura(t), k); return S7.mure(im, S7.T_END + t, (t / 0.62) ** 1.7) if t < 0.9 else im
 def shu(im, t, dy=0.0):                                                         # 巣のふちまで助走して右へ飛び立つ（1.26秒）→ カメラと並んで飛ぶ
     u = t - T_TATSU; px = pan(t) * _z
     if u < 1.26: tobidachi(im, NX - px, NY, SS, u, muki=-1); return
@@ -88,6 +90,7 @@ def retsu(im, t):
     return im
 TMASK = sorakesu(TABI); YSORA = cam(TABI, *_yc(T_YOKO + 0.5))[0][:, 0].copy(); YSORA[330:] = YSORA[330]; T_U0, T_U1, T_Y0 = T_TATSU + 1.45, T_TATSU + 2.75, T_YOKO - 0.55
 def frame(t):
+    if t < 1.25: return hajime(t)
     if t < T_TATSU: return mura(t)
     if t < T_U1:
         k = seg(t, T_U0, T_U1); im = tobitatsu(t)
