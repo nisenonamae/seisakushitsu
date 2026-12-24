@@ -46,7 +46,7 @@ def wataru(im, t, t0, p0, p1, s0, s1, iro=None):                   # とまり�
 # ---- ① アラスカの低い林の枝 ----
 def eda1(x): return float(np.interp(x, [1000, 1100, 1200, 1300, 1400, 1500], [849, 863, 857, 861, 870, 858]))
 CAM1 = [(0.0, (1300.0, 640.0, 1.12)), (M['ツンドラ'] + 0.2, (1330.0, 690.0, 1.22)), (M['ズグロ'] - 0.2, (1262.0, 800.0, 2.35)), (M['海鳥'] + 0.4, (1262.0, 800.0, 2.35)), (M['北の森'] + 1.6, (1360.0, 700.0, 1.4)), (T_T1 + 0.45, (1360.0, 700.0, 1.4))]
-EV1 = yotei(0.9, T_T1 - 0.5, 5); BX1, SC1 = 1238.0, 0.17
+EV1 = yotei(2.2, T_T1 - 0.5, 5); BX1, SC1 = 1238.0, 0.17
 _e = cv2.imread(AI + 'sj10_1en.png'); _g = ((_e[..., 1] > 170) & (_e[..., 2] < 110) & (_e[..., 0] < 110)).astype(np.uint8); _a = cv2.GaussianBlur(cv2.erode(1 - _g, np.ones((5, 5), np.uint8)).astype(np.float32), (0, 0), 1.0)   # 1円玉（3-1 の絵。緑の地を抜く）
 _cw = 150; _ch = int(_cw * 0.3); COIN = (cv2.resize(_e, (_cw, _ch), interpolation=cv2.INTER_AREA), cv2.resize(_a, (_cw, _ch), interpolation=cv2.INTER_AREA))                                       # 斜めから見た形につぶして積む
 def hayashi(t, tori=True):
@@ -93,9 +93,9 @@ def minami(t, tori=True):
     cx, cy, z = key(t, CAM3); im, P, s = view(MN, cx, cy, z)
     if tori and t >= T_O2 + TS_ + 0.3: tomaru(im, P, s, t, BX3, eda3, SC3, EV3, muki0=-1, futo=0.0)
     return im, P, s
-_PRE = S18.frame(S18.T_END - 0.04)
 def frame(t):
-    if t < 0.8: return TS.tsuri(hayashi(t)[0], _PRE, 1 - seg(t, 0, 0.8), 640)                                    # 4-6 の空からカメラが下りると、同じ岸の奥の低い林
+    if t < 1.1: return S18.ato(t)                                                                               # 4-6 の空がそのまま続く。空の色が夕方へ移る（作り手・12月24日「急な場面移転」→ 色を合わせてからカメラを下ろす）
+    if t < 2.0: return TS.tsuri(hayashi(t)[0], S18.ato(t), 1 - seg(t, 1.1, 2.0), 640)                                    # 4-6 の空からカメラが下りると、同じ岸の奥の低い林
     if t < T_T1: return hayashi(t)[0]
     if t < T_T1 + 0.45 + TS_:                                                                                    # 飛び立つ → カメラが一緒に上がる → 夜の森の上
         im, P, s = hayashi(t, False); p0 = P(BX1, eda1(BX1) - 20); k = seg(t, T_T1 + 0.45, T_T1 + 0.45 + TS_)
