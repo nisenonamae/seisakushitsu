@@ -60,7 +60,7 @@ def tori(im, x, y, sc, t, ph, kind, tk, d=0.0, gyaku=False, utsuri=True, yori=0.
     if tk >= 0:                                                                          # 飛び立ち：かがむ → 急な角度で速く打つ → 1秒ほどでゆるむ
         if tk < 0.12: kage(x, y, TATSU, FT[0]); oku_put(TATSU, 'ta', x, y + 6 * sc, FT[0], sy=0.9); return
         u = tk - 0.12; hz = 9.0 - 3.0 * smooth(min(u / 1.0, 1)); p = (u * hz + ph * 0.3) % 1.0; k = HORD[int(p * 6)]; ang = math.radians(40 - 28 * smooth(min(u / 1.1, 1)))
-        dist = (2.2 * u + 2.6 * u * u) * 520 * sc; dx = dist * math.cos(ang) * (1 if gyaku else -1); dy = (2.2 * u * math.sin(math.radians(40)) + 1.0 * u * u * math.sin(math.radians(16))) * 520 * sc
+        dist = (6.0 * u + 9.0 * u * u) * 520 * sc; dx = dist * math.cos(ang) * (1 if gyaku else -1); dy = (6.0 * u * math.sin(math.radians(40)) + 4.0 * u * u * math.sin(math.radians(16))) * 520 * sc
         s2 = oku(TOBU[k], d, 'to%d' % k, yori); an = HB[k]
         if gyaku: s2 = (s2[0][:, ::-1], s2[1][:, ::-1]); an = (s2[0].shape[1] - an[0], an[1])
         put(im, s2, x + (-120 if not gyaku else 120) * sc + dx, y - 250 * sc - dy - 14 * sc * math.sin(2 * math.pi * p), sc, anchor=an, rot=(1 if not gyaku else -1) * math.degrees(ang) * 0.55); return

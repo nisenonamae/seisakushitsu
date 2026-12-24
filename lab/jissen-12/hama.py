@@ -76,7 +76,7 @@ def tori(im, P, s, t, n, futo=0.0, tatsu=None, oriru=None, t_or=0.0):
             if v < 0: continue
             if v < 1: e = 1 - (1 - v) ** 2; KB.tobu(im, X + (1 - e) * 520 * q * s / SB + 20 * sc, Y - (1 - e) ** 1.5 * 430 * q * s / SB - 150 * sc * (1 - v), sc, t, ph, rot=-10 * (1 - v)); continue
         if tatsu is not None and t > tatsu + jun * 1.2:
-            v = t - tatsu - jun * 1.2; d = (1.4 * v + 1.3 * v * v) * 420 * q * s / SB; KB.tobu(im, X - d * 0.95, Y - 150 * sc - d * 0.5, sc, t, ph, rot=14)
+            v = t - tatsu - jun * 1.2; d = (9 * v + 16 * v * v) * 355 * sc; KB.tobu(im, X - d * 0.9, Y - 150 * sc - d * 0.42, sc, t, ph, hz=9, rot=18)      # 飛び立ち：はじめから1秒に体9こぶん、1秒後には25こぶん（小さなシギは数秒で時速 50 km をこえる）
             continue
         fx = 1 + 0.26 * futo; fy = 1 + 0.12 * futo; aruku = u < 0.42 and abs(math.cos((t + ph) * 0.23)) > 0.25
         if aruku:

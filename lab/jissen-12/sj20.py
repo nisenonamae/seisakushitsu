@@ -43,10 +43,10 @@ def frame(t):
     if t < T_AGE:                                                                                                # 4-7 の岸の絵がそのまま続く。群れが右から飛んでくる
         im = S19.minami(S19.T_END + t)[0].copy(); HA.mure_sora(im, t, 12, dx=900 * (1 - smooth(seg(t, 0.2, T_AGE + 1.0)))); return im
     if t < T_AGE + 1.0:
-        im = S19.minami(S19.T_END + t)[0]; return TS.tsuri(im, sora(t), seg(t, T_AGE, T_AGE + 1.0), 620)
+        im = S19.minami(S19.T_END + t)[0]; return TS.miage(im, sora(t), seg(t, T_AGE, T_AGE + 1.0), 620)
     if t < T_ORI:
         im = sora(t); return HA.chikyu_e(im, G, GC[0], GC[1], MICHI, smooth(seg(t, T_AGE + 1.1, T_ORI - 0.2)), smooth(seg(t, T_AGE + 0.8, T_AGE + 1.2)), -58, 2)
     if t < T_ORI + 1.2:
-        k = seg(t, T_ORI, T_ORI + 1.2); return HA.chikyu_e(TS.tsuri(hama(t), sora(t), 1 - k, 380), G, GC[0], GC[1], MICHI, 1.0, 1 - smooth(seg(t, T_ORI + 0.5, T_ORI + 0.9)), -58, 2)
+        k = seg(t, T_ORI, T_ORI + 1.2); return HA.chikyu_e(TS.miage(hama(t), sora(t), 1 - k, 380), G, GC[0], GC[1], MICHI, 1.0, 1 - smooth(seg(t, T_ORI + 0.5, T_ORI + 0.9)), -58, 2)
     return hama(t)
 if __name__ == '__main__': run(frame, T_END, 'sj20')

@@ -73,6 +73,6 @@ def ita(im, t):
 def frame(t):
     if t < T_UP - 0.45: return tundra(t)
     if t < T_UP: return shuyaku(tundra(t), t)
-    if t < T_UP + 0.7: im, lv = tobi(t, sento=False); return shuyaku(TS.tsuri(tundra(t, False), im, seg(t, T_UP, T_UP + 0.7), 560), t, 1 + (lv - 1) * seg(t, T_UP, T_UP + 0.7))   # 飛び立った鳥を追ってカメラが上がる
+    if t < T_UP + 0.7: im, lv = tobi(t, sento=False); return shuyaku(TS.miage(tundra(t, False), im, seg(t, T_UP, T_UP + 0.7), 560), t, 1 + (lv - 1) * seg(t, T_UP, T_UP + 0.7))   # 飛び立った鳥を追ってカメラが上がる
     im, lv = tobi(t); return ita(im, t)
 if __name__ == '__main__': run(frame, T_END, 'sj17')

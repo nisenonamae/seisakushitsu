@@ -17,7 +17,7 @@ def hama(t, shu=True):
 def hokkyoku(t):
     im = hama(t); w = t - T_HOK; k = 0 if w < 0.9 else (3 if w < 1.7 else (1 if w < 2.6 else (2 if t < M['夏の北極'] + 0.7 else 0)))
     if t < T_TOBU: AJ.tatsu(im, 1040, 930, 0.92, k, sy=1 + 0.014 * math.sin(t * 4.4), rot=1.5 * math.sin(t * 9) if k == 3 else 0)
-    else: AJ.tatsu_tobu(im, t, T_TOBU, (1040, 930), 0.92)
+    else: AJ.tatsu_tobu(im, t, T_TOBU, (1040, 930), 0.92, v=6.5)
     return im
 def chizu(t):
     g1 = smooth(seg(t, T_MAP, T_NAN - 0.1)); g2 = smooth(seg(t, T_MAP2, T_ZEN - 0.2)); zen = smooth(seg(t, T_ZEN, T_ZEN + 0.8))

@@ -63,3 +63,19 @@ def pon(im, lay, rect, a):
     M = np.float32([[s, 0, cx * (1 - s)], [0, s, cy * (1 - s)]]); m = np.zeros(im.shape[:2], np.uint8); m[y0:y1, x0:x1] = 255
     wl = cv2.warpAffine(lay, M, (im.shape[1], im.shape[0]), flags=cv2.INTER_LINEAR); wm = cv2.warpAffine(m, M, (im.shape[1], im.shape[0]), flags=cv2.INTER_LINEAR)[..., None].astype(np.float32) / 255
     return (im * (1 - wm) + wl * wm).astype(np.uint8)
+
+def miage(a, b, k, ya, yb=720):
+    """カメラが上を向く → 空だけ → 下を向く（作り手・2026-12-25「画面が上下に引き伸ばされるのをやめて」「全部同じ形で作り直して」。tsuri の代わり）。
+    a＝地面の場面（ya 行が地平線）、b＝上がった先の場面（yb 行が水平線）。k 0→1。降りるときは miage(着く場面, 飛んでいる場面, 1 - k, ya)。絵は引きのばさない・2枚を透かして重ねない（重なるのは空だけの一瞬）"""
+    H, W = a.shape[:2]; k = min(max(k, 0.0), 1.0)
+    if k <= 0: return a
+    if k >= 1: return b
+    def sm(u): u = min(max(u, 0.0), 1.0); return u * u * (3 - 2 * u)
+    d1 = int((H - ya + 70) * min(k / 0.5, 1.0) ** 1.6); w = sm((k - 0.47) / 0.13)
+    if w < 1:
+        sky = np.median(a[0:8].reshape(-1, 3), axis=0).astype(np.float32)[None, None, :]; o1 = np.empty_like(a); n = min(d1, H); o1[:n] = np.clip(sky, 0, 255).astype(np.uint8)
+        if 0 < n < H: g_ = min(n, 90); o1[n - g_:n] = (a[0:1].astype(np.float32) * np.linspace(0, 1, g_, dtype=np.float32)[:, None, None] + sky * np.linspace(1, 0, g_, dtype=np.float32)[:, None, None]).astype(np.uint8)   # つぎ目をなじませる
+        if n < H: o1[n:] = a[:H - n]
+        if w <= 0: return o1
+    d2 = int((H - yb + 90) * (1 - sm((k - 0.55) / 0.45) ** 0.8)); o2 = cv2.warpAffine(b, np.float32([[1, 0, 0], [0, 1, d2]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    return o2 if w >= 1 else cv2.addWeighted(o1, 1 - w, o2, w, 0)

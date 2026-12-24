@@ -62,7 +62,7 @@ def kishi(t):                                                    # ①② 岸 �
     if t > T_TOBU + 0.5: naka_e(im, Pd, MADO, tsukue(max(t, T_IN - 0.01), False) if z > 3.0 else _HEYA)                                     # 小屋の窓の中に部屋が見えている
     for j, (x0, y0, dp) in sorted(enumerate(WAKA), key=lambda q: q[1][1]):
         if u >= 1: break
-        uj = min(max((u - 0.03 * (j % 4)) / 0.9, 0.0), 1.0); e = uj * uj * (3 - 2 * uj); x = x0 + (TORI_E[0] + 6 + 9 * (j % 3) - x0) * e; y = y0 + (TORI_E[1] + 5 * (j % 4) - y0) * e - 150 * math.sin(math.pi * min(uj * 1.6, 1.0)) * 0.5
+        uj = min(max((u - 0.03 * (j % 4)) / 0.9, 0.0), 1.0); e = 1 - (1 - uj) ** 2.4; x = x0 + (TORI_E[0] + 6 + 9 * (j % 3) - x0) * e; y = y0 + (TORI_E[1] + 5 * (j % 4) - y0) * e - 150 * math.sin(math.pi * min(uj * 1.6, 1.0)) * 0.5
         sc = (0.16 - 0.125 * e) * s / SB; X, Y = P(x, y); al = 1 - smooth(seg(uj, 0.8, 1.0))                                               # 遠ざかって小さくなり、ドームの手前で見えなくなる（ぶつかる所は見せない）
         if uj <= 0: put(im, WS, X, Y, sc * 1.25, anchor=F.FT[0], sy=1 - 0.08 * smooth(seg(t, T_TOBU - 0.35 + 0.04 * j, T_TOBU + 0.04 * j)))
         elif al > 0.04:
@@ -121,7 +121,7 @@ def zoom(im, z):
     return im if z <= 1.001 else cv2.warpAffine(im, np.float32([[z, 0, W / 2 * (1 - z)], [0, z, H / 2 * (1 - z)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 def frame(t):
     if t < 1.2: fr = sora(t)                                                                                     # 4-5 の夜の海の上。夜が明ける
-    elif t < 2.1: fr = TS.tsuri(kishi(t), sora(t), 1 - seg(t, 1.2, 2.1), 640)                                    # カメラが下を向くと、アラスカの岸（1987年）
+    elif t < 2.1: fr = TS.miage(kishi(t), sora(t), 1 - seg(t, 1.2, 2.1), 640)                                    # カメラが下を向くと、アラスカの岸（1987年）
     elif t < T_IN: fr = kishi(t)                                                                                 # 1枚の絵の中を、岸 → 岬 → 小屋の窓へ寄っていく
     elif t < T_OUT: fr = zoom(tsukue(t), 1 + (SIN - 1) * (1 - smooth(seg(t, T_IN, T_IN + 0.9))))                 # 窓が画面いっぱいになったら、そのまま部屋の中（少し引く）
     else: fr = zoom(umi(t), 1 + (SOUT - 1) * (1 - smooth(seg(t, T_OUT, T_OUT + 0.9))))                           # 机の窓が画面いっぱいになったら、そのまま外

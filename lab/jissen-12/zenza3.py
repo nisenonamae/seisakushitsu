@@ -21,7 +21,7 @@ def seg(t, a, b): return min(max((t - a) / (b - a), 0.0), 1.0)
 def smooth(u): return u * u * u * (u * (6 * u - 15) + 10)
 
 # 作り手・12月22日「シンプルに。今はごちゃごちゃ」→ 幻灯機を1色の影の形に・ほこりの点なし（heya2 が前の絵）
-ROOM, ROOM_A = keyG(load(AI + 'zenza_heya3.png')); IH, IW = ROOM.shape[:2]; FULL = W / IW
+ROOM, ROOM_A = keyG(load(AI + 'zenza_heya4.png')); IH, IW = ROOM.shape[:2]; FULL = W / IW
 SOTO = load(AI + 'zenza_soto.png')
 _bs = load(AI + 'tsubame_ushiro.png'); FL = cells(_bs, cols=4, rows=2); BC = (_bs.shape[1] / 4, _bs.shape[0] / 2)   # 後ろから見た羽ばたき8コマ
 CIR = (1366, 380, 233); LENS = (846, 540); WINC = (225, 311); PANE = (335, 166)
@@ -112,6 +112,16 @@ def flap_cell(t, ph=0.0):
     u = (t * 0.9 + ph) % 1.0
     if u > 0.72: return 2
     return int((t * 6.0 + ph) * 8) % 8
+# 姿勢のちがうツバメ（作り手・12月25日「ツバメそのものが変わらないのが問題」→ ChatGPT で、かたむいて旋回・翼をたたんですべる・ななめ後ろからの姿を足した）
+def _kiru_mg(fn, minA=9000):                                         # マゼンタの地を「マゼンタからの遠さ」で抜く（紫の翼が緑に化けないように。dan は紫に弱い）
+    t_ = cv2.imread(AI + fn); d_ = np.abs(t_.astype(np.int32) - np.array((255, 0, 255))).max(2); al = np.clip((d_ - 70) / 50.0, 0, 1).astype(np.float32); m = (al > 0.5).astype(np.uint8)
+    core = cv2.erode(m, np.ones((3, 3), np.uint8)); col = t_.copy()
+    for _ in range(4): dl_ = cv2.dilate(col * core[..., None], np.ones((3, 3), np.uint8)); c2 = cv2.dilate(core, np.ones((3, 3), np.uint8)); col = np.where((core == 0)[..., None] & (c2 > 0)[..., None], dl_, col); core = c2   # ふちの色を内側の色でうめる（マゼンタのにじみを消す）
+    n, l, st, c = cv2.connectedComponentsWithStats(cv2.dilate(m, np.ones((15, 15), np.uint8))); hh = t_.shape[0]
+    bx = sorted([tuple(int(v) for v in st[i][:4]) for i in range(1, n) if st[i][4] > minA], key=lambda r: (r[1] + r[3] / 2 > hh / 2, r[0]))
+    return [(col[y:y + h, x:x + w].copy(), cv2.GaussianBlur(al[y:y + h, x:x + w], (0, 0), 0.7)) for x, y, w, h in bx]
+_ss = _kiru_mg('tsubame_shisei.png')
+SHISEI = _ss                                                       # 切り出した順（上の段 → 下の段、左から）。はしで切れた物は使わない
 def bird(fr, Mo, so, x, y, sc, t, ph=0.0, alpha=1.0, rot=0.0):
     o, a, off = FL[flap_cell(t, ph)]
     put(fr, (o, a), Mo[0, 0] * x + Mo[0, 2], Mo[1, 1] * y + Mo[1, 2], sc * so, anchor=(BC[0] / 2 - off[0], BC[1] / 2 - off[1]), alpha=alpha, rot=rot)
@@ -131,7 +141,10 @@ def outside(t, vx, vy, Z):
     if g < 1:
         bob = -16 * math.sin(t * 6.0 * 2 * math.pi) * (0.3 + 0.7 * d)     # 打ちおろしで体が少し浮く
         kk = math.sin(t * 2.1) + 0.5 * math.sin(t * 3.4 + 1.3); x = VP[0] + (800 - VP[0]) * d + (26 * math.sin(t * 1.3) + 120 * kk) * d; y = VP[1] - 10 + (455 - VP[1] + 10) * d + bob + (18 * math.sin(t * 0.9 + 1) - 40 * abs(kk)) * d
-        bird(fr, Mo, so, x, y, 1.55 * d + 0.02, t, alpha=min((1 - g) * 8, 1), rot=-16 * (2.1 * math.cos(t * 2.1) + 1.7 * math.cos(t * 3.4 + 1.3)) / 2.6)        # 曲がる向きへ体をかたむける
+        kd = 2.1 * math.cos(t * 2.1) + 1.7 * math.cos(t * 3.4 + 1.3); sc_ = 1.55 * d + 0.02; al_ = min((1 - g) * 8, 1)     # kd＝横へ動く速さ（−が左）
+        i = 0 if kd < -2.1 else (1 if kd > 2.1 else (2 if flap_cell(t) == 2 and abs(kd) < 1.2 else ([4, 6, 5, 6][int(t * 6.0 * 4) % 4] if -2.1 <= kd < -0.9 else -1)))
+        if i < 0: bird(fr, Mo, so, x, y, sc_, t, alpha=al_, rot=-5 * kd)                                                  # まっすぐ：後ろから見た羽ばたき（少しだけかたむく）
+        else: put(fr, SHISEI[i], Mo[0, 0] * x + Mo[0, 2], Mo[1, 1] * y + Mo[1, 2], sc_ * so * (0.8 if i < 2 else 0.95), alpha=al_, rot=(-4 * (kd + 2.1) if i == 0 else (-4 * (kd - 2.1) if i == 1 else -3 * kd)))   # 旋回（体をかたむける）・すべる・ななめ後ろ
     return fr
 def frame(t):
     vx, vy, Z = view(t); Mr = np.array([[Z, 0, -vx * Z], [0, Z, -vy * Z]], np.float32)

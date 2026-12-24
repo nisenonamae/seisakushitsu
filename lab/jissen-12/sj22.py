@@ -27,8 +27,8 @@ def chikyu(im, t):
     return im
 def frame(t):
     if t < T_AGE: return hama(t)
-    if t < T_AGE + 1.0: return TS.tsuri(hama(t), sora(t), seg(t, T_AGE, T_AGE + 1.0), 380)
+    if t < T_AGE + 1.0: return TS.miage(hama(t), sora(t), seg(t, T_AGE, T_AGE + 1.0), 380)
     if t < T_SAGE: return chikyu(sora(t), t)
-    if t < T_SAGE + 1.2: return chikyu(TS.tsuri(hama(t), sora(t), 1 - seg(t, T_SAGE, T_SAGE + 1.2), 380), t)
+    if t < T_SAGE + 1.2: return chikyu(TS.miage(hama(t), sora(t), 1 - seg(t, T_SAGE, T_SAGE + 1.2), 380), t)
     return hama(t)
 if __name__ == '__main__': run(frame, T_END, 'sj22')

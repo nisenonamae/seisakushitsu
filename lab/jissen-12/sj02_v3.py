@@ -117,21 +117,28 @@ def kid(fr, t, vwx, vwy, Zw):
         up = smooth(seg(t, M2['南の国に'] + 0.2, M2['南の国に'] + 0.85))                  # 腕を上げて指さす（1→6コマめ）
         dn = smooth(seg(t, M2['答える'] + 0.5, M2['答える'] + 1.1))                      # 腕を下ろす
         seq(STAND, 5 * up * (1 - dn), n=6)
+_rs = np.random.RandomState(12); YUKI = [(_rs.uniform(0, 1), _rs.uniform(0, 1), _rs.uniform(-1.6, 3.2), _rs.uniform(0, 6.28), _rs.uniform(0.75, 1.3)) for _ in range(1500)]   # 横・縦・奥行き（0＝巣の所。＋はカメラ側）・ゆれ・大きさ
 def snow_w(dst, TT, vx, vy, Z):
-    """外の雪（作り手・12月25日「カメラが引いたとき、降ってた雪はカメラと一緒に動いたからおかしい」）：雪を画面にはりつけず、場所に置く。
-    カメラが引くと、雪のつぶは小さくなって集まり、まわりから新しい雪が画面に入ってくる。手前の雪ほど大きく変わり、遠い雪は少しだけ（奥行き）"""
-    vx0, vy0, Z0 = view_out(0.0); u = TT - V.T_W0; lay = np.zeros((H, W), np.float32); cwx, cwy = vx + W / 2 / Z, vy + H / 2 / Z; c0x, c0y = vx0 + W / 2 / Z0, vy0 + H / 2 / Z0; TW, TH = float(W), float(H + 40)
-    for x0, y0, d, ph in V.SNOW:
-        r, v, a = (1.6, 45, 10) if d == 0 else (3.2, 90, 18) if d == 1 else (7.0, 180, 30); p = (0.35, 0.7, 1.0)[d]; q = (Z / Z0) ** p; br = (0.55, 0.8, 0.95)[d]
-        y = (y0 * TH + v * (u + 6)) % TH - 20; x = (x0 * W + a * math.sin(u * 1.1 + ph) + 15 * u) % W
-        sx = (cwx - c0x) * Z0 * p; sy = (cwy - c0y) * Z0 * p                       # カメラが横・縦へ動いたぶん（遠い雪ほど少なく動く）
-        bx = W / 2 + (x - W / 2 - sx) * q; by = H / 2 + (y - H / 2 - sy) * q; tw, th = TW * q, TH * q; rr = max(r * q, 0.8)
-        i0 = int(math.floor((0 - bx) / tw)); j0 = int(math.floor((0 - by) / th))
-        for i in range(i0, i0 + int(W / tw) + 2):
-            for j in range(j0, j0 + int(H / th) + 2):
-                X, Y = bx + i * tw, by + j * th
-                if -10 < X < W + 10 and -10 < Y < H + 10: cv2.circle(lay, (int(X), int(Y)), int(round(rr)), br if rr >= 1 else br * rr, -1, cv2.LINE_AA)
-    lay = cv2.GaussianBlur(lay, (0, 0), 1.2)
+    """外の雪（作り手・12月25日「カメラと一緒に動く」「現実と同じような大きさの規模感で、引いたときにもまんべんなく」）
+    雪を、奥行きのある場所にばらまく。カメラは後ろへ下がる（Z が小さくなる＝遠ざかる）。カメラより手前に来た雪だけが見え、近い雪ほど大きく・速く動く。
+    大きさ：引いた絵の子ども（身長 約450px＝1.2m）に合わせて、子どもの所で直径 約3px（＝8ミリのぼたん雪）。巣に寄った絵では巣の所で直径 約10px、レンズのすぐ前の雪はもっと大きくぼやける。
+    落ちる速さは、見やすいように本物よりゆっくり（要確認：本物は1秒に1mほど）"""
+    vx0, vy0, Z0 = view_out(0.0); u = TT - V.T_W0; D = Z0 / Z; lay = np.zeros((H, W), np.float32); L = 2600.0
+    ccx = (vx + W / 2 / Z - vx0 - W / 2 / Z0) * Z0; ccy = (vy + H / 2 / Z - vy0 - H / 2 / Z0) * Z0      # カメラのまん中が動いたぶん（巣の所の px）
+    for x0, y0, z, ph, sz in YUKI:
+        dz = D - z
+        if dz < 0.07: continue                                                      # カメラより後ろ・レンズに近すぎる雪は見えない
+        m = 1.0 / dz; r = 5.0 * sz * m
+        if r < 0.45: continue
+        wx = x0 * L + 26 * math.sin(u * 1.1 + ph) + 30 * u; wy = y0 * L + 330 * u * (0.8 + 0.4 * sz)
+        bx = W / 2 + ((wx - ccx) % L - L / 2) * m; by = H / 2 + ((wy - ccy) % L - L / 2) * m; per = L * m; br = min(0.95, 0.5 + 0.5 * min(r / 3.0, 1)) * (1.0 if r < 9 else 9.0 / r)
+        i0 = int(math.floor((-12 - bx) / per)); j0 = int(math.floor((-12 - by) / per)); ni = int((W + 24) / per) + 2; nj = int((H + 24) / per) + 2
+        if ni * nj > 60: continue
+        for i in range(i0, i0 + ni):
+            for j in range(j0, j0 + nj):
+                X, Y = bx + i * per, by + j * per
+                if -12 < X < W + 12 and -12 < Y < H + 12: cv2.circle(lay, (int(X), int(Y)), max(int(round(min(r, 22))), 1), br if r >= 1 else br * r, -1, cv2.LINE_AA)
+    lay = cv2.GaussianBlur(lay, (0, 0), 1.3)
     dst[:] = (dst * (1 - lay[..., None]) + np.array((252, 248, 246)) * lay[..., None]).astype(np.uint8)
 def outside(t):
     vx, vy, Z = view_out(t); TT = T0 + t; Zw = Z / WS; vwx, vwy = WO[0] + WS * vx, WO[1] + WS * vy

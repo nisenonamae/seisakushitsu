@@ -98,22 +98,22 @@ def minami(t, tori=True):
     return im, P, s
 def frame(t):
     if t < 1.1: return S18.ato(t)                                                                               # 4-6 の空がそのまま続く。空の色が夕方へ移る（作り手・12月24日「急な場面移転」→ 色を合わせてからカメラを下ろす）
-    if t < 2.0: return TS.tsuri(hayashi(t)[0], S18.ato(t), 1 - seg(t, 1.1, 2.0), 640)                                    # 4-6 の空からカメラが下りると、同じ岸の奥の低い林
+    if t < 2.0: return TS.miage(hayashi(t)[0], S18.ato(t), 1 - seg(t, 1.1, 2.0), 640)                                    # 4-6 の空からカメラが下りると、同じ岸の奥の低い林
     if t < T_T1: return hayashi(t)[0]
     if t < T_T1 + 0.45 + TS_:                                                                                    # 飛び立つ → カメラが一緒に上がる → 夜の森の上
         im, P, s = hayashi(t, False); p0 = P(BX1, eda1(BX1) - 20); k = seg(t, T_T1 + 0.45, T_T1 + 0.45 + TS_)
-        fr = TS.tsuri(im, mori(t, False), k, 700) if k > 0 else im; c = tuple(1 + (v - 1) * k for v in YORU); return wataru(fr, t, T_T1, p0, FLY[:2], SC1 * s, FLY[2], iro=c)
+        fr = TS.miage(im, mori(t, False), k, 700) if k > 0 else im; c = tuple(1 + (v - 1) * k for v in YORU); return wataru(fr, t, T_T1, p0, FLY[:2], SC1 * s, FLY[2], iro=c)
     if t < T_O1: return mori(t)
     if t < T_O1 + TS_ + 0.3:                                                                                    # 下りる → 東海岸のやぶ（朝）
-        im, P, s = yabu(t, False); p1 = P(BX2, eda2(BX2) - 22); k = seg(t, T_O1, T_O1 + TS_); fr = TS.tsuri(im, mori(t, False), 1 - k, 600); c = tuple(v + (1 - v) * k for v in YORU)
+        im, P, s = yabu(t, False); p1 = P(BX2, eda2(BX2) - 22); k = seg(t, T_O1, T_O1 + TS_); fr = TS.miage(im, mori(t, False), 1 - k, 600); c = tuple(v + (1 - v) * k for v in YORU)
         u = seg(t, T_O1, T_O1 + TS_ + 0.3); e = smooth(u); tobu(fr, FLY[0] + (p1[0] - FLY[0]) * e, FLY[1] + (p1[1] - FLY[1]) * u * u, FLY[2] + (SC2 * s - FLY[2]) * e, t, iro=c, rot=8 * math.sin(math.pi * u)); return fr
     if t < T_T2: return yabu(t)[0]
     if t < T_T2 + 0.45 + TS_:                                                                                    # 飛び立つ → 海の上
         im, P, s = yabu(t, False); p0 = P(BX2, eda2(BX2) - 22); k = seg(t, T_T2 + 0.45, T_T2 + 0.45 + TS_); um, l = umi(t, False)
-        fr = TS.tsuri(im, um, k, 640) if k > 0 else im; return wataru(fr, t, T_T2, p0, FLY[:2], SC2 * s, FLY[2], iro=tuple(1 + (l - 1) * k for _ in range(3)))
+        fr = TS.miage(im, um, k, 640) if k > 0 else im; return wataru(fr, t, T_T2, p0, FLY[:2], SC2 * s, FLY[2], iro=tuple(1 + (l - 1) * k for _ in range(3)))
     if t < T_O2: return umi(t)[0]
     if t < T_O2 + TS_ + 0.3:                                                                                    # 下りる → 南アメリカの岸（朝）
-        im, P, s = minami(t, False); p1 = P(BX3, eda3(BX3) - 20); k = seg(t, T_O2, T_O2 + TS_); um, l = umi(t, False); fr = TS.tsuri(im, um, 1 - k, 620)
+        im, P, s = minami(t, False); p1 = P(BX3, eda3(BX3) - 20); k = seg(t, T_O2, T_O2 + TS_); um, l = umi(t, False); fr = TS.miage(im, um, 1 - k, 620)
         u = seg(t, T_O2, T_O2 + TS_ + 0.3); e = smooth(u); c = l + (1 - l) * k; tobu(fr, FLY[0] + (p1[0] - FLY[0]) * e, FLY[1] + (p1[1] - FLY[1]) * u * u, FLY[2] + (SC3 * s - FLY[2]) * e, t, iro=(c, c, c), rot=8 * math.sin(math.pi * u)); return fr
     return minami(t)[0]
 if __name__ == '__main__': run(frame, T_END, 'sj19')
