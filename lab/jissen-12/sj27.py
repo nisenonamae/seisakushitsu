@@ -65,15 +65,19 @@ def nest_kou(im, t, P, z, mul=None, t0=0.0, yasumu=False):                # 巣�
     else: c = (u - 1.55) % 3.4; k = 1 if c < 0.13 else 2 if c < 1.0 else 3 if c < 1.8 else 1 if c < 1.95 else 0; rot = 2 * math.sin(u * 9) if k == 2 else 0
     shigusa8(im, *P(*NEST), SK * z, k, 1, mul, sy=1 + 0.009 * math.sin(t * 4), rot=rot)
 MAI = [(0.0, 430, 150, 0.62, 1), (0.5, 250, 110, 0.44, -1), (1.1, 330, 190, 0.52, 1), (1.7, 160, 90, 0.34, -1), (2.3, 380, 130, 0.40, 1), (0.8, 210, 160, 0.36, 1)]
+def yokeru(x, y, s):                                                    # コウノトリと巣をよけて、上を回りこむ（12月24日のメモ「コウノトリとアマツバメがかぶる」）。体の下のはしが、コウノトリの頭より上に来るように
+    w = math.exp(-((x - NEST[0]) / 420.0) ** 2); lim = 395 - 150 * s; return y - max(0.0, y - lim) * min(1.0, 1.35 * w)
 def mau(im, t, t0, n=6):                                                # 屋根のまわりを鳴き交わしながら群れで飛び回る（速い）。右から左へ、折り返しては戻る
     for i, (ph, y, am, s, mk) in enumerate(MAI[:n]):
         per = 1.9 + 0.23 * i; q = ((t - t0) / per + ph * 0.7) % 2.0
         if t - t0 < ph * 0.6: continue
         m = 1 if q < 1 else -1; u = q % 1.0; x = lerp(2250, -330, u) if m > 0 else lerp(-330, 2250, u); yy = y + am * math.sin(u * math.pi * (1.3 + 0.3 * i) + i) * 0.7; dy = am * math.cos(u * math.pi * (1.3 + 0.3 * i) + i) * math.pi * 1.3 / 2580 * 0.7
+        yy = yokeru(x + 60 * m, yy, s * 1.15)
+        if t > T_KAMA + 1.5: hx, hy, _ = shu(t); w = math.exp(-((x - hx - 60) / 330.0) ** 2) * smooth(seg(t, T_KAMA + 1.5, T_KAMA + 1.8)); yy = lerp(yy, 490 + 24 * i, w * smooth(seg(x, 860, 1040)) if x < 1040 else w)      # 主役の1羽のまわりでは、下をくぐる
         b = math.sin(math.pi * seg((u + 0.13 * i) % 0.7, 0.34, 0.66)); ama(im, t, x, yy, s * 1.15, b if b > 0.02 else None, rot=-math.degrees(math.atan(dy)) * (1 if m > 0 else 1) * 1.0, muki=m, ph=ph)
 def yane(t, cx=960, cy=540, z=1.0): return cam(YANE, cx, cy, z)
 def shu(t):                                                             # 主役のアマツバメ（画面の座標・大きさ）：右奥からかすめて来て、画面のまん中に落ち着く
-    u = seg(t, T_KAMA + 1.55, T_NORI + 0.45); e = 1 - (1 - u) ** 2.2; return lerp(2500, 720, e) + 16 * math.sin(t * 0.9), lerp(90, 430, e) + 14 * math.sin(t * 1.3), lerp(0.7, 1.18, smooth(u))
+    u = seg(t, T_KAMA + 1.55, T_NORI + 0.45); e = 1 - (1 - u) ** 2.2; v = smooth(seg(t, T_NORI + 0.75, T_NORI + 2.1)); return lerp(2500, lerp(1110, 720, v), e) + 16 * math.sin(t * 0.9), lerp(90, lerp(285, 430, v), e) + 14 * math.sin(t * 1.3), lerp(0.7, 1.18, smooth(u))
 def mura(t):
     k = seg(t, T_NORI + 0.3, T_NORI + 1.5); im, P, z = yane(t)
     d = seg(t, T_YANE, T_YANE + 0.9)
