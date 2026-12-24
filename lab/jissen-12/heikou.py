@@ -95,6 +95,10 @@ def yomu():
     if not os.path.exists(p): print('メモはまだありません'); return
     d = json.load(open(p)); v = json.load(open(ND + 'kakunin/tooshi.json'))['ver']; b = bangou(tooshi.SEG, tooshi.KUGIRI)
     print('このログ', me, '／メモの版', d['ver'], '／今の通し', v, '／', d['updatedAt'])
+    sp = ND + 'kakunin/shiagari.json'; sh = json.load(open(sp)).get('bamen', {}) if os.path.exists(sp) else {}; inv_ = {v_: k_ for k_, v_ in b.items()}
+    for lv, na in ((3, '完璧'), (2, '今のところ完成'), (1, 'ほぼ完成')):
+        ls = [inv_.get(st_, st_) for st_, x in sh.items() if x == lv]
+        if ls: print('仕上がり「%s」：' % na, '・'.join(sorted(ls)), '（頼まれた所のほかは、さわらない）' if lv >= 2 else '')
     for n in d['notes']:
         st = b.get(n['tag'].split('（')[0], '?'); o = nushi(st) if st != '?' else '?'; print('★' if o == me else '　', '[%s %s]' % (o, st), n['tag'], n['m'])
         for f in n.get('files', []): print('      📎 参考（%s）：%s' % (f.get('kind'), ND + 'kakunin/' + f['p']))      # 画像は Read で見る。動画は ffmpeg でコマを抜いて見る
