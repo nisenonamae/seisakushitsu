@@ -3,8 +3,9 @@
 #   絵は sj14 の「たとえ」の地球と同じ作り（S8.CE_ の地図を球に貼る。ふちが暗く左上が明るい）。出し入れは tsunagi.pon で（横からすべらせない）
 import math, numpy as np, cv2
 import sj08 as S8
+_AC = {}
 def make(lo0d, la0d, R):
-    PDg = 6.0; A_ = S8.CE_.make(-180.0, 180.0, -84.0, 84.0, PDg); n = 2 * R + 4; yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); X = (xx - R - 2) / R; Y = -(yy - R - 2) / R; r2 = X * X + Y * Y; ins = r2 <= 1.0
+    PDg = 6.0; A_ = _AC['a'] if 'a' in _AC else _AC.setdefault('a', S8.CE_.make(-180.0, 180.0, -84.0, 84.0, PDg)); n = 2 * R + 4; yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); X = (xx - R - 2) / R; Y = -(yy - R - 2) / R; r2 = X * X + Y * Y; ins = r2 <= 1.0
     Z = np.sqrt(np.clip(1 - r2, 0, 1)); la0, lo0 = math.radians(la0d), math.radians(lo0d)
     lat = np.arcsin(np.clip(Y * math.cos(la0) + Z * math.sin(la0), -1, 1)); lon = lo0 + np.arctan2(X, Z * math.cos(la0) - Y * math.sin(la0)); lon = (np.degrees(lon) + 180) % 360 - 180; lat = np.degrees(lat)
     mx = ((lon + 180) * PDg * S8.KX).astype(np.float32); my = ((84 - np.clip(lat, -83.9, 83.9)) * PDg).astype(np.float32); g = cv2.remap(A_, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
@@ -25,3 +26,16 @@ def oku(im, G, cx, cy, pts, g, iro=(80, 92, 226), w=6):
 def hi(im, cx, cy, haba, n, u, on=(120, 214, 255), off=(120, 108, 116)):
     for i in range(n): cv2.circle(im, (int(cx - haba / 2 + haba * i / (n - 1)), int(cy)), 9, on if i < u * n else off, -1, cv2.LINE_AA)
     return im
+
+def michi(im, G, cx, cy, pts, g, lo0d, la0d, iro=(80, 92, 226), w=6, N=90):
+    """地球の上の道すじ（裏側に回った所は描かない）。地球が回っても使える"""
+    if g <= 0 or len(pts) < 2: return
+    R = G['R']; u = np.linspace(0, 1, len(pts)); lo = np.unwrap(np.radians([p[0] for p in pts])); la = [p[1] for p in pts]; k = max(int(g * N), 1); la0, lo0 = math.radians(la0d), math.radians(lo0d); seg_ = []; last = None
+    for i in range(k + 1):
+        a = np.interp(i / N, u, lo) - lo0; b = math.radians(np.interp(i / N, u, la)); x = math.cos(b) * math.sin(a); y = math.cos(la0) * math.sin(b) - math.sin(la0) * math.cos(b) * math.cos(a); z = math.sin(la0) * math.sin(b) + math.cos(la0) * math.cos(b) * math.cos(a)
+        if z > 0.03: seg_.append((int(cx + x * R), int(cy - y * R))); last = seg_[-1] if i == k else None
+        else:
+            if len(seg_) > 1: cv2.polylines(im, [np.array(seg_, np.int32)], False, (255, 255, 255), w + 5, cv2.LINE_AA); cv2.polylines(im, [np.array(seg_, np.int32)], False, iro, w, cv2.LINE_AA)
+            seg_ = []
+    if len(seg_) > 1: cv2.polylines(im, [np.array(seg_, np.int32)], False, (255, 255, 255), w + 5, cv2.LINE_AA); cv2.polylines(im, [np.array(seg_, np.int32)], False, iro, w, cv2.LINE_AA)
+    if last: cv2.circle(im, last, w + 4, (255, 255, 255), -1, cv2.LINE_AA); cv2.circle(im, last, w, iro, -1, cv2.LINE_AA)

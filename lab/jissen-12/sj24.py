@@ -1,32 +1,71 @@
-# sj24「ハシグロヒタキ」（4-12。渡り3）
-# ハシグロヒタキ。25グラム → 北極の岩場（ツンドラの絵）で虫を追う小鳥／カナダの北極からアフリカへ…3500キロの海 → 地図：カナダ北極 → グリーンランドの南 → イギリス → ヨーロッパ → 地中海 → サハラ → 西アフリカ（26日ぶん昼夜）
-# 同じ種はアラスカにも…反対まわり → 地図を引いて、アラスカ → シベリア → アジア → 東アフリカの線／記録計 → 2本の線が光る／草原の向こうを白い鳥が → 西アフリカの草原。小鳥が岩に降り、奥をコウノトリが歩く
-# 要確認：道すじはおおよそ。世界地図は 3-2 と同じ物
+# sj24「ハシグロヒタキ」（4-12）— 12月24日に作り直し
+#   ① 4-11 と同じ北極の岩場の絵。岩の上の小鳥：ちょこちょこ走っては止まり、体を起こして、おじぎのように体をふる（作り手「歩き方がおかしい」→ 調べた：地面や岩の上を走っては止まる鳥。立つときは体を起こし、体と尾を上下にふる）
+#   ② 飛び立つのをカメラが追って空へ → 海の上を飛ぶ。大きめの地球に、カナダからの道（赤）と日数の点26個 → 地球が回って、アラスカからの道（黄）→ 2本がアフリカで出会う
+#   ③ 下りると西アフリカの乾いた草原（4-13 と同じ絵・同じ場所）。岩にとまる。背中に小さな記録計 → カメラが引くと、奥を白い鳥が歩いている（4-13 の頭にぴったり続く）
+#   前の版は 4-4 のツンドラの絵を使いまわしていた → やめた。画面に数字は出さない。要確認：道すじはおおよそ。記録計の形と大きさは絵としての形
 from dougu import *
-import sj11 as S11
+import sj14 as E, tsunagi as TS, chikyu as CK, hama as HA, ryo_b as RB
 M, T_END = narr('sj24')
-HT, KOU = Tori('sj24_hitaki.png'), Tori('sj25_kou.png'); TD, SOU = bg('sj16_tundra.png'), bg('sj24_sougen.png')
-C = Chizu(-180.0, 180.0, -40.0, 80.0, 16.0)
-R1 = C.michi([(-80, 70), (-55, 62), (-30, 58), (-5, 54), (0, 45), (-3, 36), (-5, 22), (-10, 14)]); R2 = list(C.michi([(-150, 65), (-178, 66)], n=59)) + list(C.michi([(178, 66), (140, 60), (100, 50), (65, 38), (45, 20), (38, 5)], n=260))
-T_MAP, T_BETSU, T_SOU = M['カナダの'] - 0.2, M['同じ種'] - 0.2, M['草原の向こう'] - 0.3
-def iwaba(t):
-    im = TD.copy(); u = t
-    x = 1250 - 90 * u + 26 * math.sin(u * 5); HT.tatsu(im, x, 930 - 10 * abs(math.sin(u * 9)), 0.85, 3 if int(u * 2.2) % 3 == 0 else 1 + int(u * 7) % 2); return im
-def chizu(t):
-    g = smooth(seg(t, T_MAP + 0.4, M['西アフリカ'] + 0.6)); far = smooth(seg(t, T_BETSU, T_BETSU + 1.0)); cx, cy = ou(R1, g, C.XY(20, 30), 1 - far); z = 1.15 - 0.62 * far
-    im, P = C.view(cx, cy, z, night=chuuya(g, 6) * 0.9 if 0 < g < 1 else 0); g2 = smooth(seg(t, M['そちらは'], M['東アフリカ'] + 0.6))
-    if g2 > 0:
-        i = int(g2 * (len(R2) - 1)); a, b = R2[:60], R2[60:]
-        if i > 2: SH.sen(im, [P(p) for p in a[:min(i, 59) + 1:3]], w=7)
-        if i > 62: SH.sen(im, [P(p) for p in b[:i - 59:3]], w=7)
-        x, y = P(R2[i]); SH.ten(im, x, y, 11)
-    sen(im, P, R1, g, w=9 if far < 0.5 else 7)
-    if M['記録計'] - 0.3 < t < T_SOU: k = 0.5 + 0.5 * math.sin((t - M['記録計']) * 7); lay = im.copy(); SH.sen(lay, [P(p) for p in R1[::3]], w=13); im = cv2.addWeighted(im, 1 - 0.4 * k, lay, 0.4 * k, 0)
-    return im
+HK = cv2.imread(AI + 'sj23_hokkyoku.png')[:, :-10]; HT = RB.tori('sj24_hitaki.png'); SOU = RB.art('sj24_sougen.png')
+T_TOBU, T_ORI, T_K = M['カナダの'] - 0.4, M['この道'] - 0.5, M['草原の向こう'] - 0.3; IY = 664.0
+# 岩の上のしぐさ：(始まり, 長さ, 種類, x0, x1)。走る＝1秒に体10こぶんほど。止まる＝体を起こして2回おじぎ
+_r = np.random.RandomState(4); EV = []; _t = -6.0; _x = 1300.0
+while _t < T_TOBU:
+    k = _r.choice(['hashiru', 'tomaru', 'tomaru', 'tsutsuku']) if EV and EV[-1][2] != 'hashiru' else 'tomaru'
+    if not EV: k = 'tomaru'
+    if k == 'hashiru': x1 = min(max(_x + _r.choice([-1, 1]) * _r.uniform(70, 170), 1120), 1540); d = abs(x1 - _x) / 330.0 + 0.05; EV.append((_t, d, k, _x, x1)); _x = x1
+    else: d = _r.uniform(0.7, 1.5) if k == 'tomaru' else 0.28; EV.append((_t, d, k, _x, _x))
+    _t += d
+def iwa_tori(im, P, s, u, tobu=True):
+    sc = 0.36 * s / HA.SB; muki = 1; cur = EV[0]
+    for e in EV:
+        if e[0] <= u: 
+            cur = e
+            if e[2] == 'hashiru': muki = 1 if e[4] < e[3] else -1
+        else: break
+    t0, d, k, x0, x1 = cur; v = min((u - t0) / d, 1.0)
+    if tobu and u > T_TOBU:                                         # 身をかがめて、はじけるように飛び立つ
+        q = u - T_TOBU; X, Y = P(x1 - 700 * q - 2600 * q * q, IY - 90 - 500 * q - 900 * q * q)
+        if q < 0.12: X, Y = P(x1, IY); HT.tatsu(im, X, Y, sc, 0, 1, sy=1 - 0.13 * q / 0.12, rot=7 * q / 0.12)
+        else: HT.tobu(im, X, Y, sc, u, hz=11, rot=22)
+        return
+    X, Y = P(x0 + (x1 - x0) * v, IY)
+    if k == 'hashiru': HT.tatsu(im, X, Y - 3 * sc * abs(math.sin(u * 44)), sc, 1 + int(u * 15) % 2, muki, sy=0.95, rot=-4 * muki)
+    elif k == 'tsutsuku': HT.tatsu(im, X, Y, sc, 3, muki)
+    else: b = math.exp(-((v * d - 0.22) / 0.07) ** 2) + math.exp(-((v * d - 0.5) / 0.07) ** 2); HT.tatsu(im, X, Y, sc, 0, muki, sy=1 + 0.012 * math.sin(u * 5), rot=10 * b * muki)
+CAMH = (1240.0, 640.0, 1.9)
+def hokkyoku(t): im, P, s = HA.view(*CAMH, HK); iwa_tori(im, P, s, t); return im
+G1 = [(-72, 68), (-52, 62), (-30, 58), (-6, 54), (0, 46), (2, 38), (0, 26), (-8, 15)]; G2 = [(-150, 65), (-178, 66), (150, 62), (110, 58), (75, 48), (50, 30), (40, 8)]; GC = (1450, 470); GR = 270
+def sora(t):
+    im, lv, col = E.umi(t, float(np.interp(t, [0, T_ORI - 6, T_ORI], [0.04, 0.10, 0.20]))); HT.tobu(im, 620 + 14 * math.sin(t * 0.8), 520 + 12 * math.sin(t * 1.1), 0.72, t, hz=11); return im
+def chikyu(im, t):
+    a = smooth(seg(t, T_TOBU + 1.5, T_TOBU + 1.9)) * (1 - smooth(seg(t, T_ORI - 0.1, T_ORI + 0.25)))
+    if a <= 0.02: return im
+    lo0 = float(np.interp(t, [0, M['同じ種'], M['シベリア'] + 1.0, M['同じ鳥が'], M['同じ鳥が'] + 1.6], [-25, -25, 75, 75, 22])); la0 = float(np.interp(t, [0, M['同じ種'], M['シベリア'] + 1.0, M['同じ鳥が'], M['同じ鳥が'] + 1.6], [42, 42, 46, 46, 22]))
+    G = CK.make(lo0, la0, GR); lay = im.copy(); CK.oku(lay, G, GC[0], GC[1], [], 0)
+    g1 = float(np.interp(t, [M['あいだ'], M['イギリス'], M['ヨーロッパを'], M['地中海'], M['サハラ'], M['西アフリカ']], [0, 0.45, 0.58, 0.7, 0.83, 1.0])); g2 = smooth(seg(t, M['そちらは'], M['東アフリカ'] + 0.8))
+    CK.michi(lay, G, GC[0], GC[1], G1, g1, lo0, la0, w=8); CK.michi(lay, G, GC[0], GC[1], G2, g2, lo0, la0, iro=(60, 196, 252), w=8)
+    hi = smooth(seg(t, M['あいだ'] - 0.3, M['あいだ'])) * (1 - smooth(seg(t, M['同じ種'] - 0.4, M['同じ種'])))
+    if hi > 0.5: CK.hi(lay, GC[0], GC[1] + GR + 44, 560, 26, (g1 * 26 + 0.5) / 26)                                     # 26日ぶんの点
+    return TS.pon(im, lay, (GC[0] - GR - 14, GC[1] - GR - 14, GC[0] + GR + 14, GC[1] + GR + 70), a)
+CAMS = [(T_ORI, (960.0, 540.0, 1.0)), (T_ORI + 1.3, (960.0, 540.0, 1.0)), (M['記録計'] + 0.2, (900.0, 800.0, 2.7)), (T_K + 0.2, (900.0, 800.0, 2.7)), (T_K + 2.0, (960.0, 540.0, 1.0)), (T_END, (960.0, 540.0, 1.0))]
+def key(t, ks):
+    for (t0, a), (t1, b) in zip(ks, ks[1:]):
+        if t <= t1: u = smooth(seg(t, t0, t1)); return tuple(p + (q - p) * u for p, q in zip(a, b))
+    return ks[-1][1]
 def sougen(t):
-    im = SOU.copy(); u = t - T_SOU; KOU.aruku(im, 1500 - 40 * u, 760, 0.42, t, muki=1)
-    HT.oriru(im, t, T_SOU + 0.2, T_SOU + 1.5, (-100, 300), (900, 905), 0.75, muki=-1); return im
+    cx, cy, z = key(t, CAMS); im, P, z = RB.cam(SOU, cx, cy, z)
+    if t >= T_K - 0.5: RB.aruku(im, *P(1500 - 40 * (t - T_K), 760.0), 0.42 * z, 40 * (t - T_END) + 4000.0)              # 奥を歩く白い鳥（4-13 の頭と同じ場所・同じ速さ）
+    X, Y = P(900, 905); sc = 0.75 * z; v = (t - T_ORI - 0.3) / 1.1
+    if v < 0: return im
+    if v < 1: e = 1 - (1 - v) ** 2; HT.tobu(im, X + (1 - e) * 700 * z - 30 * sc, Y - (1 - e) ** 1.5 * 520 * z - 250 * sc * (1 - v), sc, t, hz=11, rot=-8 * (1 - v)); return im
+    b = math.exp(-((t - T_ORI - 1.9) / 0.07) ** 2) + math.exp(-((t - T_ORI - 2.2) / 0.07) ** 2); HT.tatsu(im, X, Y, sc, 0, -1, sy=1 + 0.012 * math.sin((t - T_END) * 5), rot=-9 * b)
+    kx, ky = X - 52 * sc, Y - 196 * sc; cv2.line(im, (int(kx), int(ky)), (int(kx - 34 * sc), int(ky - 30 * sc)), (40, 40, 44), max(int(2.2 * sc), 1), cv2.LINE_AA)   # 背中の記録計（小さな箱と細い線）
+    cv2.ellipse(im, (int(kx), int(ky)), (max(int(17 * sc), 2), max(int(10 * sc), 1)), 28, 0, 360, (46, 44, 50), -1, cv2.LINE_AA); cv2.ellipse(im, (int(kx), int(ky)), (max(int(13 * sc), 1), max(int(6.5 * sc), 1)), 28, 0, 360, (206, 208, 214), -1, cv2.LINE_AA); return im
 def frame(t):
-    if t < T_MAP + 0.35: return toke(iwaba(t), chizu(t), smooth(seg(t, T_MAP, T_MAP + 0.35)))
-    return toke(chizu(t), sougen(t), smooth(seg(t, T_SOU, T_SOU + 0.4)))
+    if t < T_TOBU + 0.3: return hokkyoku(t)
+    if t < T_TOBU + 1.3: return TS.tsuri(hokkyoku(t), sora(t), seg(t, T_TOBU + 0.3, T_TOBU + 1.3), 190)
+    if t < T_ORI: return chikyu(sora(t), t)
+    if t < T_ORI + 1.2: return chikyu(TS.tsuri(sougen(t), sora(t), 1 - seg(t, T_ORI, T_ORI + 1.2), 660), t)
+    return sougen(t)
 if __name__ == '__main__': run(frame, T_END, 'sj24')

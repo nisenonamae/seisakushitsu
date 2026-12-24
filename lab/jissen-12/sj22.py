@@ -1,28 +1,34 @@
-# sj22「浜がこわれかけた」（4-10）
-# カブトガニが漁で大量にとられ卵が減った → 色のあせた浜。鳥はまばらで、やせている／体重が足りないまま北へ発つ → やせたまま飛び立つ
-# 1980年代の6万7千羽から2006年には1万7千羽 → 鳥の印の列が 67 → 17 に減る（1つ＝千羽）／この湾には…5割から8割が立ち寄ります → 地図：何本もの線が1つの湾に集まる
-# いまは…管理されています → 色の戻った浜と群れ
-# 要確認：線の束は絵としての形
+# sj22「浜がこわれかけた」（4-10）— 12月24日に作り直し。4-9 と同じ浜の絵のまま（昼）
+#   ① 太った群れは北へ飛び立つ。沖に漁の船。カブトガニはほとんど上がってこず、砂の卵もまばら。やせた群れが降りて、食べ足りないまま飛び立つ
+#   ② カメラが群れについて空へ。飛ぶ群れが1羽ずつ遅れて落ちていき、4分の1になる（6万7千 → 1万7千）。小さな地球に南の端 ⇔ 湾の道
+#   ③ 浜へ下りる。船はいない。カブトガニが戻ってくる。画面に数字は出さない
+#   要確認：群れの数は絵としての形（20羽 → 5羽）。道すじはおおよそ
 from dougu import *
-from kooba import *
+import sj14 as E, tsunagi as TS, chikyu as CK, hama as HA, kooba as KB
 M, T_END = narr('sj22')
-HAMA = bg('sj21_hama_asa.png'); AKASE = cv2.addWeighted(HAMA, 0.45, cv2.cvtColor(cv2.cvtColor(HAMA, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR), 0.55, 0)
-T_KAZU, T_WAN, T_IMA = M['南アメリカ'] - 0.2, M['この湾'] - 0.2, M['いまは'] - 0.2
-RS = [C.michi([p0, p1, BAY], n=120) for p0, p1 in (((-56, 5), (-64, 22)), ((-40, -5), (-58, 20)), ((-64, -8), (-70, 18)), ((-80, 8), (-78, 25)), ((-50, 0), (-66, 30)), ((-70, 10), (-74, 26)))]
-RN = C.michi([BAY, (-80, 52), (-88, 66)], n=120); _mk = cv2.resize(TOBU[2][0], None, fx=0.26, fy=0.26, interpolation=cv2.INTER_AREA), cv2.resize(TOBU[2][1], None, fx=0.26, fy=0.26, interpolation=cv2.INTER_AREA)
-def hama0(t): im = AKASE.copy(); mure(im, t, n=6, futo=0.0, tatsu=M['体重が'] + 1.2); return im
-def kazu(t):
-    im = np.full((H, W, 3), (74, 52, 44), np.uint8); n = int(round(67 - 50 * smooth(seg(t, M['2006年'] - 0.4, M['1万7千羽'] + 0.4))))
-    for i in range(67):
-        x, y = 330 + (i % 12) * 108, 250 + (i // 12) * 105; a = 1.0 if i < n else 0.13; lay = im.copy(); put(lay, _mk, x, y, 1.0); im = cv2.addWeighted(im, 1 - a, lay, a, 0) if a < 1 else lay
+T_FUNE, T_ORI, T_TATSU, T_AGE, T_HERU, T_SAGE, T_MODORU = 0.8, M['カブトガニが'] + 0.3, M['体重が'] + 0.6, M['体重が'] + 1.5, M['1980年代'] - 0.2, M['1つの浜'] + 0.9, M['いまは'] - 0.6
+G = CK.make(-62, -8, 180); MICHI = [(-68, -53), (-62, -40), (-48, -25), (-44, -3), (-60, 18), (-72, 30), (-75.2, 39.1)]; GC = (1640, 250)
+C0 = (760.0, 660.0, 1.2)
+def hama(t):
+    im, P, s = HA.view(*C0); HA.nami_e(im, P, s, t, 0); a = 1 - smooth(seg(t, T_SAGE - 2, T_SAGE)); HA.fune(im, P, s, t, smooth(seg(t, T_FUNE, T_FUNE + 1.2)) * a, 0)
+    HA.tamago(im, P, s, 1.0 - 0.86 * smooth(seg(t, 0.8, M['卵が減った'] + 0.8)) + 0.5 * smooth(seg(t, T_MODORU + 0.8, T_END)), 0)
+    if t < T_SAGE - 1: HA.kabuto(im, P, s, t, 1.0, 0.8 + 0.2 * smooth(seg(t, 0.3, M['カブトガニが'] + 0.6)))                # 残っていたカブトガニも海へ（とられて減った）
+    else: HA.kabuto(im, P, s, t, smooth(seg(t, T_MODORU, T_END + 1.5)), 0.0, n_max=22)                                # いま：また上がってくる
+    if t < T_ORI + 1: HA.tori(im, P, s, t, 34, 1.0, tatsu=0.25)                                                       # 4-9 の太った群れは北へ
+    if T_ORI < t < T_SAGE - 1: HA.tori(im, P, s, t + 31, 16, 0.0, oriru=T_ORI + 31, tatsu=T_TATSU + 31)               # 別の年：やせた群れが降りて、食べ足りないまま発つ
+    if t >= T_SAGE - 0.5: HA.tori(im, P, s, t + 57, 7, 0.0, oriru=T_SAGE + 57 - 0.2)
     return im
-def wan(t):
-    cx, cy = C.XY(-70, 30); im, P = C.view(cx, cy, 0.95)
-    for i, r in enumerate(RS): sen(im, P, r, smooth(seg(t, T_WAN + 0.2 + 0.12 * i, M['5割'] + 0.6 + 0.12 * i)), w=6, dot=False)
-    sen(im, P, RN, smooth(seg(t, M['5割'] + 0.6, M['1つの浜'] + 0.5)), w=6, dot=False); x, y = P(C.XY(*BAY)); SH.hamon(im, x, y, seg(t, M['1つの浜'], T_IMA)); SH.ten(im, x, y, 15); return im
-def ima(t): im = HAMA.copy(); mure(im, t, futo=0.5); return im
+def sora(t):
+    im, lv, col = E.umi(t, 0.06); HA.mure_sora(im, t, 20, nuke=(T_HERU, M['1万7千羽'] + 1.2, 5), sc0=0.46, dx=700 * (1 - smooth(seg(t, T_AGE - 0.6, T_AGE + 1.4)))); return im
+def chikyu(im, t):
+    p = 0.5 + 0.5 * math.sin((t - M['この湾']) * 5.0) if M['この湾'] < t < M['1つの浜'] else 0.0; a = smooth(seg(t, T_AGE + 0.9, T_AGE + 1.3)) * (1 - smooth(seg(t, T_SAGE + 0.3, T_SAGE + 0.7)))
+    im = HA.chikyu_e(im, G, GC[0], GC[1], MICHI, smooth(seg(t, M['南アメリカ'], M['1980年代'] - 0.4)), a, -62, -8)
+    if p > 0 and a >= 1: x, y = G['pr'](*MICHI[-1]); cv2.circle(im, (int(GC[0] - G['R'] - 2 + x), int(GC[1] - G['R'] - 2 + y)), int(14 + 16 * p), (255, 255, 255), 4, cv2.LINE_AA)   # 湾の場所が脈うつ
+    return im
 def frame(t):
-    if t < T_KAZU + 0.35: return toke(hama0(t), kazu(t), smooth(seg(t, T_KAZU, T_KAZU + 0.35)))
-    if t < T_WAN + 0.35: return toke(kazu(t), wan(t), smooth(seg(t, T_WAN, T_WAN + 0.35)))
-    return toke(wan(t), ima(t), smooth(seg(t, T_IMA, T_IMA + 0.4)))
+    if t < T_AGE: return hama(t)
+    if t < T_AGE + 1.0: return TS.tsuri(hama(t), sora(t), seg(t, T_AGE, T_AGE + 1.0), 380)
+    if t < T_SAGE: return chikyu(sora(t), t)
+    if t < T_SAGE + 1.2: return chikyu(TS.tsuri(hama(t), sora(t), 1 - seg(t, T_SAGE, T_SAGE + 1.2), 380), t)
+    return hama(t)
 if __name__ == '__main__': run(frame, T_END, 'sj22')
