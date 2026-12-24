@@ -28,7 +28,7 @@ details{margin-top:22px;background:var(--card);border:1px solid var(--line);bord
 .pr{display:flex;gap:8px;align-items:center;margin:8px 0}.pr code{flex:1;min-width:0;font:14px/1.5 inherit;color:var(--tx);background:#17131c;border-radius:8px;padding:7px 10px;word-break:break-all}.pr button{flex:none;padding:5px 12px;font-size:14px}.pr b{flex:none;color:var(--ac);min-width:52px}#tan{color:var(--sub);font-size:14px;margin:6px 0 2px;white-space:pre-wrap}
 #strip{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 10px}.c{position:relative;min-width:44px;padding:5px 0;text-align:center;font-size:13px;font-weight:800;color:#1b1420;border-radius:7px;cursor:pointer;border:2px solid transparent}
 .c.w{border-color:#fff;animation:pl 1.3s ease-in-out infinite}.c.d::after{content:"✓";position:absolute;right:2px;top:-7px;font-size:12px;color:#fff;background:#2c8a5f;border-radius:99px;padding:0 3px}@keyframes pl{50%{opacity:.45}}
-.lg{display:flex;gap:10px;align-items:center;padding:5px 2px;font-size:15px}.lg .n{flex:none;width:28px;text-align:center;font-weight:800;color:#1b1420;border-radius:7px}.lg .r{flex:none;color:var(--sub);min-width:96px;max-width:46%}.lg .i{flex:1;min-width:0}.lg .a{flex:none;color:var(--sub);font-size:13px}
+.lg{display:flex;gap:10px;align-items:center;padding:5px 2px;font-size:15px}.lg .n{flex:none;width:28px;text-align:center;font-weight:800;color:#1b1420;border-radius:7px}.lg .r{flex:none;color:var(--sub);min-width:96px;max-width:46%}.lg .i{flex:1;min-width:0}.lg .a{flex:none;color:var(--sub);font-size:13px}.lg .go{flex:none;padding:4px 12px;font-size:14px;font-weight:800;background:var(--ac);color:#231505;border:0}.lg .go.q{background:var(--card);color:var(--tx);border:1px solid var(--line);font-weight:400}.lg input{flex:none;width:230px;background:var(--card);border:1px solid var(--line);border-radius:8px;color:var(--tx);font:inherit;font-size:13px;padding:5px 8px}
 #pk{display:flex;gap:6px;align-items:center;margin-bottom:8px}#pk button{font-weight:800;color:#1b1420;border:3px solid transparent;padding:3px 14px}#pk button.on{border-color:#fff}#pk span{color:var(--sub);font-size:13px}
 #neu{background:var(--ac);color:#231505;font-weight:800;border-radius:9px;padding:7px 12px;margin-top:8px;cursor:pointer;text-align:center}
 .hide{display:none!important}#ver{position:fixed;right:8px;bottom:6px;color:#5d536a;font-size:11px}
@@ -46,7 +46,7 @@ details{margin-top:22px;background:var(--card);border:1px solid var(--line);bord
 <div class="pr"><b>3つめ</b><code id="pC"></code><button data-cp="pC">コピー</button></div>
 <div class="pr"><b>4つめ</b><code id="pD"></code><button data-cp="pD">コピー</button></div>
 <div id="tan2" style="color:var(--sub);font-size:13px">新しいチャットを開いて、上の文を貼るだけ。まず2つめで試して、うまくいったら3つめを足す。</div></details>
-</div><div id="toast"></div><div id="ver">確かめる画面 v4</div>
+</div><div id="toast"></div><div id="ver">確かめる画面 v5</div>
 <script>
 // 確かめる画面（作り手・2026-12-22「いちいちダウンロードするのめんどくさい」）：開くだけで通しが流れ、メモは自動で notion-daily に残る（Claude がそこを読む）。
 //   動画：roadmap/apps/seisakushitsu/videos/<題材>/kakunin/tooshi.mp4、場面の表：tooshi.json、メモ：memo.json（data.json には触らない）。トークンは制作室と同じ（gh_o・gh_r・gh_t）
@@ -55,7 +55,7 @@ const Q=new URLSearchParams(location.search), PID=Q.get("p")||"pine6tf8zd9yt", D
 const G={o:LS.get("gh_o",""),r:LS.get("gh_r",""),t:LS.get("gh_t","")}, API=p=>"https://api.github.com/repos/"+G.o+"/"+G.r+"/contents/"+p;
 const HD=a=>({Authorization:"Bearer "+G.t,Accept:a});
 const $=id=>document.getElementById(id), v=$("v"), memo=$("memo");
-let SCENES=[["–","",0,1e9]], VER="", notes=[], held=null, online=false, NUSHI={}, TANOMU="", STEMS={}, TAN={bamen:{}}, JT={}, edit=false, pick="B";
+let SCENES=[["–","",0,1e9]], VER="", notes=[], held=null, online=false, NUSHI={}, TANOMU="", STEMS={}, TAN={bamen:{}}, JT={}, URLS={}, edit=false, pick="B";
 const KEY=()=>"kakunin_memo_"+PID+"_"+VER;
 function keepLocal(){LS.set(KEY(),JSON.stringify(notes))}
 function sceneAt(t){for(const s of SCENES){if(t>=s[2]&&t<s[3])return s}return SCENES[SCENES.length-1]}
@@ -80,7 +80,8 @@ function row(n){const r=document.createElement("div");r.className="row";
   const o=document.createElement("div");o.className="o";o.textContent=own(sceneAt(n.t)[0]);o.style.background=LC[o.textContent]||"#7fd1b9";o.dataset.num=sceneAt(n.t)[0];if(logs().length<2)o.classList.add("hide");
   const x=document.createElement("button");x.className="x";x.textContent="×";x.onclick=()=>{notes=notes.filter(o=>o!==n);r.remove();count();changed()};
   r.append(t,o,m,x);return r}
-function count(){$("cnt").textContent=notes.length;$("empty").classList.toggle("hide",notes.length>0)}
+function count(){if(typeof rows==="function"&&SCENES.length>1&&!document.activeElement.matches(".lg input"))try{rows()}catch(e){}
+  $("cnt").textContent=notes.length;$("empty").classList.toggle("hide",notes.length>0)}
 function draw(){const b=$("rows");b.textContent="";notes.sort((a,c)=>a.t-c.t).forEach(n=>b.append(row(n)));count()}
 function add(){const x=memo.value.trim();if(!x)return;const n={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:held==null?v.currentTime:held,m:x};notes.push(n);
   const b=$("rows"),i=notes.slice().sort((a,c)=>a.t-c.t).indexOf(n);b.insertBefore(row(n),[...b.children][i]||null);count();changed();   // 一覧は作り直さない（スクロールが動かないように）
@@ -121,7 +122,13 @@ function board(){const st=$("strip");st.textContent="";const w=new Set(),d=new S
     c.onclick=()=>{if(edit){if(!STEMS[x[0]])return;TAN.bamen[STEMS[x[0]]]=pick;c.style.background=LC[pick];rows();pills();tanChanged()}else{v.currentTime=x[2]+0.01;v.play().catch(()=>{})}};st.append(c)});rows()}
 function rows(){const b=$("logs");b.textContent="";logs().forEach(l=>{const mine=SCENES.filter(x=>own(x[0])===l).map(x=>x[0]),j=JT[l],r=document.createElement("div");r.className="lg";
     const n=document.createElement("div");n.className="n";n.textContent=l;n.style.background=LC[l]||"#888";const g=document.createElement("div");g.className="r";const ix=SCENES.map((x,k)=>own(x[0])===l?k:-1).filter(k=>k>=0),run=[];ix.forEach(k=>{const q=run[run.length-1];if(q&&q[1]===k-1)q[1]=k;else run.push([k,k])});g.textContent=run.length?run.map(q=>q[0]===q[1]?SCENES[q[0]][0]:SCENES[q[0]][0]+"〜"+SCENES[q[1]][0]).join("・"):"担当なし";
-    const i=document.createElement("div");i.className="i";i.textContent=j?j.ima:(l==="A"?"":"まだ入っていない");const a=document.createElement("div");a.className="a";a.textContent=j?ago(j.at):"";r.append(n,g,i,a);b.append(r)})}
+    const i=document.createElement("div");i.className="i";i.textContent=j?j.ima:(l==="A"?"":"まだ入っていない");const a=document.createElement("div");a.className="a";a.textContent=j?ago(j.at):"";r.append(n,g,i,a);
+    if(URLS[l]){const has=notes.some(o=>own(sceneAt(o.t)[0])===l),go=document.createElement("button");go.className="go"+(has?"":" q");go.textContent=has?"「見たよ」をコピーして開く":"開く";
+      go.onclick=async()=>{if(has){try{await navigator.clipboard.writeText("見たよ")}catch(e){}toast("「見たよ」をコピーしました。開いたチャットに貼って送る")}window.open(URLS[l],"_blank")};r.append(go)}
+    else{const u=document.createElement("input");u.placeholder="このログのチャットの URL を貼る";u.onchange=()=>{const x=u.value.trim();if(!/^https:\/\/claude\.ai\//.test(x)){toast("claude.ai の URL を貼ってください");return}URLS[l]=x;putJson("logs.json",URLS,"制作室: ログの場所 "+l);rows()};r.append(u)}
+    b.append(r)})}
+async function putJson(p,obj,msg){try{for(let k=0;k<3;k++){let sha;const g=await fetch(API(DIR+p),{headers:HD("application/vnd.github+json"),cache:"no-store"});if(g.ok)sha=(await g.json()).sha;const body={message:msg,content:b64(JSON.stringify(obj,null,1))};if(sha)body.sha=sha;
+    const r=await fetch(API(DIR+p),{method:"PUT",headers:HD("application/vnd.github+json"),body:JSON.stringify(body)});if(r.ok){toast("残しました");return}}}catch(e){}toast("残せませんでした")}
 function pills(){document.querySelectorAll(".row .o").forEach(o=>{o.textContent=own(o.dataset.num);o.style.background=LC[o.textContent]||"#7fd1b9";o.classList.toggle("hide",logs().length<2)})}
 function pk(){const b=$("pk");b.textContent="";["A","B","C","D"].forEach(l=>{const x=document.createElement("button");x.textContent=l;x.style.background=LC[l];if(l===pick)x.className="on";x.onclick=()=>{pick=l;pk()};b.append(x)});const t=document.createElement("span");t.textContent="を選んで、上の場面を押す";b.append(t)}
 $("ed").onclick=()=>{edit=!edit;$("ed").textContent=edit?"終わる":"担当を変える";$("pk").classList.toggle("hide",!edit);pk()};
@@ -133,8 +140,9 @@ async function tanPut(){tanBusy=true;tanTimer=null;try{for(let k=0;k<3;k++){let 
 async function watch(){if(!online)return;try{
     if(!edit&&!tanBusy&&!tanTimer){const t=await raw("tantou.json");if(t&&t.bamen)TAN=t}
     const r=await fetch(API(DIR.slice(0,-1)),{headers:HD("application/vnd.github+json"),cache:"no-store"});if(r.ok){const fs=(await r.json()).filter(f=>/^joutai_.+\.json$/.test(f.name));const J={};for(const f of fs){const j=await raw(f.name);if(j&&j.log)J[j.log]=j}JT=J}
+    const U=await raw("logs.json");if(U&&!document.activeElement.matches(".lg input"))URLS=Object.assign(U,Object.fromEntries(Object.entries(URLS).filter(([k])=>!U[k])));
     const d=await raw("tooshi.json");if(d&&VER&&d.ver!==VER){const e=$("neu");e.textContent="新しい通しが届きました（"+d.ver+(d.by?"・ログ "+d.by:"")+"）　押すと読み込む";e.classList.remove("hide");e.onclick=()=>location.reload()}
-    if(!edit){board();pills()}else rows()}catch(e){}}
+    if(document.activeElement.matches(".lg input")){}else if(!edit){board();pills()}else rows()}catch(e){}}
 document.querySelectorAll("[data-cp]").forEach(b=>b.onclick=async()=>{const x=$(b.dataset.cp).textContent;try{await navigator.clipboard.writeText(x)}catch(e){const a=document.createElement("textarea");a.value=x;document.body.append(a);a.select();document.execCommand("copy");a.remove()}toast("コピーしました")});
 start();
 window.__t={text,notes:()=>notes};
