@@ -15,6 +15,9 @@ _r = np.random.RandomState(6); HOSHI = [(_r.uniform(0, W), _r.uniform(0, 760), _
 TOP, BOT = np.array((84, 22, 8), np.float32), np.array((186, 100, 92), np.float32); _g = np.linspace(0, 1, H, dtype=np.float32)[:, None] ** 1.3
 SORA = np.repeat(np.clip(TOP * (1 - _g) + BOT * _g, 0, 255).astype(np.uint8)[:, None, :], W, axis=1)
 BT = [(iro(q[0], (0.92, 0.82, 0.78), (12, 4, 0)), q[1]) for q in bu12('sj26_koumori12.png')]; BTA = soroe(142, 207)      # 羽ばたき12コマ（12月24日のメモ「影と飛んでる動きの両方がおかしい」：前は4コマで、打ち上げでも翼が開いたままだった。本物は、打ち上げのとき手首を曲げて翼をたたむ）
+# 食べながら飛ぶ姿（12月24日のメモ「羽だけだとわかりにくい」）：後ろ足の間の膜を前へ折って袋にし、そこに小鳥を抱えて食べる（発表資料の推定のとおり）。口をつける12コマと、顔を上げてかむ12コマは、翼と体の位置が同じ
+def _nuru(q): return (iro(q[0], (0.90, 0.80, 0.70), (6, 6, 2)), q[1])
+TABE = [_nuru(q) for q in bu12('sj26_taberu12.png')]; TBA = soroe(172, 200); KAMU = [_nuru(q) for q in bu12('sj26_kamu12.png')]; KMA = soroe(172, 200)
 def tsuki(im, x, y, r=46):
     gl = im[max(int(y) - 130, 0):int(y) + 130, max(int(x) - 130, 0):int(x) + 130]; lay = gl.copy(); cv2.circle(lay, (int(x) - max(int(x) - 130, 0), int(y) - max(int(y) - 130, 0)), 118, (236, 214, 200), -1, cv2.LINE_AA); gl[:] = cv2.addWeighted(gl, 0.86, lay, 0.14, 0)
     cv2.circle(im, (int(x), int(y)), r, (222, 240, 246), -1, cv2.LINE_AA)
@@ -53,6 +56,10 @@ def bat(im, t, x, y, sc, hz=5.4, rot=0.0, kuchi=False, ph=0.0, kage=0.0):
 def bat_pos(t):                                                         # 雲の切れ間の遠くから、大きくまわりこみながら上がってくる
     u = seg(t, T_KAGE - 0.3, T_NA + 0.9); e = smooth(u); m = smooth(seg(t, T_MAE, T_MAE + 1.8)); w = smooth(seg(t, T_WA, T_OCHI)); x = lerp(1560, 930, e) + 110 * math.sin(math.pi * u); y = lerp(1130, 690, 1 - (1 - u) ** 1.7)
     return lerp(x, 960 - 130 * w, m) + 12 * math.sin(t * 0.9), y - 110 * m - 60 * w + 12 * math.sin(t * 1.2), lerp(0.42, 1.12, e) - 0.05 * m
+def bat_taberu(im, t, x, y, sc, hz=4.6, rot=0.0):
+    """x,y＝体のまん中。1.5秒かじって、1.7秒かむ、をくり返す。入れかえは翼が同じコマのときだけ"""
+    c = t * hz; k = int((c % 1.0) * 12) % 12; b = (math.floor(c) / hz - T_HIKUI) % 3.2; kamu = b > 1.5; sp, an = (KAMU[k], KMA[k]) if kamu else (TABE[k], TBA[k]); g = 0 if kamu else 5 * sc * math.sin(t * 14)      # かじるときは体が小さくゆれる
+    put(im, sp, x, y - 11 * sc * math.sin(2 * math.pi * ((c % 1.0) - 0.12)) + g * 0.5, sc, anchor=an, rot=rot + 2 * math.sin(2 * math.pi * (c % 1.0)) + 0.3 * g)
 def wa_oto(im, t, x, y, tx, ty):                                          # 音の輪：口から小鳥へ
     th = math.degrees(math.atan2(ty - y, tx - x)); L = math.hypot(tx - x, ty - y)
     for j in range(4):
@@ -75,6 +82,9 @@ def mori_bg(t):                                                         # 森の
 def mori_mask(t): return cam(cv2.cvtColor(YMASK, cv2.COLOR_GRAY2BGR), CX0 - 24 * (t - T_OCHI), 560, 1.28)[0][..., 0]
 _q = np.random.RandomState(31); KI = [(i * 520 + _q.uniform(-90, 90), _q.uniform(0, 70), _q.uniform(0.85, 1.35), [(_q.uniform(-210, 210), _q.uniform(-60, 40), _q.uniform(80, 150)) for _ in range(7)]) for i in range(14)]
 def temae(im, t, dy=0.0):                                               # いちばん手前の木のてっぺん（速く流れる。月の光のふち）
+    for i in range(18):                                                 # 木と木の間もふさぐ（奥の物が切れて見えないように）
+        xx = (i * 130 + 760 * (t - T_OCHI)) % 2340 - 200; cv2.circle(im, (int(xx), int(1078 + dy + 14 * (i % 3))), 104, (40, 30, 8), -1, cv2.LINE_AA)
+    if 1080 + dy < H: cv2.rectangle(im, (0, int(1080 + dy)), (W, H), (40, 30, 8), -1)
     for x, y, s, cs in KI:
         xx = (x + 760 * (t - T_OCHI)) % 7280 - 700
         if xx > W + 500: continue
@@ -100,14 +110,14 @@ def ochiru(t):
 def hikuku(t, fuda=True):
     im = mori_bg(t); g = smooth(seg(t, T_23, M['相手は'])); tsuki(im, 1600 - 900 * g, 250 - 130 * math.sin(math.pi * (0.25 + 0.5 * g)) + 60, 44)   # 月が空をわたる＝時間がたつ
     hoshi(im, t, -700 * g, 0, 330); n = smooth(seg(t, T_HIKUI - 0.15, T_HIKUI + 0.9)); m = smooth(seg(t, M['相手は'] - 0.3, M['相手は'] + 1.2)); j = smooth(seg(t, T_JOG - 0.3, T_JOG + 0.4)) * (1 - smooth(seg(t, T_KI - 0.9, T_KI)))
-    x, y, s = lerp(960, 760, n) - 60 * m - 260 * j + 26 * math.sin(t * 0.7), lerp(1130, 470, n) + 16 * math.sin(t * 1.15), 1.12 + 0.34 * m - 0.36 * j
+    x, y, s = lerp(960, 860, n) - 20 * m - 390 * j + 26 * math.sin(t * 0.7), lerp(1130, 500, n) + 16 * math.sin(t * 1.15), 1.75 + 0.45 * m - 0.75 * j      # 食べているのが見えるように、前より大きく
     for i, (a, ph, sz) in enumerate(HANE_):                                 # 羽だけが、ときどき後ろへ舞う
         q = ((t - T_HIKUI) * 0.34 + a) % 1.0; t0 = t - q / 0.34
-        if t0 > T_HIKUI + 0.2 and t0 < T_JOG: hane(im, x + 60 + 1250 * q, y + 60 + 330 * q ** 1.3 + 34 * math.sin(q * 11 + ph), 0.8 * sz, 0.8 * math.sin(q * 9 + ph))
+        if i % 2 == 0 and t0 > T_HIKUI + 0.2 and t0 < T_JOG: hane(im, x - 60 * s + 1500 * q, y + 90 * s + 330 * q ** 1.3 + 34 * math.sin(q * 11 + ph), 0.8 * sz, 0.8 * math.sin(q * 9 + ph))
     if T_TSUKAMU < t < T_TSUKAMU + 2.2:                                     # つかまえた所から、羽がぱっと
         q = t - T_TSUKAMU
         for i, (a, ph, sz) in enumerate(HANE_): hane(im, 800 + (a - 0.5) * 520 * min(q * 2, 1) + 260 * q, 900 - 330 * math.sin(min(q * 1.3, 1.57)) * (0.6 + 0.5 * sz) + 120 * q * q, 0.9 * sz, ph + 2 * q)
-    bat(im, t, x, y, s * 0.95, hz=5.0, rot=3 * math.sin(t * 0.8) - 14 * (1 - n)); temae(im, t, -150 * math.sin(math.pi * seg(t, T_TSUKAMU - 0.5, T_HIKUI + 0.5))); return im
+    bat_taberu(im, t, x, y, s, rot=3 * math.sin(t * 0.8) - 10 * (1 - n)); temae(im, t, -150 * math.sin(math.pi * seg(t, T_TSUKAMU - 0.5, T_HIKUI + 0.5))); return im
 # ---- たとえの札 ----
 if os.path.exists(AI + 'sj26_tatoe.png'): _t = bu('sj26_tatoe.png'); HITO, SHIKA = _t[:4], _t[4:]
 else: HITO = SHIKA = None
