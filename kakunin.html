@@ -44,11 +44,9 @@ details{margin-top:22px;background:var(--card);border:1px solid var(--line);bord
 <details id="hk" class="hide"><summary>ログを増やす・この画面の場所</summary>
 <div id="tan" class="hide"></div>
 <div class="pr"><b>この画面</b><code id="p0"></code><button data-cp="p0">コピー</button></div>
-<div class="pr"><b>2つめ</b><code id="pB"></code><button data-cp="pB">コピー</button></div>
-<div class="pr"><b>3つめ</b><code id="pC"></code><button data-cp="pC">コピー</button></div>
-<div class="pr"><b>4つめ</b><code id="pD"></code><button data-cp="pD">コピー</button></div>
+<div id="fuyasu"></div>
 <div id="tan2" style="color:var(--sub);font-size:13px">新しいチャットを開いて、上の文を貼るだけ。まず2つめで試して、うまくいったら3つめを足す。</div></details>
-</div><div id="toast"></div><div id="ver">確かめる画面 v8</div>
+</div><div id="toast"></div><div id="ver">確かめる画面 v9</div>
 <script>
 // 確かめる画面（作り手・2026-12-22「いちいちダウンロードするのめんどくさい」）：開くだけで通しが流れ、メモは自動で notion-daily に残る（Claude がそこを読む）。
 //   動画：roadmap/apps/seisakushitsu/videos/<題材>/kakunin/tooshi.mp4、場面の表：tooshi.json、メモ：memo.json（data.json には触らない）。トークンは制作室と同じ（gh_o・gh_r・gh_t）
@@ -117,14 +115,21 @@ async function start(){
     show(URL.createObjectURL(new Blob(parts,{type:"video/mp4"})),"通し "+VER);if(notes.length)st("前のメモがあります")}
   catch(e){$("lmsg").innerHTML="<b>読みこめませんでした</b>（"+e.message+"）";$("pbar").classList.add("hide")}}
 // ---- 見たよ（並行づくり・2026-12-23）：押すと memo.json に印が付き、各ログが見張りで気づいて、自分の担当のメモを直しに入る ----
-const LC={A:"#ffb454",B:"#7fd1b9",C:"#b9a1ff",D:"#ff9ec4"};
+const LC0={A:"#ffb454",B:"#7fd1b9",C:"#b9a1ff",D:"#ff9ec4"};
+// ログはいくつでも増やせる：名前は A〜Z、そのあと AA・AB…。色は名前の順番から決める（5つめからは色の輪を黄金角で回す）
+const NAMAE=i=>{let s="";i++;while(i>0){i--;s=String.fromCharCode(65+i%26)+s;i=Math.floor(i/26)}return s};
+const BAN=l=>{let n=0;for(const ch of String(l).toUpperCase()){const c=ch.charCodeAt(0)-64;if(c<1||c>26)return 999;n=n*26+c}return n-1};
+const LC=new Proxy({}, {get:(_,l)=>LC0[l]||("hsl("+Math.round((BAN(l)*137.508+250)%360)+" 78% "+(BAN(l)%2?72:66)+"%)")});
+const tsugi=()=>{const u=new Set(logs());for(let i=0;;i++){const n=NAMAE(i);if(!u.has(n))return n}};
 const PROMPT=n=>"制作室の `lab/jissen-12/引き継ぎ_並行.md` を読んで、ログ "+n+" として「渡り鳥の地球一周」の並行づくりに入って。";
 const own=num=>STEMS[num]?(TAN.bamen[STEMS[num]]||"A"):(NUSHI[num]||"A");
-const logs=()=>[...new Set(SCENES.map(x=>own(x[0])).concat(Object.keys(JT)))].sort();
+const logs=()=>[...new Set(SCENES.map(x=>own(x[0])).concat(Object.keys(JT)))].sort((a,b)=>BAN(a)-BAN(b)||(a<b?-1:1));
 const ago=at=>{const m=Math.max(0,Math.round((Date.now()-new Date(at))/60000));return m<1?"今":m<60?m+"分前":m<1440?Math.floor(m/60)+"時間前":Math.floor(m/1440)+"日前"};
 const raw=async p=>{try{const r=await fetch(API(DIR+p),{headers:HD("application/vnd.github.raw"),cache:"no-store"});return r.ok?await r.json():null}catch(e){return null}};
-function heikou(){$("hk").classList.remove("hide");$("p0").textContent=location.origin+location.pathname;["B","C","D"].forEach(n=>$("p"+n).textContent=PROMPT(n));$("tan").textContent="";board()}
+function heikou(){$("hk").classList.remove("hide");$("p0").textContent=location.origin+location.pathname;fuyasu();$("tan").textContent="";board()}
 // 変わった所（作り手・2026-12-24「更新した時、変わった範囲がどこかわかるように」）：この端末で前に開いた版とくらべて、中身が変わった場面に「新」を付け、上に並べる
+async function cpy(x,b){try{await navigator.clipboard.writeText(x)}catch(e){const a=document.createElement("textarea");a.value=x;document.body.append(a);a.select();document.execCommand("copy");a.remove()}const o=b.textContent;b.textContent="コピーした";setTimeout(()=>b.textContent=o,1200)}
+function fuyasu(){const e=$("fuyasu");if(!e)return;e.textContent="";const ls=logs().filter(l=>l!=="A"),nx=tsugi();ls.concat(ls.includes(nx)?[]:[nx]).forEach(n=>{const r=document.createElement("div");r.className="pr";const b=document.createElement("b");b.textContent=n===nx?"新しく増やす（ログ "+n+"）":"ログ "+n+"（入り直すとき）";b.style.color=LC[n];const c=document.createElement("code");c.textContent=PROMPT(n);const k=document.createElement("button");k.textContent="コピー";k.onclick=()=>cpy(c.textContent,k);r.append(b,c,k);e.append(r)})}
 function kawatta(sig){let p=null;try{p=JSON.parse(LS.get("kakunin_sig_"+PID,"null"))}catch(e){}
   if(p&&p.ver===VER){KAWA=p.kawa||[];KFROM=p.from||""}
   else{KAWA=p&&p.sig?Object.keys(sig).filter(k=>sig[k]&&sig[k]!==p.sig[k]):[];KFROM=p?p.ver:"";LS.set("kakunin_sig_"+PID,JSON.stringify({ver:VER,sig,kawa:KAWA,from:KFROM}))}}
@@ -143,7 +148,7 @@ function rows(){const b=$("logs");b.textContent="";logs().forEach(l=>{const mine
 async function putJson(p,obj,msg){try{for(let k=0;k<3;k++){let sha;const g=await fetch(API(DIR+p),{headers:HD("application/vnd.github+json"),cache:"no-store"});if(g.ok)sha=(await g.json()).sha;const body={message:msg,content:b64(JSON.stringify(obj,null,1))};if(sha)body.sha=sha;
     const r=await fetch(API(DIR+p),{method:"PUT",headers:HD("application/vnd.github+json"),body:JSON.stringify(body)});if(r.ok){toast("残しました");return}}}catch(e){}toast("残せませんでした")}
 function pills(){document.querySelectorAll(".row .o").forEach(o=>{o.textContent=own(o.dataset.num);o.style.background=LC[o.textContent]||"#7fd1b9";o.classList.toggle("hide",logs().length<2)})}
-function pk(){const b=$("pk");b.textContent="";["A","B","C","D"].forEach(l=>{const x=document.createElement("button");x.textContent=l;x.style.background=LC[l];if(l===pick)x.className="on";x.onclick=()=>{pick=l;pk()};b.append(x)});const t=document.createElement("span");t.textContent="を選んで、上の場面を押す";b.append(t)}
+function pk(){const b=$("pk");b.textContent="";[...new Set(logs().concat([tsugi()]))].forEach(l=>{const x=document.createElement("button");x.textContent=l;x.style.background=LC[l];if(l===pick)x.className="on";x.onclick=()=>{pick=l;pk()};b.append(x)});const t=document.createElement("span");t.textContent="を選んで、上の場面を押す";b.append(t)}
 $("ed").onclick=()=>{edit=!edit;$("ed").textContent=edit?"終わる":"担当を変える";$("pk").classList.toggle("hide",!edit);pk()};
 let tanTimer=null,tanBusy=false;
 function tanChanged(){clearTimeout(tanTimer);tanTimer=setTimeout(tanPut,1500)}
