@@ -115,6 +115,11 @@ def yomu():
         st = b.get(n['tag'].split('（')[0], '?'); o = nushi(st) if st != '?' else '?'; print('★' if o == me else '　', '[%s %s]' % (o, st), n['tag'], n['m'])
         for f in n.get('files', []): print('      📎 参考（%s）：%s' % (f.get('kind'), ND + 'kakunin/' + f['p']))      # 画像は Read で見る。動画は ffmpeg でコマを抜いて見る
     print('★＝このログの担当。ほかのログの分は直さない（そのログで作り手が「見たよ」と言う）')
+    # 読んだ印：確かめる画面は、新しい通しが届いて版が変わるとき、担当のログがまだ読んでいないメモだけを次の版へ持ちこす（書いたメモが消えないように・2026-12-25）
+    yf = ND + 'kakunin/yonda_%s.json' % me; old = json.load(open(yf)).get('ids', []) if os.path.exists(yf) else []
+    mine = [n['id'] for n in d['notes'] if 'id' in n and b.get(n['tag'].split('（')[0], '?') != '?' and nushi(b.get(n['tag'].split('（')[0])) == me]
+    new = (old + [i for i in mine if i not in old])[-600:]
+    if new != old: json.dump({'log': me, 'ids': new}, open(yf, 'w')); push(NDR, [yf], '制作室: 読んだ印 %s' % me)
 def tantou(name, sts):
     pull(NDR); t = tan()
     for s in sts: t['bamen'][s] = name

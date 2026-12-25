@@ -46,7 +46,7 @@ details{margin-top:22px;background:var(--card);border:1px solid var(--line);bord
 <div class="pr"><b>この画面</b><code id="p0"></code><button data-cp="p0">コピー</button></div>
 <div id="fuyasu"></div>
 <div id="tan2" style="color:var(--sub);font-size:13px">新しいチャットを開いて、上の文を貼るだけ。まず2つめで試して、うまくいったら3つめを足す。</div></details>
-</div><div id="toast"></div><div id="ver">確かめる画面 v10</div>
+</div><div id="toast"></div><div id="ver">確かめる画面 v11</div>
 <script>
 // 確かめる画面（作り手・2026-12-22「いちいちダウンロードするのめんどくさい」）：開くだけで通しが流れ、メモは自動で notion-daily に残る（Claude がそこを読む）。
 //   動画：roadmap/apps/seisakushitsu/videos/<題材>/kakunin/tooshi.mp4、場面の表：tooshi.json、メモ：memo.json（data.json には触らない）。トークンは制作室と同じ（gh_o・gh_r・gh_t）
@@ -58,9 +58,9 @@ if(!G.t){try{for(let i=0;i<localStorage.length&&!G.t;i++){const m=String(localSt
 const API=p=>"https://api.github.com/repos/"+G.o+"/"+G.r+"/contents/"+p;
 const HD=a=>({Authorization:"Bearer "+G.t,Accept:a});
 const $=id=>document.getElementById(id), v=$("v"), memo=$("memo");
-let SCENES=[["–","",0,1e9]], VER="", notes=[], held=null, online=false, NUSHI={}, TANOMU="", STEMS={}, TAN={bamen:{}}, JT={}, URLS={}, KAWA=[], KFROM="", edit=false, pick="B";
+let MOCHI=0;let SCENES=[["–","",0,1e9]], VER="", notes=[], held=null, online=false, NUSHI={}, TANOMU="", STEMS={}, TAN={bamen:{}}, JT={}, URLS={}, KAWA=[], KFROM="", edit=false, pick="B";
 const KEY=()=>"kakunin_memo_"+PID+"_"+VER;
-function keepLocal(){LS.set(KEY(),JSON.stringify(notes.map(n=>({id:n.id,t:n.t,m:n.m,files:(n.files||[]).map(f=>({n:f.n,p:f.p,kind:f.kind}))}))))}
+function keepLocal(){LS.set(KEY(),JSON.stringify(notes.map(n=>({id:n.id,t:n.t,m:n.m,mae:n.mae||undefined,files:(n.files||[]).map(f=>({n:f.n,p:f.p,kind:f.kind}))}))))}
 function sceneAt(t){for(const s of SCENES){if(t>=s[2]&&t<s[3])return s}return SCENES[SCENES.length-1]}
 function tag(t){const s=sceneAt(t);return s[0]+"  "+Math.max(0,Math.floor(t-s[2]))+"秒"}
 function toast(x){const e=$("toast");e.textContent=x;e.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.opacity=0,1600)}
@@ -71,7 +71,7 @@ const b64=s=>btoa(unescape(encodeURIComponent(s)));
 function changed(){keepLocal();if(!online)return;st("送っています…");clearTimeout(putTimer);putTimer=setTimeout(push,1800)}
 async function push(){if(putting){again=true;return}putting=true;
   try{for(let k=0;k<3;k++){let sha;const g=await fetch(API(DIR+"memo.json"),{headers:HD("application/vnd.github+json"),cache:"no-store"});if(g.ok)sha=(await g.json()).sha;
-      const body={message:"制作室: 確かめる画面のメモ "+notes.length+"件",content:b64(JSON.stringify({ver:VER,updatedAt:new Date().toISOString(),tanomu:TANOMU||undefined,notes:notes.slice().sort((a,c)=>a.t-c.t).map(n=>({id:n.id,tag:tag(n.t).replace("  ","（")+"）",t:Math.round(n.t*10)/10,m:n.m,files:n.files&&n.files.length?n.files.map(f=>({n:f.n,p:f.p,kind:f.kind})):undefined}))},null,1))};if(sha)body.sha=sha;
+      const body={message:"制作室: 確かめる画面のメモ "+notes.length+"件",content:b64(JSON.stringify({ver:VER,updatedAt:new Date().toISOString(),tanomu:TANOMU||undefined,notes:notes.slice().sort((a,c)=>a.t-c.t).map(n=>({id:n.id,tag:tag(n.t).replace("  ","（")+"）",t:Math.round(n.t*10)/10,m:n.m,mae:n.mae||undefined,files:n.files&&n.files.length?n.files.map(f=>({n:f.n,p:f.p,kind:f.kind})):undefined}))},null,1))};if(sha)body.sha=sha;
       const r=await fetch(API(DIR+"memo.json"),{method:"PUT",headers:HD("application/vnd.github+json"),body:JSON.stringify(body)});if(r.ok){st("Claude に届きました ✓");break}
       if(r.status!==409&&r.status!==422||k===2)throw new Error(r.status)}}
   catch(e){st("送れませんでした（"+e.message+"）。「コピー」で貼ってください",true)}
@@ -87,7 +87,7 @@ function row(n){const r=document.createElement("div");r.className="row";
   r.append(t,o,mm,c,x);return r}
 function count(){if(typeof rows==="function"&&SCENES.length>1&&!document.activeElement.matches(".lg input"))try{rows()}catch(e){}
   $("cnt").textContent=notes.length;$("empty").classList.toggle("hide",notes.length>0)}
-function draw(){const b=$("rows");b.textContent="";notes.sort((a,c)=>a.t-c.t).forEach(n=>b.append(row(n)));count()}
+function draw(){const b=$("rows");b.textContent="";if(MOCHI){const d=document.createElement("div");d.style.cssText="font-size:13px;color:#ffe27a;margin:4px 0 8px";d.textContent="前の版で書いて、まだログが読んでいないメモ "+MOCHI+"件を、この版へ持ちこしました（消えていません）。次に何か書くか、そのまま「見たよ」で届きます。";b.append(d)}notes.sort((a,c)=>a.t-c.t).forEach(n=>b.append(row(n)));count()}
 function add(){const x=memo.value.trim();if(!x)return;const n={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:held==null?v.currentTime:held,m:x};notes.push(n);
   const b=$("rows"),i=notes.slice().sort((a,c)=>a.t-c.t).indexOf(n);b.insertBefore(row(n),[...b.children][i]||null);count();changed();   // 一覧は作り直さない（スクロールが動かないように）
   memo.value="";held=null;v.play().catch(()=>{})}
@@ -108,7 +108,14 @@ async function start(){
   if(!G.t||!G.o||!G.r){$("lmsg").innerHTML="<b>この端末には GitHub のトークンがまだありません。</b><br>ふだん自作アプリ（Anki2 など）を使っているブラウザで、このページを開いてください。";$("pbar").classList.add("hide");return}
   try{const j=await fetch(API(DIR+"tooshi.json"),{headers:HD("application/vnd.github.raw"),cache:"no-store"});if(!j.ok)throw new Error("表 "+j.status);const d=await j.json();SCENES=d.scenes;VER=d.ver;online=true;NUSHI=d.nushi||{};STEMS=d.stems||{};kawatta(d.sig||{});await watch();heikou();setInterval(watch,60000);
     try{notes=JSON.parse(LS.get(KEY(),"[]"))}catch(e){notes=[]}
-    try{const m=await fetch(API(DIR+"memo.json"),{headers:HD("application/vnd.github.raw"),cache:"no-store"});if(m.ok){const r=await m.json();TANOMU=r.tanomu||"";if(r.ver===VER){const have=new Set(notes.map(n=>n.id));r.notes.forEach(n=>{if(!have.has(n.id))notes.push({id:n.id,t:n.t,m:n.m,files:n.files||[]});else{const o=notes.find(q=>q.id===n.id);if(o&&n.files&&!(o.files&&o.files.length))o.files=n.files}})}}}catch(e){}
+    try{const m=await fetch(API(DIR+"memo.json"),{headers:HD("application/vnd.github.raw"),cache:"no-store"});if(m.ok){const r=await m.json();TANOMU=r.tanomu||"";if(r.ver===VER){const have=new Set(notes.map(n=>n.id));r.notes.forEach(n=>{if(!have.has(n.id))notes.push({id:n.id,t:n.t,m:n.m,files:n.files||[]});else{const o=notes.find(q=>q.id===n.id);if(o&&n.files&&!(o.files&&o.files.length))o.files=n.files}})}
+      else if(r.notes&&r.notes.length){
+        // 新しい通しが届いて版が変わったとき（作り手・2026-12-25「メモを書いてるときに届いたら、書いたことが消えちゃわない？」）：
+        // 前の版で書いたメモのうち、担当のログがまだ読んでいない物は、この版へ持ちこす（消さない）。ログが読んだ印は kakunin/yonda_<ログ>.json
+        const yon=new Set();for(const l of logs()){const y=await raw("yonda_"+l+".json");if(y&&y.ids)y.ids.forEach(i=>yon.add(i))}
+        const have=new Set(notes.map(n=>n.id));let k=0;r.notes.forEach(n=>{if(!have.has(n.id)&&!yon.has(n.id)){notes.push({id:n.id,t:n.t,m:n.m,files:n.files||[],mae:n.mae||r.ver});k++}});
+        if(k){keepLocal();MOCHI=k}}
+    }}catch(e){}
     const r=await fetch(API(DIR+"tooshi.mp4"),{headers:HD("application/vnd.github.raw"),cache:"no-store"});if(!r.ok)throw new Error("動画 "+r.status);
     const tot=d.bytes||+r.headers.get("content-length")||0, rd=r.body.getReader(), parts=[];let got=0;
     for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(tot)$("pin").style.width=Math.min(100,got/tot*100)+"%"}
