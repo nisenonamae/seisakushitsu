@@ -8,6 +8,7 @@ from dougu import *
 import sj15 as F, sj14 as E, sj17 as S17, tsunagi as TS, chikyu as CK, nen as NEN, danmen as DN, hab8 as H8
 from PIL import Image, ImageDraw, ImageFont
 import subprocess as _sp
+from kumi import shadow
 M, T_END = narr('sj18')
 AL, DM, TK = [cv2.imread(AI + f)[:, :-10] for f in ('sj18_alaska.png', 'sj18_dome.png', 'sj18_tsukue.png')]  # 取り込みのとき右の端に白い線が入るので、端を落とす
 DM = np.ascontiguousarray(DM[:, ::-1]); SB = max(W / AL.shape[1], H / AL.shape[0])   # 岬に近づいた絵は左右を返す（遠くの絵と同じく、ドームが左・小屋が右になるように）
@@ -57,34 +58,65 @@ def zcam(t):
     if t <= T_MADO:
         e = seg(t, T_TOBU, T_HIT) ** 1.6; z = 1.22 * math.exp(math.log(ZP / 1.22) * e) * (math.exp(KZ * (t - T_HIT)) if t > T_HIT else 1.0); c = smooth(seg(t, T_TOBU, T_HIT - 0.4)); return 560.0 + (PC[0] - 560.0) * c, 690.0 + (PC[1] - 690.0) * c, z
     zm = ZP * math.exp(KZ * (T_MADO - T_HIT)); e = seg(t, T_MADO, T_IN); e2 = e * e * (3 - 2 * e); return PC[0] + (MCA[0] - PC[0]) * e2, PC[1] + (MCA[1] - PC[1]) * e2, zm * math.exp(math.log(ZIN / zm) * e ** 1.5)
+# 作り手（12月25日・メモ「4-6（9秒）レーダーの丸い建物に当たった描写がない」）：前は、鳥がドームの手前ですっと消えていた（ぶつかる所は見せない、という前の版の考え）
+#   → 9羽がドームの手前の面に次々に当たる：当たった所に小さな羽が散り、翼をたたんだ体が少しはね返って、回りながら地面へ落ちて、そのまま横たわる。血や傷は描かない
+#   落ちる速さ：ドームの直径を約8mと見て（要確認）、本物の落ち方（1秒で約5m）
+HITP = [(-0.62, -0.18), (-0.35, -0.45), (-0.75, 0.12), (-0.48, 0.22), (-0.2, -0.1), (-0.55, -0.5), (-0.3, 0.4), (-0.82, -0.25), (-0.12, -0.6)]; HITD = [(514 + 191 * a_, 537 + 191 * b_) for a_, b_ in HITP]
+T_U1 = T_HIT - 0.15; GRV = 470.0; OCHI = flip(W8[5]); OAN = (OCHI[0].shape[1] / 2.0, OCHI[0].shape[0] / 2.0)
 def kishi(t):                                                    # ①② 岸 → 岬 → 小屋の窓。若鳥9羽が飛び立って岬のドームへ。カメラは1枚の絵の中を寄っていく
-    cx, cy, z = zcam(t); im, P, Pd, s = misaki(cx, cy, z); u = seg(t, T_TOBU, T_HIT - 0.5)
-    if t > T_TOBU + 0.5: naka_e(im, Pd, MADO, tsukue(max(t, T_IN - 0.01), False) if z > 3.0 else _HEYA)                                     # 小屋の窓の中に部屋が見えている
+    cx, cy, z = zcam(t); im, P, Pd, s = misaki(cx, cy, z); u = seg(t, T_TOBU, T_U1); kd = s / ZP
+    if t > T_TOBU + 0.5: naka_e(im, Pd, MADO, tsukue(max(t, T_IN - 0.01), False) if z > 3.0 else _HEYA, mado=True)                          # 小屋の窓の中に部屋が見えている
     for j, (x0, y0, dp) in sorted(enumerate(WAKA), key=lambda q: q[1][1]):
-        if u >= 1: break
-        uj = min(max((u - 0.03 * (j % 4)) / 0.9, 0.0), 1.0); e = 1 - (1 - uj) ** 2.4; x = x0 + (TORI_E[0] + 6 + 9 * (j % 3) - x0) * e; y = y0 + (TORI_E[1] + 5 * (j % 4) - y0) * e - 150 * math.sin(math.pi * min(uj * 1.6, 1.0)) * 0.5
-        sc = (0.16 - 0.125 * e) * s / SB; X, Y = P(x, y); al = 1 - smooth(seg(uj, 0.8, 1.0))                                               # 遠ざかって小さくなり、ドームの手前で見えなくなる（ぶつかる所は見せない）
+        uh = 0.9 + 0.03 * (j % 4); uj = min(max((u - 0.03 * (j % 4)) / 0.9, 0.0), 1.0); e = (1 - (1 - uj) ** 3.63 + 0.54 * uj) / 1.54; hx, hy = HITD[j]; ax, ay = dm2al(hx, hy)   # はじめは速く、あとは遠ざかるぶんだけゆっくり（止まらずに当たる）
+        x = x0 + (ax - x0) * e; y = y0 + (ay - y0) * e - 150 * math.sin(math.pi * min(uj * 1.6, 1.0)) * 0.5 * (1 - uj ** 3)
+        sc = (0.16 - 0.13 * e) * s / SB; X, Y = P(x, y)
         if uj <= 0: put(im, WS, X, Y, sc * 1.25, anchor=F.FT[0], sy=1 - 0.08 * smooth(seg(t, T_TOBU - 0.35 + 0.04 * j, T_TOBU + 0.04 * j)))
-        elif al > 0.04:
-            p = (t * 5.6 + dp * 7) % 1.0; k = F.HORD[int(p * 6)]; sp = flip(WT[k]); an = (sp[0].shape[1] - F.HB[k][0], F.HB[k][1])
-            lay = im if al > 0.98 else im.copy(); put(lay, sp, X, Y - 8 * sc * math.sin(2 * math.pi * p), sc, anchor=an, rot=-10 * (1 - e))
-            if lay is not im: im[:] = cv2.addWeighted(im, 1 - al, lay, al, 0)
+        elif uj < 1:
+            p = (t * 5.6 + dp * 7) % 1.0; k = F.HORD[int(p * 6)]; sp = flip(WT[k]); an = (sp[0].shape[1] - F.HB[k][0], F.HB[k][1]); put(im, sp, X, Y - 8 * sc * math.sin(2 * math.pi * p), sc, anchor=an, rot=-10 * (1 - e))
+        else:
+            v = t - (T_TOBU + uh * (T_U1 - T_TOBU)); yg = 808.0 + 8 * (j % 3); tl = math.sqrt(2 * (yg - hy + 14) / GRV) + 0.06; w = min(v / tl, 1.0)
+            bx = hx - 46 * (1 - math.exp(-2.4 * min(v, tl))); by = min(hy - 30 * v + 0.5 * GRV * v * v, yg); X, Y = Pd(bx, by); sc = 0.03 * s / SB
+            if w >= 1: shadow(im, X, Y + 5 * kd, 36 * kd, 5 * kd, 0.28, col=(70, 60, 80))
+            put(im, OCHI, X, Y, sc, anchor=OAN, rot=(360 if j % 2 else -360) * (w * w * (3 - 2 * w)), sy=1.0 if w < 1 else 0.86)
+            if v < 0.26:                                           # 当たった所：短い線が5本、ぱっと開いて消える
+                X0, Y0 = Pd(hx, hy)
+                for q in range(5):
+                    an_ = math.radians(200 + 35 * q + 17 * j); r0, r1 = (9 + 60 * v) * kd, (9 + 60 * v + 13 * (1 - v / 0.26)) * kd; cv2.line(im, (int(X0 + r0 * math.cos(an_)), int(Y0 + r0 * math.sin(an_))), (int(X0 + r1 * math.cos(an_)), int(Y0 + r1 * math.sin(an_))), (250, 250, 252), max(int(2.2 * kd), 1), cv2.LINE_AA)
+            for q in range(2):                                     # 小さな羽が2枚、ゆれながら落ちて、小さくなって消える
+                fv = v - 0.03 * q; fr_ = 1 - fv / 1.25
+                if 0 < fv < 1.25:
+                    fx, fy = Pd(hx - 14 - 22 * q + 13 * math.sin(fv * 5.5 + q * 2 + j), hy + 6 + (58 + 16 * q) * fv); cv2.ellipse(im, (int(fx), int(fy)), (max(int(6.5 * kd * fr_), 1), max(int(2.6 * kd * fr_), 1)), 40 * math.sin(fv * 5.5 + q + j), 0, 360, (196, 200, 208), -1, cv2.LINE_AA)
     return im
-def naka_e(fr, P, rect, inner):                                  # 窓（絵の中の四角 rect）の中に、中の場面 inner を見せる。返り値：窓が画面をおおったときの中の場面の倍率
+def naka_e(fr, P, rect, inner, mado=False):                                  # 窓（絵の中の四角 rect）の中に、中の場面 inner を見せる。返り値：窓が画面をおおったときの中の場面の倍率
     (X0, Y0), (X1, Y1) = P(rect[0], rect[1]), P(rect[2], rect[3]); sc = max((Y1 - Y0) / H, (X1 - X0) / W); cx, cy = (X0 + X1) / 2, (Y0 + Y1) / 2
-    w = cv2.warpAffine(inner, np.float32([[sc, 0, cx - W / 2 * sc], [0, sc, cy - H / 2 * sc]]), (W, H), flags=cv2.INTER_AREA if sc < 0.6 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    if mado and sc < 0.3:                                        # 遠くの窓：中はピントが合っていない（あかりと机がぼんやり）。窓に近づくと、ピントが合ってくる
+        sg = 30.0 * (1 - sc / 0.3) ** 0.8; sm_ = cv2.GaussianBlur(cv2.resize(inner, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_AREA), (0, 0), max(sg / 4, 0.3)); k4 = sc * 4
+        w = cv2.warpAffine(sm_, np.float32([[k4, 0, cx - W / 2 * sc], [0, k4, cy - H / 2 * sc]]), (W, H), flags=cv2.INTER_AREA if k4 < 0.6 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    else: w = cv2.warpAffine(inner, np.float32([[sc, 0, cx - W / 2 * sc], [0, sc, cy - H / 2 * sc]]), (W, H), flags=cv2.INTER_AREA if sc < 0.6 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
     a, b, c, d = max(int(round(X0)), 0), max(int(round(Y0)), 0), min(int(round(X1)), W), min(int(round(Y1)), H)
-    if c > a and d > b: fr[b:d, a:c] = w[b:d, a:c]
+    if c > a and d > b:
+        q = w[b:d, a:c]
+        if mado:                                                 # 壁の厚み：窓の上と左のふちの内がわに影（中へ入るころには消える）
+            st = 0.42 * min(max(1 - sc * 1.5, 0.0), 1.0); hh, ww = d - b, c - a; gy = np.clip(1 - (np.arange(hh, dtype=np.float32) + b - Y0) / max((Y1 - Y0) * 0.2, 1), 0, 1)[:, None]; gx = np.clip(1 - (np.arange(ww, dtype=np.float32) + a - X0) / max((X1 - X0) * 0.13, 1), 0, 1)[None, :]
+            if st > 0.01: q = (q * (1 - st * np.maximum(gy, gx * 0.8))[..., None]).astype(np.uint8)
+        fr[b:d, a:c] = q
     return sc
 # 体の断面の絵（トレイの上）：4-5 と同じ絵・同じ作り
 TRAY = (935.0, 690.0); T_OUT = M['2022年'] - 0.25; POLY = np.array([(104, 0), (582, 0), (582, 262), (104, 328)], np.int32); WC = (343.0, 164.0); ZOUT = 4.12 * 1.04 / SB; SOUT = 328.0 * SB * ZOUT / H
+T_KIRU = M['調べて'] + 0.3; NEKA = (np.clip(W8[5][0].astype(np.float32) * np.array((0.88, 0.95, 1.0), np.float32), 0, 255).astype(np.uint8), W8[5][1])   # トレイの上の若鳥（机のあかりの色）
 _pm = np.zeros(TK.shape[:2], np.uint8); cv2.fillPoly(_pm, [POLY], 255, cv2.LINE_AA)
 CAM3 = [(T_IN, (900.0, 600.0, 1.0)), (M['内臓だけ'] - 0.2, (925.0, 650.0, 1.22)), (M['内臓だけ'] + 1.3, (TRAY[0] + 75, TRAY[1] + 5, 2.3)), (T_SOTO, (TRAY[0] + 75, TRAY[1] + 5, 2.3)), (T_SOTO + 1.4, (WC[0] + 40, 210.0, 1.6))]
 def tsukue(t, yoseru=True):
     hk = math.exp(-((t - M['脂肪で'] - 0.5) / 0.45) ** 2); n = DN.e(1.0, 1.0, hk); bw = 640.0; sc = bw / DN.NW; nh = int(DN.NH * sc); n = cv2.resize(n, (int(bw), nh), interpolation=cv2.INTER_AREA)
     al = cv2.resize(DN.AL, (int(bw), nh), interpolation=cv2.INTER_AREA)[..., None].astype(np.float32) / 255; tk = TK.copy(); x0, y0 = int(TRAY[0] - bw / 2), int(TRAY[1] - nh * 0.66)
-    sh = cv2.GaussianBlur(al, (0, 0), 9).reshape(nh, int(bw), 1); roi = tk[y0 + 10:y0 + 10 + nh, x0 + 8:x0 + 8 + int(bw)]; roi[:] = (roi * (1 - 0.22 * sh)).astype(np.uint8)
-    roi = tk[y0:y0 + nh, x0:x0 + int(bw)]; lit = np.clip(n.astype(np.float32) * np.array((0.88, 0.95, 1.0), np.float32), 0, 255); roi[:] = (roi * (1 - al) + lit * al).astype(np.uint8)
+    lit = np.clip(n.astype(np.float32) * np.array((0.88, 0.95, 1.0), np.float32), 0, 255); ak = seg(t, T_KIRU, T_KIRU + 0.3); ks = 1.0 if ak >= 1 else ak * (1 + 0.1 * math.sin(math.pi * ak))
+    if ak < 0.8:                                                 # 調べる前：トレイの上に、翼をたたんだ若鳥がそのまま横たわっている（窓の外から見えるのもこの姿）
+        bx, by = x0 + 350.0, y0 + 300.0; shadow(tk, bx + 10, by + 44, 300, 22, 0.2, col=(60, 70, 90)); put(tk, NEKA, bx, by, 1.69, anchor=(220.0, 45.0))
+    if ks > 0.03:                                                # 「調べてみると」：体の中の絵が、その場でふくらんで出る（板と同じ出し方）
+        if ks != 1.0: sw, sh_ = max(int(bw * ks), 2), max(int(nh * ks), 2); lit = cv2.resize(lit, (sw, sh_), interpolation=cv2.INTER_AREA); al = cv2.resize(al, (sw, sh_), interpolation=cv2.INTER_AREA)[..., None]; x0, y0 = int(x0 + 350 * (1 - ks)), int(y0 + 300 * (1 - ks))
+        else: sw, sh_ = int(bw), nh
+        sh = cv2.GaussianBlur(al, (0, 0), 9 * max(ks, 0.2)).reshape(sh_, sw, 1); roi = tk[y0 + 10:y0 + 10 + sh_, x0 + 8:x0 + 8 + sw]; roi[:] = (roi * (1 - 0.22 * sh)).astype(np.uint8)
+        roi = tk[y0:y0 + sh_, x0:x0 + sw]; roi[:] = (roi * (1 - al) + lit * al).astype(np.uint8)
     if t <= T_SOTO + 1.4: cx, cy, z = key(t, CAM3)
     else: e = seg(t, T_SOTO + 1.4, T_OUT); e2 = e * e * (3 - 2 * e); z = 1.6 * math.exp(math.log(ZOUT / 1.6) * e ** 1.4); cx, cy = WC[0] + 40 * (1 - e2), 210.0 + (WC[1] - 210.0) * e2
     im, P, s = view(tk, cx, cy, z); m, _, _ = view(_pm, cx, cy, z); X, Y = P(*WC); k = 328.0 * s / H                                         # 机の窓の外：海と夕空（2022年の鳥はここを飛ぶ）
@@ -113,15 +145,28 @@ _HEYA = tsukue(T_IN - 0.01, False)
 def ato(u):                                                      # 4-6 の続きの空（4-7 の頭で使う）：朝の空が夕方の色へ移り、鳥は飛びつづけ、カメラが下を向くと上へ出ていく
     t = T_END + u; im, lv, col = E.umi(t, float(np.interp(u, [0, 1.2], [3.12, 3.25]))); p = (t * 5.0) % 1.0; sc = 0.66; y = BY + 9 * math.sin(t * 0.9) - 760 * smooth(seg(u, 1.1, 2.0)); H8.oku(im, BX, y, sc, p, lv, sp=W8); return im
 def sora(t):                                                     # 4-5 の続きの空：夜が明けて、空が岸の絵の色に近づく。群れは飛びつづけ、カメラが下を向くと上へ出ていく
-    im, lv, col = E.umi(t, float(np.interp(t, [0, 1.3], [4.5, 4.77]))); up = 700 * smooth(seg(t, 1.2, 2.1))
+    im, lv, col = E.umi(S17.T_END + t, float(np.interp(t, [0, 1.3], [4.5, 4.77]))); up = 0.0   # 雲と波は 4-5 の続きの時刻で（場面の頭で雲が飛んでいた）。群れを上へ逃がすのはやめた（下の furi）
     for dx, dy, dp in sorted(S16.MURE_T, key=lambda m: m[1]):
         p = (t * 5.0 + dp + 0.33) % 1.0; sc = 0.5 * (1 + dy / 900.0); H8.oku(im, S17.LX + dx + 150 * sc, S17.LY + dy + 12 * sc - up + 8 * math.sin((t + S17.T_END) * 0.9 + dp * 6), sc * 1.02, p, lv)
     return im
+# 作り手（12月25日・メモ「4-6（1秒）ここバグってる」）：前は、群れが画面の上の端にかかったまま絵を下へずらしていたので、端の1行がのびて、鳥から上へ茶色い棒が出ていた。空と岸が透けて重なる一瞬もあった
+#   → 縦に続いた1枚（上から：岸の空・つなぎの空・海の上）を作り、その中をカメラが上へ動いて止まり、下へ動く。群れも雲も朝日も、海と一緒に下へ出ていく。絵はのばさない・透かさない
+FA_, FB_, FG_ = 0.95, 2.4, 420
+def furi(t):
+    k = seg(t, FA_, FB_); a = kishi(t); fill = cv2.GaussianBlur(a[0:1], (0, 0), 160, borderType=cv2.BORDER_REPLICATE).astype(np.float32)          # 岸の絵のいちばん上の空の色（横にならして、すじを出さない）
+    if k >= 0.52:
+        n = int(round(H * (1 - smooth((k - 0.52) / 0.48))))
+        if n <= 0: return a
+        g = (np.linspace(0, 1, 90, dtype=np.float32)[:, None, None]) * 1.0; wb = min(n / 240.0, 1.0); a2 = a.astype(np.float32); a2[:90] = a2[:90] * (1 - wb * (1 - g)) + fill * (wb * (1 - g))
+        out = np.repeat(fill, H, axis=0); out[n:] = a2[:H - n]; return out.astype(np.uint8)
+    b = sora(t).astype(np.float32); top = np.median(b[0:3].reshape(-1, 3), axis=0); g = np.linspace(0, 1, 70, dtype=np.float32)[:, None, None]; b[:70] = top * (1 - g) + b[:70] * g    # 上の端にかかった雲は、すっと空の色へ
+    gg = np.linspace(0, 1, FG_, dtype=np.float32)[:, None, None]; gg = gg * gg * (3 - 2 * gg); mid = fill * (1 - gg) + top * gg
+    y = int(round((H + FG_) * (1 - smooth(k / 0.52)))); return np.vstack([np.repeat(fill, H, axis=0), mid, b]).astype(np.uint8)[y:y + H]
 def zoom(im, z):
     return im if z <= 1.001 else cv2.warpAffine(im, np.float32([[z, 0, W / 2 * (1 - z)], [0, z, H / 2 * (1 - z)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 def frame(t):
-    if t < 1.2: fr = sora(t)                                                                                     # 4-5 の夜の海の上。夜が明ける
-    elif t < 2.1: fr = TS.miage(kishi(t), sora(t), 1 - seg(t, 1.2, 2.1), 640)                                    # カメラが下を向くと、アラスカの岸（1987年）
+    if t < FA_: fr = sora(t)                                                                                     # 4-5 の夜の海の上。夜が明ける
+    elif t < FB_: fr = furi(t)                                                                                   # カメラが空を見上げ、下を向くと、アラスカの岸（1987年）
     elif t < T_IN: fr = kishi(t)                                                                                 # 1枚の絵の中を、岸 → 岬 → 小屋の窓へ寄っていく
     elif t < T_OUT: fr = zoom(tsukue(t), 1 + (SIN - 1) * (1 - smooth(seg(t, T_IN, T_IN + 0.9))))                 # 窓が画面いっぱいになったら、そのまま部屋の中（少し引く）
     else: fr = zoom(umi(t), 1 + (SOUT - 1) * (1 - smooth(seg(t, T_OUT, T_OUT + 0.9))))                           # 机の窓が画面いっぱいになったら、そのまま外
