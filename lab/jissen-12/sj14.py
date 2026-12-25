@@ -36,17 +36,50 @@ NAMI = [(_r.uniform(0, 2200), _r.uniform(0.02, 1.0), _r.uniform(40, 150)) for _ 
 def kumo(im, x, y, s, col):
     for dx, dy, r in ((0, 0, 40), (62, -16, 54), (130, -4, 44), (188, 8, 30), (-54, 8, 28)): cv2.circle(im, (int(x + dx * s), int(y + dy * s)), int(r * s), col, -1, cv2.LINE_AA)
     cv2.ellipse(im, (int(x + 66 * s), int(y + 22 * s)), (int(150 * s), int(24 * s)), 0, 0, 360, col, -1, cv2.LINE_AA)
+# ---- 海の面（作り手・12月25日「海の表現がチープすぎる」→ 下絵 4-2-3〜5 の OK）：線だけの波をやめて、うねりの帯を奥から手前へ重ねる ----
+#   奥ほど帯が細く・低く・ゆっくり、手前ほど広く・高く・速い。帯の背に明るい面、手前の大きいうねりに白波。低い太陽・月の下に光の道
+_ru = np.random.RandomState(21); NOBI = 15
+UNERI = [((i / (NOBI - 1.0)) ** 1.75, _ru.uniform(0, 6.28), _ru.uniform(0, 6.28), _ru.uniform(0.85, 1.2)) for i in range(NOBI)]
+SHIRO = [(_ru.uniform(0, 2600), _ru.randint(5, NOBI - 1), _ru.uniform(0.6, 1.3), _ru.uniform(0, 5)) for _ in range(26)]
+MICHI = [(_ru.uniform(0, 1) ** 1.35, _ru.normal(0, 1), _ru.uniform(0.35, 1), _ru.uniform(0, 6.28)) for _ in range(120)]
+_ux = np.arange(-16, W + 41, 8, dtype=np.float32)
+def uneri_y(i, x, t):
+    u, p1, p2, q = UNERI[i]; L = (150 + 900 * u) * q; v = 30 + 420 * u; am = 2 + 30 * u; X = (x - v * t) * 2 * math.pi / L
+    s1 = 0.5 + 0.5 * np.sin(X + p1); return HZ + 3 + (H - HZ + 10) * u + am * 0.6 - am * (s1 ** 1.7 + 0.28 * np.sin(X * 2.3 + p2 + t * 0.8)) + 3 * u * math.sin(t * 1.3 + p2)      # 山はとがり気味・谷は平ら
+def umi_men(im, t, top, bot, stop, sbot, dw, nw, ph):
+    lo = max(0.0, 1 - abs(((ph + 0.5) % 1.0) - 0.5) / 0.26) if dw > 0.5 else 0
+    for i in range(NOBI):
+        u = UNERI[i][0]; g = u ** 0.6; c = stop * (1 - g) + sbot * g; c = c * (1.0 + 0.055 * (-1) ** i) ; ys = uneri_y(i, _ux, t); P = np.stack([_ux, ys], 1)
+        cv2.fillPoly(im, [np.int32(16 * np.vstack([P, [(W + 40, H + 60), (-20, H + 60)]]))], tuple(float(v) for v in np.clip(c, 0, 255)), cv2.LINE_AA, 4)
+        th = 3 + 15 * u; sl = np.gradient(ys); k = np.clip(-sl * (1.4 - 0.9 * u) + 0.25, 0, 1); hc = np.clip(c * 0.80 + (bot * 0.5 + 255 * 0.5 * (0.35 + 0.65 * dw)) * 0.20 + 4, 0, 255)      # 光の当たる側の背だけ明るい
+        cv2.fillPoly(im, [np.int32(16 * np.vstack([P, np.stack([_ux, ys + 1 + th * k], 1)[::-1]]))], tuple(float(v) for v in hc), cv2.LINE_AA, 4)
+        wc = np.clip(c * 0.25 + 255 * 0.75 * (0.34 + 0.66 * dw) * np.array((1.0, 0.98, 0.95)), 0, 255)
+        for x, li, s_, pp in SHIRO:                                                          # 白波：手前の帯の山の上で、立っては消える
+            if li != i: continue
+            a = math.sin(math.pi * (((t + pp) * 0.45) % 1.0)); xx = (x + (30 + 420 * u) * t) % (W + 500) - 250; ln = (26 + 92 * u) * s_ * a
+            if ln < 8: continue
+            xs = np.linspace(-1, 1, 13); yb = np.interp(xx + xs * ln, _ux, ys); h_ = (3 + 9 * u) * s_ * a * np.sqrt(np.clip(1 - xs * xs, 0, 1)); q_ = np.stack([xx + xs * ln, yb - h_ * 0.5], 1); r_ = np.stack([xx + xs * ln, yb + h_ * (0.5 + 0.45 * np.sin(xs * 9 + pp))], 1)[::-1]
+            cv2.fillPoly(im, [np.int32(16 * np.vstack([q_, r_]))], tuple(float(v) for v in wc), cv2.LINE_AA, 4)
+    for k0, c0 in ((0.0, (214, 242, 255)), (0.5, (226, 226, 220))):                          # 光の道
+        w_ = ((ph - k0 + 0.5) % 1.0) - 0.5; lim = 0.27 if k0 == 0 else 0.225
+        if abs(w_) >= lim: continue
+        x0 = W * (0.5 - 1.75 * w_); st = 0.30 + 0.62 * min(abs(w_) / 0.22, 1) if k0 == 0 else 0.62
+        lay = im.copy()
+        for v, dx, wd, p in MICHI:
+            y = HZ + 4 + v * (H - HZ - 14); br = (0.5 + 0.5 * math.sin(t * 5 + p)) ** 0.7; wd_ = (8 + 95 * v) * wd * br
+            if wd_ > 3: cv2.ellipse(lay, (int((x0 + dx * (9 + 74 * v)) * 8), int(y * 8)), (int(wd_ * 8), int((1.3 + 4.6 * v) * 8)), 0, 0, 360, c0, -1, cv2.LINE_AA, 3)
+        cv2.addWeighted(lay, st, im, 1 - st, 0, im)
 KUMO_DX = 0.0
 def umi(t, ph=None):
     ph = phase(t) if ph is None else ph; top, bot, lv = iro(ph); dw = 0.5 + 0.5 * math.cos(2 * math.pi * ph); nw = max(0.0, math.cos(2 * math.pi * (ph - 0.5)))
-    stop, sbot = bot * 0.55 + np.array((150, 96, 40), np.float32) * 0.45 * (0.35 + 0.65 * dw), top * 0.4 + np.array((90, 50, 20), np.float32) * 0.5 * (0.3 + 0.7 * dw)
+    stop, sbot = bot * 0.62 + np.array((176, 118, 30), np.float32) * 0.38 * (0.30 + 0.70 * dw), top * 0.34 + np.array((150, 78, 8), np.float32) * 0.66 * (0.26 + 0.74 * dw)     # 海の色：遠くは空の下のふちの色を映し、手前は深い青
     g1 = np.linspace(0, 1, HZ, dtype=np.float32)[:, None]; g2 = np.linspace(0, 1, H - HZ, dtype=np.float32)[:, None]
     col = np.vstack([top * (1 - g1) + bot * g1, stop * (1 - g2) + sbot * g2]).astype(np.uint8); im = np.repeat(col[:, None, :], W, axis=1)
     if nw > 0.05:                                                   # 星と月
         for x, y, r in HOSHI: cv2.circle(im, (x, y), int(r), tuple(int(v) for v in np.clip(col[y].astype(np.float32) + 150 * nw, 0, 255)), -1, cv2.LINE_AA)
     for k0, c0 in ((0.0, (210, 244, 255)), (0.5, (236, 240, 244))):  # 太陽（昼）と月（夜）：右から上って左へ沈む
         u = ((ph - k0 + 0.5) % 1.0) - 0.5
-        if abs(u) < 0.27:
+        if abs(u) < (0.27 if k0 == 0 else 0.225):                      # 日が沈むのと月がのぼるのを、同じ画面に並べない（空の反対側なので）
             x = W * (0.5 - 1.75 * u); y = HZ + 60 - 560 * math.cos(math.pi * u / 0.54); gl = im.copy(); cv2.circle(gl, (int(x), int(y)), 130, c0, -1, cv2.LINE_AA); im = cv2.addWeighted(im, 0.86, gl, 0.14, 0)
             cv2.circle(im, (int(x), int(y)), 58 if k0 == 0 else 50, c0, -1, cv2.LINE_AA)
             if k0:                                                  # 月はまるく。うすい模様を3つ
@@ -54,9 +87,7 @@ def umi(t, ph=None):
     im[HZ:] = np.repeat(col[HZ:, None, :], W, axis=1)               # 太陽・月は水平線の下にかくれる
     ccol = tuple(int(v) for v in np.clip(bot * 0.34 + 255 * 0.66 * (0.42 + 0.58 * dw), 0, 255))
     for x, y, s in KUMO: kumo(im, (x + (26 + 60 * s) * t + KUMO_DX * (0.5 + 0.5 * s)) % 2700 - 350, y, s, ccol)   # 雲：大きい（近い）ほど速く流れる
-    for x, yf, ln in NAMI:                                          # 波の光：手前ほど大きく速い
-        y = int(HZ + 14 + yf * yf * (H - HZ - 20)); xx = (x + (120 + 1100 * yf) * t) % (W + 400) - 200; c = np.clip(col[y].astype(np.float32) + 26 + 30 * dw, 0, 255)
-        cv2.line(im, (int(xx), y), (int(xx + ln * (0.4 + yf)), y), tuple(int(v) for v in c), 2 + int(4 * yf), cv2.LINE_AA)
+    umi_men(im, t, top, bot, stop, sbot, dw, nw, ph)
     return im, lv, col
 def hikari(sp, lv): return (np.clip(sp[0].astype(np.float32) * lv, 0, 255).astype(np.uint8), sp[1])
 def tobu(im, t, bx, by, sc, lv, hz=5.5, rot=0.0):                   # 羽ばたいて飛ぶ鳥（くちばしの先が bx,by）。打ちおろしで体が少し上がる
