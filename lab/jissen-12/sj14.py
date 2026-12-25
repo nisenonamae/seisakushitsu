@@ -49,7 +49,7 @@ def uneri_y(i, x, t):
 def umi_men(im, t, top, bot, stop, sbot, dw, nw, ph, lv):
     lo = max(0.0, 1 - abs(((ph + 0.5) % 1.0) - 0.5) / 0.26) if dw > 0.5 else 0
     for i in range(NOBI):
-        umi_mono(im, t, i, lv, dw); u = UNERI[i][0]; g = u ** 0.6; c = stop * (1 - g) + sbot * g; c = c * (1.0 + 0.055 * (-1) ** i) ; ys = uneri_y(i, _ux, t); P = np.stack([_ux, ys], 1)
+        u = UNERI[i][0]; g = u ** 0.6; c = stop * (1 - g) + sbot * g; c = c * (1.0 + 0.055 * (-1) ** i) ; ys = uneri_y(i, _ux, t); P = np.stack([_ux, ys], 1)
         cv2.fillPoly(im, [np.int32(16 * np.vstack([P, [(W + 40, H + 60), (-20, H + 60)]]))], tuple(float(v) for v in np.clip(c, 0, 255)), cv2.LINE_AA, 4)
         th = 3 + 15 * u; sl = np.gradient(ys); k = np.clip(-sl * (1.4 - 0.9 * u) + 0.25, 0, 1); hc = np.clip(c * 0.80 + (bot * 0.5 + 255 * 0.5 * (0.35 + 0.65 * dw)) * 0.20 + 4, 0, 255)      # 光の当たる側の背だけ明るい
         cv2.fillPoly(im, [np.int32(16 * np.vstack([P, np.stack([_ux, ys + 1 + th * k], 1)[::-1]]))], tuple(float(v) for v in hc), cv2.LINE_AA, 4)
@@ -87,7 +87,7 @@ def KUMO_IRO(n, c):                                                 # 雲に、�
         if len(_kc) > 60: _kc.clear()
         _kc[k] = np.clip(KUMO6[n][0].astype(np.float32) * (np.array(c, np.float32) / 255 * 1.04), 0, 255).astype(np.uint8)
     return _kc[k]
-# ---- 海の上の物：サンゴの島2つ・漁船2せき（帯と帯のあいだに置くので、手前のうねりに足もとがかくれる）----
+# ---- 使っていない（作り手・12月25日「海はいいが、その間の島とかそういう奴らはいらない」）海の上の物：サンゴの島2つ・漁船2せき（帯と帯のあいだに置くので、手前のうねりに足もとがかくれる）----
 _so, _sa = nuki('sj14_shima_fune.png'); SHIMA = [kiridashi(_so, _sa, b_) for b_ in ((0, 150, 836, 420), (850, 150, 1660, 420))]; FUNE = [kiridashi(_so, _sa, b_, 1) for b_ in ((40, 520, 760, 900), (850, 500, 1660, 900))]
 AKARI = [np.clip((o_[..., 1].astype(np.float32) - 150) / 60, 0, 1) * np.clip((o_[..., 2].astype(np.float32) - o_[..., 0] - 18) / 40, 0, 1) for o_, a_ in FUNE]
 def umi_mono(im, t, i, lv, dw):
@@ -161,14 +161,12 @@ class Riku:
             asa = np.where(s.ok & (s.u < 0.15 + 0.75 * k + s.zi), 0.34, 0).astype(np.float32)                                     # 波の内側：浅い水の明るい色
             fo, asa = (cv2.warpAffine(q_.astype(np.float32), M_, (W, H))[..., None] for q_ in (fo, asa)); f = f * (1 - asa) + np.array((196, 206, 190), np.float32) * lv * asa; f = f * (1 - fo) + np.array((250, 250, 248), np.float32) * np.clip(lv * 1.05, 0, 1.0) * fo
         a = a[..., None]; return np.clip(f * (1 - a) + o * a, 0, 255).astype(np.uint8)
-YUU, GOU, NYU = Riku('sj14_yuufutsu.png', 316), Riku('sj14_goushuu.png', 326, nami=False), Riku('sj14_newguinea.png', 350)
+YUU, GOU = Riku('sj14_yuufutsu.png', 316), Riku('sj14_goushuu.png', 326, nami=False)
 def riku(im, t, lv):
     """下絵 4-2-1・2・6・7（作り手 OK・12月25日）。鳥は左へ飛ぶので、陸は左から来て右へ抜ける"""
     if t < T_UMI + 3.05:                                                                       # 勇払の湿原 → 川の口・砂浜 → 海。1枚の続いた絵
         u = t - T_UMI; z = 1.28; v = seg(u, 0.35, 3.0); x = -165 * z + 2240 * (0.35 * v + 0.65 * v * v)
         return YUU.oku(im, z, x, t, np.clip(lv * 0.25 + 0.75, 0, 1)) if x < W - 540 * z + 60 else im      # 絵がもう夕方の光なので、色はあまり重ねない
-    if 12.4 < t < 16.4:                                                                        # ニューギニアの森と山
-        z = 1.40; x = -1600 * z + (W + 1500 * z) * seg(t, 12.5, 16.2); return NYU.oku(im, z, x, t, lv)
     if t >= 16.1:                                                                              # オーストラリア：岬の先が左から見え、近づくにつれて大きく
         e = 1 - (1 - seg(t, 16.15, T_WET - 0.2)) ** 1.7; z = 0.74 + 0.50 * e; x = -1420 * z * (1 - e); return GOU.oku(im, z, x, t, np.clip(lv * 0.7 + 0.3, 0, 1.02), 0.42 * (1 - e), iro(phase(t))[1])
     return im
