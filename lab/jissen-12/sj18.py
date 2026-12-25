@@ -143,7 +143,7 @@ def umi(t):
 import sj16 as S16
 _HEYA = tsukue(T_IN - 0.01, False)
 def ato(u):                                                      # 4-6 の続きの空（4-7 の頭で使う）：朝の空が夕方の色へ移り、鳥は飛びつづけ、カメラが下を向くと上へ出ていく
-    t = T_END + u; im, lv, col = E.umi(t, float(np.interp(u, [0, 1.2], [3.12, 3.25]))); p = (t * 5.0) % 1.0; sc = 0.66; y = BY + 9 * math.sin(t * 0.9) - 760 * smooth(seg(u, 1.1, 2.0)); H8.oku(im, BX, y, sc, p, lv, sp=W8); return im
+    t = T_END + u; im, lv, col = E.umi(t, float(np.interp(u, [0, 1.2], [3.12, 3.25]))); p = (t * 5.0) % 1.0; sc = 0.66; y = BY + 9 * math.sin(t * 0.9); H8.oku(im, BX, y, sc, p, lv, sp=W8); return im   # 鳥を上へ逃がすのはやめた（12月25日。次の 4-7 のつなぎ furi.miage で、空と一緒に下へ出ていく）
 def sora(t):                                                     # 4-5 の続きの空：夜が明けて、空が岸の絵の色に近づく。群れは飛びつづけ、カメラが下を向くと上へ出ていく
     im, lv, col = E.umi(S17.T_END + t, float(np.interp(t, [0, 1.3], [4.5, 4.77]))); up = 0.0   # 雲と波は 4-5 の続きの時刻で（場面の頭で雲が飛んでいた）。群れを上へ逃がすのはやめた（下の furi）
     for dx, dy, dp in sorted(S16.MURE_T, key=lambda m: m[1]):
