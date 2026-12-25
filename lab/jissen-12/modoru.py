@@ -1,14 +1,15 @@
 # 現実へ戻る＋sj06：ネズミの景色から部屋へ戻る → 幻灯機の光が消える → 窓へ寄ると、外は春の朝 → 窓を抜けて野原へ → コウノトリが降りてくる
 #   作り手（2026-12-16）：「現実に戻る動きは君の案でいい」「コウノトリの場面は今の絵柄でつくりなおす」
 # 言葉と画面
-#   笑ってしまいますが       → ネズミの景色が丸の中へ縮み、幻灯機の部屋に戻る
-#   ほかに説明のしようが     → 幻灯機の光がふっと消える（空想はここまで）。カメラが窓のほうへ動きだす
-#   なかったのでしょう       → 窓の外が、秋の夕方から春の朝に変わっていく
+#   （12月25日・ログ F が下絵 `shitae_f.py`「それで進めてみていいよ」で作り直し）
+#   笑ってしまいますが       → 1-6 の続き：巣穴のまわりから春になり、穴からツバメが飛び出す（setsu3.haru_e・tsubame）
+#   ほかに説明のしようが     → 景色が丸の中へ縮んで部屋に戻る。窓の外は、いつのまにか夜。幻灯機の光とろうそくが消える
+#   なかったのでしょう       → 窓の外が、同じ景色のまま夜から朝へ（絵を透かして替えない。光だけが変わる）
 #   この論争を片づけたのは   → 窓へ寄っていき、窓を抜けて外へ
-#   学者ではなく             → 春の野原と地主の屋敷（空想の場面にあった「古い紙のふち」は、ここから無い＝現実）
-#   1羽のコウノトリでした    → 右上の空の遠くに、1羽。ゆったり羽ばたいて近づいてくる
-#   1822年の春、ドイツの〜   → 滑空と羽ばたきをまぜながら、だんだん大きく、低く
-#   降りてきます             → 翼を立ててブレーキ、脚を出して、草地に降りる。翼をたたんで立つ
+#   学者ではなく1羽の        → 止まらずに空を見上げる。太陽の前を、1羽の影が横切る
+#   コウノトリ〜1822年の春   → 影がゆるい弧をかいて、頭の上を越えていく（真下から見た絵。逆光なので影）
+#   ドイツのある地主の       → 下を向くと地主の屋敷。大きな鳥の影が、屋根から野原へすべる
+#   降りてきます             → 右の空から本物が来て、翼を立ててブレーキ、草地に降りる
 import sys, os, math, json, numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import setsu3 as S3x
@@ -21,26 +22,42 @@ from scipy.interpolate import PchipInterpolator as _P
 W, H, FPS = 1920, 1080, 30
 AI = Z3.AI; IW, IH = Z3.IW, Z3.IH
 NA = json.load(open('/tmp/narr_vv/sj05b_yukkuri.json'))['all']; NB = json.load(open('/tmp/narr_vv/sj06_yukkuri.json'))['all']
-TA = 0.9; LA = 0.3; LB = LA + NA['dur'] + 0.3
+TA0 = 1.18; TA = 1.82; LA = 0.3; LB = LA + NA['dur'] + 0.3
 MA = {w: LA + v for w, v in NA['marks'].items()}; MB = {w: LB + v for w, v in NB['marks'].items()}
 T_OFF = MA['説明の'] + 0.25; T_WIN = MB['学者では'] + 0.25; T_END = LB + NB['dur'] + 0.4
 
 # ---- 部屋 ----
 ROOM_ON = S3x.room_img(1.0)                                            # ネズミの影絵が映っている部屋
 SOTO = Z3.SOTO; HARU = load(AI + 'sj06_haru.png')
-CAM = [(TA, 836, 470.5, Z3.FULL), (T_OFF + 1.55, 836, 470.5, Z3.FULL), (LB + 0.75, 470, 390, 2.3), (T_WIN, Z3.PANE[0], Z3.PANE[1], 10.6)]
+CAM = [(TA, 836, 470.5, Z3.FULL), (T_OFF + 1.55, 836, 470.5, Z3.FULL), (LB + 0.7, 417, 330, 2.3), (T_WIN, 120, 168, 10.6)]   # 左の窓ガラスを抜ける（映写機が前をふさがない）
 _ct = [k[0] for k in CAM]; _c = [_P(_ct, [k[i] for k in CAM]) for i in (1, 2)]; _cz = _P(_ct, [math.log(k[3]) for k in CAM])
 SO_IN, SO_OUT = 1.13, 1.17
+# ---- 窓の外：同じ景色（sj06_haru）の夜 → 夜明け → 朝。光の色だけを変える ----
+_hf = HARU.astype(np.float32); _e = np.clip(np.arange(170) / 170.0, 0, 1)[:, None, None]; _hf[:170] = np.median(_hf[:4], axis=(0, 1)) * (1 - _e) + _hf[:170] * _e; ASA = _hf.astype(np.uint8)   # 上のほうを、足す空の色へなじませる（境目の横線を消す）
+_gy = np.linspace(0, 1, HARU.shape[0], dtype=np.float32)[:, None, None]
+_lm = ((_hf[..., 2] > 222) & (_hf[..., 1] > 165) & (_hf[..., 1] < 222) & (_hf[..., 0] < 158)).astype(np.uint8); _lm[:270] = 0; _lm[655:] = 0; _lm = cv2.morphologyEx(_lm, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)).astype(np.float32)
+_lg = cv2.GaussianBlur(_lm, (0, 0), 16)[..., None]; _lm = cv2.GaussianBlur(_lm, (0, 0), 0.8)[..., None]                # 屋敷の窓のあかりと、そのにじみ
+_yoru = _hf * np.float32((0.60, 0.34, 0.27)) + _gy * np.float32((14, 10, 22)); _yoru = _yoru * (1 - _lm) + np.float32((96, 196, 252)) * _lm + _lg * np.float32((20, 60, 90))
+_rs = np.random.RandomState(4)
+for _i in range(60):                                                  # 星（屋敷・木・雲にはかけない）
+    _x, _y = int(_rs.uniform(0, 1672)), int(_rs.uniform(0, 430)); _r = int(_rs.choice([1, 1, 2]))
+    if (_y < 60 or _y > 135 or _x > 540) and (_y < 250 or _x > 760): cv2.circle(_yoru, (_x, _y), _r, (232, 226, 214), -1, cv2.LINE_AA)
+_ak = np.exp(-((_gy * 941 - 540) / 170.0) ** 2); _akeru = _hf * np.float32((0.86, 0.74, 0.86)) + _ak * np.float32((-14, 12, 34))
+YORU_ = np.clip(_yoru, 0, 255).astype(np.uint8); AKE = np.clip(_akeru, 0, 255).astype(np.uint8)
+def soto_e(m):                                                        # m：0 夜 → 0.5 夜明け → 1 朝（同じ絵なので、混ぜても二重にならない）
+    if m <= 0: return YORU_
+    if m >= 1: return ASA
+    return cv2.addWeighted(YORU_, 1 - 2 * m, AKE, 2 * m, 0) if m < 0.5 else cv2.addWeighted(AKE, 2 - 2 * m, ASA, 2 * m - 1, 0)
 def outside2(t, vx, vy, Z):
     k = smooth(seg(math.log(10.6 / Z), 0, math.log(10.6 / Z3.FULL))); so = SO_IN + (SO_OUT - SO_IN) * (1 - k)
     wcx, wcy = (Z3.WINC[0] - vx) * Z, (Z3.WINC[1] + 40 - vy) * Z; w = k ** 2.2
     ox, oy = W / 2 + (wcx - W / 2) * w, H / 2 + (wcy - H / 2) * w
     Mo = np.array([[so, 0, ox - 836 * so], [0, so, oy - 470 * so]], np.float32)
-    m = smooth(seg(t, T_L0, T_L1)); img = SOTO if m <= 0 else HARU if m >= 1 else cv2.addWeighted(SOTO, 1 - m, HARU, m, 0)
+    img = soto_e(seg(t, T_L0, T_YK))
     return cv2.warpAffine(img, Mo, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 # ろうそく（作り手・2026-12-16「幻灯機の光が消えるのと同じくらいで、ろうそくの火もアニメーションで消える。そしたら窓からの光が浮かび上がってくる。そして窓の中を見たら…」）
 T_C0 = T_OFF + 0.12; T_C1 = T_C0 + 0.5                                 # 火が小さくなって消える
-T_L0, T_L1 = T_C1 + 0.3, T_C1 + 1.45                                   # 暗い部屋に、窓の光が浮かび上がる
+T_L0, T_L1 = T_C1 + 0.1, T_C1 + 1.9; T_YK = T_WIN - 0.15                                   # 暗い部屋に、窓の光が浮かび上がる
 _fa = Z3.FLAME_A; FCX = float((_fa.sum(axis=0) * np.arange(_fa.shape[1])).sum() / _fa.sum()) + Z3.FX0
 def candle(fr, t):
     """火が細く低くなって消え、細い煙が1すじ上がる"""
@@ -85,6 +102,29 @@ def room2(t):
     return (rc * ra + fr * (1 - ra)).astype(np.uint8)
 
 # ---- 野原とコウノトリ ----
+def _harusora():                                                      # 野原の絵の上に空を 900 行足した1枚（sj07._harusora と同じ作り。sj07 はこのファイルを読むので、写しを置く）
+    h = _hf; so = load(AI + 'sj07_sora.png').astype(np.float32); top = np.median(h[:4], axis=(0, 1)); up = np.array((250, 206, 160), np.float32); g = np.linspace(0, 1, 900, dtype=np.float32)[:, None, None]; g = g * g * (3 - 2 * g)
+    ex = np.repeat(up * (1 - g) + top * g, 1672, 1);
+    med = np.median(so, axis=1, keepdims=True); a = np.clip((np.abs(so - med).sum(2) - 14) / 22, 0, 1); a[610:] = 0; a = cv2.GaussianBlur(cv2.morphologyEx(a, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)), (0, 0), 0.8)[..., None]
+    y0 = 150; ex[y0:y0 + 620] = ex[y0:y0 + 620] * (1 - a[:620]) + so[:620] * a[:620]; return np.clip(np.vstack([ex, h]), 0, 255).astype(np.uint8)
+HSK = _harusora(); HI = (1010.0, -455.0, 60.0)                        # 太陽（野原の絵の座標。空は y が負）
+def _hi():
+    g = np.zeros((HSK.shape[0], HSK.shape[1]), np.float32); c = (int(HI[0]), int(HI[1] + 900)); cv2.circle(g, c, int(HI[2] * 1.9), 0.5, -1, cv2.LINE_AA); g = cv2.GaussianBlur(g, (0, 0), 38); im = HSK.astype(np.float32); im = im * (1 - g[..., None]) + np.float32((214, 244, 255)) * g[..., None]; im = im.astype(np.uint8); cv2.circle(im, c, int(HI[2]), (224, 249, 255), -1, cv2.LINE_AA); return im
+HSH = _hi()
+# 真下から見た、翼を広げて滑るコウノトリ（ai/sj06_kou_shita.png・ChatGPT・12月25日）。平らな1枚を、飛ぶ向きに回して、見上げる角度ぶん縦につぶす＝本物の見え方
+def _shita():
+    t_ = load(AI + 'sj06_kou_shita.png').astype(np.float32); al = np.clip(1 - (np.minimum(t_[..., 0], t_[..., 2]) - t_[..., 1]) / 110.0, 0, 1); al[al < 0.06] = 0; c = np.clip((t_ - (1 - al[..., None]) * np.array((255, 0, 255), np.float32)) / np.maximum(al[..., None], 0.3), 0, 255); return cv2.resize(c, None, fx=0.6, fy=0.6, interpolation=cv2.INTER_AREA), cv2.resize(al, None, fx=0.6, fy=0.6, interpolation=cv2.INTER_AREA)
+SHO, SHA = _shita(); SPAN = 1640 * 0.6; SHC = (835 * 0.6, 440 * 0.6)     # 翼の端から端まで・重心
+_sy = np.zeros(SHA.shape, np.float32); _nk = (SHC[0], 235 * 0.6); _u = np.array((math.cos(math.radians(65.0) - math.pi / 2), math.sin(math.radians(65.0) - math.pi / 2)))
+_a, _b = np.array(_nk) + _u * 273 / 262 * 0.32 * SPAN * 0.38, np.array(_nk) - _u * 273 / 262 * 0.32 * SPAN * 0.62; cv2.line(_sy, tuple(int(v) for v in _a), tuple(int(v) for v in _b), 1.0, 7, cv2.LINE_AA)
+SHA_Y = np.maximum(SHA, _sy); SHO[_sy > 0.2] = (60, 70, 90)              # 首の槍も入っている（影なので、細い線にしか見えない）
+def shita(fr, x, y, span, muki, tsubu, col, koi, al=1.0, bank=1.0):    # muki：飛ぶ向き（度。0＝右、90＝画面の下）。tsubu：縦のつぶれ。koi：影の濃さ（1＝col 1色）
+    k = span / SPAN; r = math.radians(muki + 90); c, s_ = math.cos(r), math.sin(r); A = np.array([[k * c * bank, -k * s_], [k * s_ * tsubu * bank, k * c * tsubu]]); M_ = np.float32([[A[0, 0], A[0, 1], x - A[0, 0] * SHC[0] - A[0, 1] * SHC[1]], [A[1, 0], A[1, 1], y - A[1, 0] * SHC[0] - A[1, 1] * SHC[1]]])
+    fl = cv2.INTER_AREA if k < 0.5 else cv2.INTER_LINEAR; src = SHA_Y; so = SHO
+    if k < 0.45: q = 0.5 if k > 0.2 else 0.25; src = cv2.resize(src, None, fx=q, fy=q, interpolation=cv2.INTER_AREA); so = cv2.resize(so, None, fx=q, fy=q, interpolation=cv2.INTER_AREA); M_[:, :2] /= q
+    a = cv2.warpAffine(src, M_, (W, H), flags=cv2.INTER_LINEAR)[..., None] * al
+    if a.max() < 0.01: return
+    o = cv2.warpAffine(so, M_, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) if koi < 1 else 0; o = o * (1 - koi) + np.float32(col) * koi; fr[:] = (fr * (1 - a) + o * a).astype(np.uint8)
 def _sheet(name, rows):
     o, a = keyG(load(AI + name)); return comps(o, a, minA=4000, rows=rows)
 def _beak(sp):                                                        # くちばしの先（左はし）
@@ -126,16 +166,16 @@ def _traj(z0):
     L = np.concatenate([[0], np.cumsum(np.sqrt(np.diff(X) ** 2 + np.diff(Y) ** 2 + np.diff(z) ** 2))])
     v = np.minimum(10.0, np.sqrt(3.0 ** 2 + 2 * 3.0 * (L[-1] - L))); tt = np.concatenate([[0], np.cumsum(np.diff(L) / ((v[:-1] + v[1:]) / 2))])
     return tt, X, Y, z
-_want = T_TD - (MB['1羽の'] - 0.35); _lo, _hi = 20.0, 200.0
+_want = 1.3; _lo, _hi_ = 12.5, 200.0                                   # 本物が見えるのは、降りる手前の 1.3 秒だけ（それまでは影で見せる）
 for _ in range(40):
-    _z0 = (_lo + _hi) / 2
+    _z0 = (_lo + _hi_) / 2
     if _traj(_z0)[0][-1] < _want: _lo = _z0
-    else: _hi = _z0
+    else: _hi_ = _z0
 TR = _traj(_z0); T_FL = float(TR[0][-1]); T_B0 = T_TD - T_FL
 def fly_at(u):
     X, Y, z = (float(np.interp(u, TR[0], TR[k])) for k in (1, 2, 3)); ppm = PPM1 * Z1 / z
     return CX0 + X * ppm, HY + (HC - Y) * ppm, SC1 * Z1 / z, Y
-HZ = 2.3; FLAPS = [(0.0, 0.26), (0.33, 0.58)]                         # 羽ばたく区間（全体の割合）。あいだは翼を広げて滑る。0.58 からは降りる滑空
+HZ = 2.3; FLAPS = [(0.0, 0.3)]                         # 羽ばたく区間（全体の割合）。あいだは翼を広げて滑る。0.58 からは降りる滑空
 def _eye(sp):
     o, a_ = sp; m = (o.astype(int).sum(axis=2) < 150) & (a_ > 0.8); m[:, o.shape[1] // 2:] = False; ys, xs = np.where(m)
     return (float(xs.mean()), float(ys.mean())) if len(xs) > 3 else None
@@ -162,17 +202,40 @@ def stork(fr, t, S, z):
         c = int(u * HZ * 12) % 12; lift = -6 * sc * z * math.sin(2 * math.pi * (c - 1) / 12)     # 打ちおろしで体が少し浮く
     else: c = 3; lift = 2.5 * sc * z * math.sin(u * 2.4); rot += 1.6 * math.sin(u * 1.7)           # 滑空：翼を水平に広げ、ゆっくり揺れる
     bird(fr, FLP[c], FA[c], sx, sy + lift, sc * z, FNECK[c], rot=rot)
-FC = [(T_WIN, 836, 470, SO_OUT), (T_B0 + 1.5, 900, 470, 1.2), (T_TD, 985, 600, 1.45), (T_END + 0.5, 975, 610, 1.5)]
+_fo = [(T_WIN, 836, 470, SO_OUT), (MB['1羽の'] - 0.35 + 1.5, 900, 470, 1.2), (T_TD, 985, 600, 1.45), (T_END + 0.5, 975, 610, 1.5)]; _END = [float(_P([k[0] for k in _fo], [k[i] for k in _fo])(T_END)) for i in (1, 2, 3)]   # 終わりの画面は前の版と同じ（2-3 がここから続く）
+T_KG0, T_KG1 = MB['ドイツの'] + 0.02, MB['土地に'] + 0.12              # 地面をすべる影
+FC = [(T_WIN, 836, 470, SO_OUT), (T_WIN + 0.12, 836, 452, SO_OUT), (T_WIN + 1.0, 930, -380, 1.25), (MB['1822年'] - 0.1, 925, -425, 1.38), (MB['1822年'] + 0.75, 895, -470, 1.42), (MB['春'] + 0.05, 870, -470, 1.42), (MB['ドイツの'] + 0.3, 640, 400, 1.42), (T_KG1 + 0.1, 800, 545, 1.42), (T_TD, 975, 602, 1.47), (T_END, *_END), (T_END + 1.0, *_END)]
 _ft = [k[0] for k in FC]; _f = [_P(_ft, [k[i] for k in FC]) for i in (1, 2, 3)]
+# 空の1羽：ゆるい弧。向き 180度（左へ）→ 上へ（こちらの頭の上へ）。実物は半径 21〜22m・秒速 9.5m・1周 15.5秒（GPS の調べ・PNAS 2008）なので、2.9秒で 80度ほど
+T_S0, T_S1 = T_WIN + 0.35, MB['春'] + 0.45
+def _ko():
+    n = 200; u = np.linspace(0, 1, n); ph = 176 + 84 * (3 * u ** 2 - 2 * u ** 3) ** 0.9; sp = 72 * np.exp(1.6 * u ** 1.2); x = np.zeros(n); y = np.zeros(n)
+    for i in range(1, n): v = 8.6 * sp[i] / (n - 1); x[i] = x[i - 1] + v * math.cos(math.radians(ph[i])); y[i] = y[i - 1] + v * math.sin(math.radians(ph[i])) * 0.72
+    j = int(n * (T_WIN + 1.08 - T_S0) / (T_S1 - T_S0)); return u, x - x[j] + HI[0], y - y[j] + HI[1] + 6, sp, ph                  # j：太陽の前を通る所
+KO = _ko()
+KG = [(0.0, 60, 420, 200, 0.42), (0.3, 330, 392, 205, 0.42), (0.40, 470, 500, 200, 0.36), (0.52, 650, 650, 215, 0.34), (0.78, 1090, 770, 290, 0.36), (1.0, 1640, 930, 400, 0.38)]
+_kt = [k[0] for k in KG]; _kf = [_P(_kt, [k[i] for k in KG]) for i in (1, 2, 3, 4)]
+def _ukeru():                                                         # 影が落ちてよい所：屋根と、地面だけ（壁・木・空にかかると、宙に浮いた線に見える）
+    c = _hf[330, 200]; m = (np.abs(_hf - c).sum(2) < 60).astype(np.uint8); m[:225] = 0; m[430:] = 0; m[:, 480:] = 0; m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((41, 41), np.uint8)); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((15, 15), np.uint8)); m[566:] = 1; return cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.2)
+UKERU = _ukeru()
 def field(t):
-    z = float(_f[2](t)); cx = min(max(float(_f[0](t)), W / 2 / z), 1672 - W / 2 / z) if z >= Z3.FULL else 836; cy = min(max(float(_f[1](t)), H / 2 / z), 941 - H / 2 / z) if z >= Z3.FULL else 470
-    Mo = np.array([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]], np.float32)
-    fr = cv2.warpAffine(HARU, Mo, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    stork(fr, t, lambda x, y: (Mo[0, 0] * x + Mo[0, 2], Mo[1, 1] * y + Mo[1, 2]), z)
-    NEN.draw(fr, 1822, 960, 150, NEN.op(t, MB['1822年'] - 0.15, MB['ドイツの'] + 0.35)); return fr   # 年の札：「1822年」で開き、「ドイツの」のあとで閉じる
+    z = max(float(_f[2](t)), W / 1672.0); cx = min(max(float(_f[0](t)), W / 2 / z), 1672 - W / 2 / z); cy = min(max(float(_f[1](t)), -900 + H / 2 / z), 941 - H / 2 / z)
+    Mo = np.array([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]], np.float32); Ms = Mo.copy(); Ms[1, 2] -= 900 * z
+    fr = cv2.warpAffine(HSH, Ms, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); S = lambda x, y: (Mo[0, 0] * x + Mo[0, 2], Mo[1, 1] * y + Mo[1, 2])
+    if T_S0 < t < T_S1:                                                 # 空の1羽（逆光の影）
+        u = (t - T_S0) / (T_S1 - T_S0); x, y, sp, ph = (float(np.interp(u, KO[0], KO[i])) for i in (1, 2, 3, 4)); sx, sy = S(x, y); shita(fr, sx, sy + 3 * math.sin(t * 2.1), sp * z, ph, 0.72, (92, 58, 52), 0.93, bank=0.94)
+    if T_KG0 < t < T_KG1:                                               # 屋根から野原へすべる影
+        u = seg(t, T_KG0, T_KG1); x, y, sp, tb = (float(g(u)) for g in _kf); x2, y2 = (float(g(min(u + 0.03, 1.0))) for g in _kf[:2]); sx, sy = S(x, y); gd = y > 560
+        b4 = fr.copy(); shita(fr, sx, sy, sp * z, math.degrees(math.atan2((y2 - y) / tb, x2 - x)) if u < 0.97 else 40, tb, (58, 98, 84) if gd else (96, 44, 70), 1.0, al=0.42)
+        mk = cv2.warpAffine(UKERU, Mo, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); fr[:] = cv2.blendLinear(fr, b4, mk, 1 - mk)
+    stork(fr, t, S, z)
+    NEN.draw(fr, 1822, 960, 150, NEN.op(t, MB['1822年'] - 0.15, MB['ドイツの'] + 0.1)); return fr   # 年の札：「1822年」で開き、「ドイツの」で閉じる
 def frame(t):
+    if t < TA0: return S3x.mouse_frame(S3x.T_END - 0.04 + t)            # 1-6 の続き：春になって、穴からツバメが飛び出す
     if t < TA:
-        e = 1 - smooth(seg(t, 0, TA)); return S2.room_shot(t, e, 1.0, S3x.mouse_frame(S3x.T_END - 0.04 + t), 1.0 if t < TA * 0.93 else 0, hiraku=1 - smooth(seg(t, TA * 0.2, TA * 0.95)))   # 透かさず、丸く閉じる（12月25日・ログ F）
+        u = seg(t, TA0, TA); sv = Z3.SOTO; Z3.SOTO = YORU_              # 部屋に戻ると、窓の外は夜
+        try: return S2.room_shot(t, 1 - smooth(u), 1.0, S3x.mouse_frame(S3x.T_END - 0.04 + t), 1.0 if u < 0.93 else 0, hiraku=1 - smooth(seg(u, 0.2, 0.95)))
+        finally: Z3.SOTO = sv
     if t < T_WIN: return room2(t)
     return field(t)
 if __name__ == '__main__':
@@ -185,6 +248,6 @@ if __name__ == '__main__':
         cv2.imwrite(out, np.vstack([np.hstack(ims[i:i + 4]) for i in range(0, len(ims), 4)])); print(out)
     else:
         def fmb(t):
-            if TA * 0.2 < t < T_WIN: a = frame(t - 1 / 240).astype(np.uint16) + frame(t).astype(np.uint16) + frame(t + 1 / 240).astype(np.uint16); return (a // 3).astype(np.uint8)
+            if TA0 < t < T_WIN: a = frame(t - 1 / 240).astype(np.uint16) + frame(t).astype(np.uint16) + frame(t + 1 / 240).astype(np.uint16); return (a // 3).astype(np.uint8)
             return frame(t)
         encode(fmb, int(T_END * FPS), out); print(out, T_END, LA, LB)

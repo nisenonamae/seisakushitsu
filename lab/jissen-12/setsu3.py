@@ -1,15 +1,17 @@
 # 説③「冬のあいだだけネズミに姿を変えている」：月の場面から部屋へ戻る → スライドが送られる → ネズミの影絵へ寄って入る → 雪の野原
 # 言葉と画面
 #   （語りの前）     → 月の景色が丸の中へ縮み、幻灯機の部屋に戻る。影絵が横へ送られ、ネズミの影絵に替わる
-#   さらには         → ネズミの影絵へ寄る。影絵が色のついた雪の野原に変わる
-#   冬のあいだだけ   → 雪の上に立つツバメ。雪が降ってきて、寒さに身を縮める
-#   ネズミに姿を変えているのだ → ぴょこ、ぴょこ、と少しずつネズミに変わっていく（耳が出る・しっぽが伸びる・灰色になる）
-#   と言う人まで     → 自分の前足を見てびっくり → 切り株の根元の巣穴へ走りこむ
+#   （12月25日・ログ F が下絵 `shitae_f.py`「それで進めてみていいよ」で作り直し）
+#   さらには         → ネズミの影絵へ寄る。影絵が色のついた雪の野原に変わる。切り株も村もはじめから見えている
+#   冬のあいだだけ   → ツバメへぐっと寄る。背中に雪がつもって、ふるえる
+#   ネズミに姿を変えているのだ → 体をぶるっと3回ふる。ふるたびに雪が飛び、耳が出る・しっぽが伸びる・灰色になる（跳ねない）
+#   と言う人まで     → 引いて、切り株の根元の巣穴へ走りこむ
+#   （次の 2-1「笑ってしまいますが」の頭まで続く）→ 穴のまわりから雪がとけて春になり、穴からツバメが飛び出す（haru_e）
 import sys, os, math, json, numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import setsu2 as S2
 import zenza3 as Z3, sj03 as S3
-from kumi import load, encode, put, cells, shadow
+from kumi import load, encode, put, cells, blend
 from zenza3 import seg, smooth
 from scipy.interpolate import PchipInterpolator as _P
 W, H, FPS = 1920, 1080, 30
@@ -27,7 +29,7 @@ def _anc(sp):                                                         # 足も�
     return (float(xs.mean()), h - 2.0)
 ANC = [_anc(s) for s in CE]; ANC[0] = (162.0, 175.0); ANC[1] = (150.0, 157.0)   # ツバメの2コマは、尾の先が足より下にあるので、足の裏の場所を目で読んだ（12月25日・ログ F：影が尾の下に出て、足が浮いていた）
 KS = 0.66                                                             # シートの絵 → 野原の絵の大きさ
-X0, Y0 = 700.0, 872.0; HOLE = (1424.0, 790.0); PM = (1405.0, 886.0)   # 走る道すじ：手前を右へ → 穴の前で奥へ曲がる
+X0, Y0 = 880.0, 885.0; HOLE = (1424.0, 790.0); PM = (1405.0, 886.0)   # 走る道すじ：手前を右へ → 穴の前で奥へ曲がる
 # なめらかな変身：コマとコマの間を、形の「ふちからの距離」を混ぜてつなぐ（輪郭が少しずつ動く）。色は溶かす
 MCW, MCH = 440, 440; MANC = (220.0, 384.0)
 def _prep(i):
@@ -40,7 +42,7 @@ def _prep(i):
 MOR = {i: _prep(i) for i in range(0, 8)}
 def henshin(p):
     i = min(int(p), 6); f = min(max(p - i, 0.0), 1.0); (s0, c0), (s1, c1) = MOR[i], MOR[i + 1]
-    sd = s0 * (1 - f) + s1 * f; return (np.clip(c0 * (1 - f) + c1 * f, 0, 255).astype(np.uint8), np.clip(sd * 0.8 + 0.5, 0, 1))
+    sd = s0 * (1 - f) + s1 * f; fc = smooth(seg(f, 0.38, 0.62)); return (np.clip(c0 * (1 - fc) + c1 * fc, 0, 255).astype(np.uint8), np.clip(sd * 0.8 + 0.5, 0, 1))
 EYE0, EYE1 = (48.0, -158.0), (63.0, -137.0)                             # 足の裏から見た目の場所（コマ0・1）
 def chijimu(f):
     """身をちぢめる（コマ0 → 1）：2枚とも、足は動かさず目が同じ所に来るように傾け、形がほぼ同じになった所で入れかえる（混ぜると目や尾が二重に見える）"""
@@ -70,21 +72,75 @@ _n, _l, _st, _c = cv2.connectedComponentsWithStats(_hm); _k = _l[62, 60]; ANA = 
 AX0, AY0, AW, AH = _st[_k][0] + 1380, _st[_k][1] + 700, _st[_k][2], _st[_k][3]; ACX = AX0 + AW / 2.0; ABOT = AY0 + AH
 MIERU = ANA.copy(); MIERU[int(ABOT) - 1:, :] = 255; MIERU = cv2.GaussianBlur(MIERU, (0, 0), 1.0)     # 見えてよい所：穴の中と、穴の下の線より手前（雪の上）
 ANA_C = BG[int(AY0 + AH * 0.5), int(ACX)].astype(np.float32)
-T_SHV = M['冬のあいだ'] + 0.45; T_M0 = M['ネズミに'] - 0.25; T_M1 = SW[-1] + 0.45; T_BIK = T_M1 + 0.2; T_R0 = M['と言う人'] + 0.05; T_R1 = T_R0 + 0.95; T_H = T_R1 + 0.62
-CAM = [(T_IN - 1.2, 770, 690, 1.9), (M['ネズミに'], 745, 730, 2.3), (T_R0, 760, 735, 2.4), (T_R1 - 0.1, 1215, 700, 1.95), (T_END + 0.6, 1240, 692, 1.88)]
+T_SHV = M['冬のあいだ'] + 0.3; T_M0 = M['ネズミに'] - 0.02; T_M1 = M['と言う人'] - 0.06; T_BIK = T_M1 + 0.2; T_R0 = M['と言う人'] + 0.05; T_R1 = T_R0 + 0.95; T_H = T_R1 + 0.62
+CAM = [(T_IN - 1.2, 1000, 566, 1.40), (M['冬のあいだ'] - 0.1, 1000, 566, 1.42), (M['ネズミに'] - 0.05, 893, 826, 4.0), (T_R0 - 0.1, 893, 824, 4.2), (T_R1 - 0.12, 1190, 712, 2.05), (T_H + 0.1, 1240, 692, 1.95), (T_H + 1.4, 1215, 640, 1.72)]
+# ---- 背中の雪と、体をぶるっとふる所 ----
+BURU = [(T_M0 + 0.02 + k * (T_M1 - T_M0 - 0.02) / 3, 0.34) for k in range(3)]     # 3回（始まり・長さ）
+def kage(dst, x, y, rx, ry, al, col):                                 # 足もとの影（kumi.shadow は、大きく寄るとぼけの端が四角く切れるので、まわりを広く取る）
+    p = int(ry * 1.6) + 4; lay = np.zeros((int(ry * 2) + 2 * p, int(rx * 2) + 2 * p), np.float32); cv2.ellipse(lay, (lay.shape[1] // 2, lay.shape[0] // 2), (int(rx), int(ry)), 0, 0, 360, 1, -1, cv2.LINE_AA)
+    lay = cv2.GaussianBlur(lay, (0, 0), max(ry * 0.4, 1)); c = np.empty(lay.shape + (3,), np.uint8); c[:] = col; blend(dst, c, lay * al, int(x - lay.shape[1] / 2), int(y - lay.shape[0] / 2))
+def buru(t):                                                          # ふっている強さ 0〜1 と、体の傾き（度）
+    for a_, d_ in BURU:
+        if a_ <= t < a_ + d_: q = (t - a_) / d_; e = math.sin(math.pi * q); return e, 6.5 * e * math.sin(2 * math.pi * 11 * (t - a_))
+    return 0.0, 0.0
+def sugata(t):                                                        # 変身の進み：ふっているあいだだけ進む（コマ 1 → 6）
+    return 1 + sum((5 / 3.0) * smooth(seg(t, a_ + 0.03, a_ + d_)) for a_, d_ in BURU)
+def yuki_ryo(t):                                                      # 背中の雪の厚さ 0〜1
+    v = smooth(seg(t, T_IN - 0.5, T_M0))
+    for (a_, d_), n in zip(BURU, (0.45, 0.16, 0.0)): v = v + (n - v) * smooth(seg(t, a_ + 0.04, a_ + 0.2)) if t > a_ else v
+    return v
+def yuki_noseru(sp, ryo):                                             # 頭と背中の上のふちに沿って、雪を置く（MANC の大きさの絵にだけ使う）
+    if ryo <= 0.02: return sp
+    o, a_ = sp; m = a_ > 0.5; top = np.where(m.any(axis=0), m.argmax(axis=0), 9999); xs = np.where(top < 9999)[0]; hx = xs.max()
+    xs = np.arange(max(xs.min(), hx - 190), hx - 34); tp = cv2.GaussianBlur(top[xs].astype(np.float32)[None], (0, 0), 3)[0]; u = (xs - xs[0]) / max(len(xs) - 1, 1)
+    th = ryo * np.clip(np.sin(np.pi * u) ** 0.45, 0, 1) * (13 + 4 * np.sin(xs * 0.11) + 2.5 * np.sin(xs * 0.27 + 1)); k = tp < 330          # 尾の先のほうには積もらない
+    if k.sum() < 8: return sp
+    up = np.stack([xs[k], tp[k] - th[k]], 1); lo = np.stack([xs[k], tp[k] + 5 + 3 * np.sin(xs[k] * 0.19)], 1); lay = np.zeros((MCH, MCW), np.uint8); cv2.fillPoly(lay, [np.int32(np.round(np.vstack([up, lo[::-1]]) * 8))], 255, cv2.LINE_AA, 3)
+    al = (lay.astype(np.float32) / 255)[..., None]; sh = np.roll(al, -4, axis=0); col = np.float32((255, 248, 246)) * sh + np.float32((236, 214, 214)) * (1 - sh)
+    return ((o * (1 - al) + col * al).astype(np.uint8), np.maximum(a_, al[..., 0]))
+_rb = np.random.RandomState(8); TOBI = [(k, _rb.uniform(-60, 45), _rb.uniform(-115, -60), _rb.uniform(-1, 1), _rb.uniform(0.35, 1.0), _rb.uniform(2.2, 6.0), _rb.uniform(0, 0.16)) for k in range(3) for _ in range((30, 18, 10)[k])]
+def yuki_tobi(fr, t, S, Z):                                           # ふり飛ばされた雪のかたまり（放物線で落ちる）
+    for k, ox, oy, vx_, vy_, r_, dl in TOBI:
+        w = t - BURU[k][0] - 0.03 - dl
+        if not 0 < w < 0.75: continue
+        x = X0 + ox * KS + vx_ * 190 * w; y = Y0 + oy * KS - vy_ * 150 * w + 0.5 * 620 * w * w
+        if y > Y0 + 8: continue
+        px, py = S(x, y); cv2.circle(fr, (int(px), int(py)), max(int(r_ * KS * Z * 0.75), 2), (255, 249, 247), -1, cv2.LINE_AA)
 _ct = [k[0] for k in CAM]; _c = [_P(_ct, [k[i] for k in CAM]) for i in (1, 2)]; _cz = _P(_ct, [math.log(k[3]) for k in CAM])
 rng = np.random.RandomState(5); FLK = [(rng.uniform(0, BW), rng.uniform(0, BH), rng.uniform(22, 48), rng.uniform(1.6, 3.6), rng.uniform(0, 6.28)) for _ in range(70)]
+# ---- 春（2-1「笑ってしまいますが」）：穴のまわりから雪がとけていき、穴からツバメが飛び出す ----
+HRU = load(AI + 'sj05_haru.png'); T_HARU = T_H - 0.12; T_HARU1 = T_HARU + 0.8; T_DE = T_H + 0.38
+_yy, _xx = np.mgrid[0:BH, 0:BW].astype(np.float32); HD = np.hypot(_xx - 1440.0, (_yy - 800.0) * 1.25)
+HD = HD + np.clip(HD / 300, 0, 1) * (30 * np.sin(_xx * 0.017 + 1) * np.cos(_yy * 0.023) + 14 * np.sin(_xx * 0.05 + _yy * 0.04))     # とける境目は、まっすぐな丸にしない
+def haru_e(t):
+    if t <= T_HARU: return BG
+    k = seg(t, T_HARU, T_HARU1)
+    if k >= 1: return HRU
+    R_ = 1650 * (0.35 * k + 0.65 * k * k); a = np.clip((R_ - HD) / 26 + 0.5, 0, 1); f = np.clip(1 - np.abs(R_ - HD + 6) / 9, 0, 1) * 0.6
+    a = a[..., None]; f = f[..., None]; return (BG * (1 - a) * (1 - f) + HRU * a * (1 - f) + np.float32((255, 246, 240)) * f).astype(np.uint8)   # 境目に、とけかけの白いふち
+SIDE = cells(load(AI + 'sj01_flap.png'))
+def _me(sp):                                                          # 目の場所（コマごとに体がずれない基準）
+    o, a_ = sp[:2]; h, w = a_.shape; m = (o.astype(int).sum(axis=2) < 130) & (a_ > 0.9); m[:, :int(w * 0.62)] = False; ys, xs = np.where(m); return (float(np.median(xs)), float(np.median(ys))) if len(xs) > 4 else (w * 0.86, h * 0.2)
+SME = [_me(s_) for s_ in SIDE]
+def tsubame(fr, t, S, Z):
+    """穴から飛び出して、手前へ回りながら左上へ。速さははじめから出ている"""
+    u = (t - T_DE) / 0.95
+    if u >= 1.25: return
+    x = ACX - 640 * u - 120 * u * u; y = ABOT - 26 - 80 * u - 560 * u ** 1.7; sc = 0.6 + 1.9 * min(u, 1.2) ** 0.8; al = min(u / 0.05, 1.0)
+    dx = -640 - 240 * u; dy = -80 - 952 * u ** 0.7; ang = math.degrees(math.atan2(-dy, -dx)); k = int((t - T_DE) * 8.5 * 12 + 1) % 12; o, a_ = SIDE[k][:2]; o = o[:, ::-1]; a_ = a_[:, ::-1]; e = SME[k]
+    sx, sy = S(x, y); put(fr, (np.ascontiguousarray(o), np.ascontiguousarray(a_)), sx, sy, KS * sc * Z * 0.62, anchor=(a_.shape[1] - 1 - e[0], e[1]), rot=-(ang * 0.55) + 14, alpha=al)
 def field(t):
     tt = min(max(t, _ct[0]), _ct[-1]); Z = math.exp(float(_cz(tt))); cx, cy = float(_c[0](tt)), float(_c[1](tt))
     vx = min(max(cx - W / 2 / Z, 0), BW - W / Z); vy = min(max(cy - H / 2 / Z, 0), BH - H / Z)
     Mx = np.array([[Z, 0, -vx * Z], [0, Z, -vy * Z]], np.float32)
-    fr = cv2.warpAffine(BG, Mx, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    fr = cv2.warpAffine(haru_e(t), Mx, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
     S = lambda x, y: ((x - vx) * Z, (y - vy) * Z)
     # --- 主役 ---（2版：作り手・2026-12-19「もっとぬるぬるっと。跳ねるやつをやめて」→ 跳ねない。形は少しずつ変わり、色は溶ける）
     x, y, sc, al = X0, Y0, 1.0, 1.0; sp, anc = None, None; hide = False; kura = 0.0
-    if t < T_SHV: sp, anc = chijimu(smooth(seg(t, T_SHV - 0.4, T_SHV))), MANC
-    elif t < T_M0: i = 1; x += 1.6 * math.sin(t * 52) * (1 - seg(t, T_M0 - 0.3, T_M0))   # 寒さでふるえる
-    elif t < T_M1: sp, anc = henshin(1 + 5 * smooth(seg(t, T_M0, T_M1)) ), MANC
+    rot = 0.0
+    if t < T_SHV: sp, anc = yuki_noseru(chijimu(smooth(seg(t, T_SHV - 0.4, T_SHV))), yuki_ryo(t)), MANC
+    elif t < T_M0: sp, anc = yuki_noseru(chijimu(1.0), yuki_ryo(t)), MANC; x += 1.1 * math.sin(t * 52)                                  # 寒さでふるえる
+    elif t < T_M1: sp, anc = yuki_noseru(henshin(sugata(t)), yuki_ryo(t)), MANC; b_, rot = buru(t); x += 1.4 * b_ * math.sin(t * 95)
     elif t < T_R0: sp, anc = henshin(6.0), MANC                         # 白目でびっくりするコマは使わない（作り手・2026-12-19）
     else:
         u = seg(t, T_R0, T_R1); d = u ** 1.5; ex, ey = ACX, ABOT + 3.0
@@ -103,17 +159,22 @@ def field(t):
     if sp is None: sp, anc = CE[i][:2], ANC[i]
     sx, sy = S(x, y)
     if al > 0 and not hide:
-        shadow(fr, sx, sy + 2 * Z, 46 * KS * Z * sc * 1.6, 7 * KS * Z * sc * 1.6, 0.3 * al, col=(150, 105, 125))
-        put(fr, sp, sx, sy, KS * sc * Z, anchor=anc, alpha=al)
+        kage(fr, sx, sy + 2 * Z, 46 * KS * Z * sc * 1.6, 7 * KS * Z * sc * 1.6, 0.3 * al, col=(150, 105, 125))
+        put(fr, sp, sx, sy, KS * sc * Z, anchor=anc, alpha=al, rot=rot)
+        if T_M0 < t < T_M1 + 0.8: yuki_tobi(fr, t, S, Z)
     elif al > 0:
         lay = fr.copy(); put(lay, sp, sx, sy, KS * sc * Z, anchor=anc, alpha=al)
         mk = cv2.warpAffine(MIERU, Mx, (W, H), flags=cv2.INTER_LINEAR).astype(np.float32)[..., None] / 255; an = cv2.warpAffine(ANA, Mx, (W, H), flags=cv2.INTER_LINEAR).astype(np.float32)[..., None] / 255
         lay = lay.astype(np.float32); lay = lay * (1 - kura * an) + ANA_C * (kura * an)                    # 穴の中に入った分は、穴の暗さへ
         fr[:] = (fr * (1 - mk) + lay * mk).astype(np.uint8)
+    if t > T_DE: tsubame(fr, t, S, Z)
     # --- 雪 ---
-    ov = fr.copy()
+    ov = fr.copy(); yamu = seg(t, T_HARU - 0.5, T_HARU + 0.35)          # 春になると、雪は上から順にやむ
     for fx, fy, v, r, ph in FLK:
-        yy = (fy + v * t) % BH; xx = fx + 9 * math.sin(t * 0.9 + ph); px, py = S(xx, yy)
+        if yamu >= 1: break
+        yy = (fy + v * t) % BH; r = r * (1 - yamu)
+        if r < 0.4: continue
+        xx = fx + 9 * math.sin(t * 0.9 + ph); px, py = S(xx, yy)
         if -5 < px < W + 5 and -5 < py < H + 5: cv2.circle(ov, (int(px), int(py)), max(int(r * Z * 0.55), 1), (255, 250, 250), -1, cv2.LINE_AA)
     cv2.addWeighted(ov, 0.8, fr, 0.2, 0, fr)
     return fr
