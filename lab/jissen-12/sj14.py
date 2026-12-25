@@ -36,6 +36,7 @@ NAMI = [(_r.uniform(0, 2200), _r.uniform(0.02, 1.0), _r.uniform(40, 150)) for _ 
 def kumo(im, x, y, s, col):
     for dx, dy, r in ((0, 0, 40), (62, -16, 54), (130, -4, 44), (188, 8, 30), (-54, 8, 28)): cv2.circle(im, (int(x + dx * s), int(y + dy * s)), int(r * s), col, -1, cv2.LINE_AA)
     cv2.ellipse(im, (int(x + 66 * s), int(y + 22 * s)), (int(150 * s), int(24 * s)), 0, 0, 360, col, -1, cv2.LINE_AA)
+KUMO_DX = 0.0
 def umi(t, ph=None):
     ph = phase(t) if ph is None else ph; top, bot, lv = iro(ph); dw = 0.5 + 0.5 * math.cos(2 * math.pi * ph); nw = max(0.0, math.cos(2 * math.pi * (ph - 0.5)))
     stop, sbot = bot * 0.55 + np.array((150, 96, 40), np.float32) * 0.45 * (0.35 + 0.65 * dw), top * 0.4 + np.array((90, 50, 20), np.float32) * 0.5 * (0.3 + 0.7 * dw)
@@ -52,7 +53,7 @@ def umi(t, ph=None):
                 for dx, dy, r in ((-16, -12, 13), (14, 6, 9), (-6, 20, 7)): cv2.circle(im, (int(x + dx), int(y + dy)), r, (212, 218, 226), -1, cv2.LINE_AA)
     im[HZ:] = np.repeat(col[HZ:, None, :], W, axis=1)               # 太陽・月は水平線の下にかくれる
     ccol = tuple(int(v) for v in np.clip(bot * 0.34 + 255 * 0.66 * (0.42 + 0.58 * dw), 0, 255))
-    for x, y, s in KUMO: kumo(im, (x + (26 + 60 * s) * t) % 2700 - 350, y, s, ccol)   # 雲：大きい（近い）ほど速く流れる
+    for x, y, s in KUMO: kumo(im, (x + (26 + 60 * s) * t + KUMO_DX * (0.5 + 0.5 * s)) % 2700 - 350, y, s, ccol)   # 雲：大きい（近い）ほど速く流れる
     for x, yf, ln in NAMI:                                          # 波の光：手前ほど大きく速い
         y = int(HZ + 14 + yf * yf * (H - HZ - 20)); xx = (x + (120 + 1100 * yf) * t) % (W + 400) - 200; c = np.clip(col[y].astype(np.float32) + 26 + 30 * dw, 0, 255)
         cv2.line(im, (int(xx), y), (int(xx + ln * (0.4 + yf)), y), tuple(int(v) for v in c), 2 + int(4 * yf), cv2.LINE_AA)
@@ -206,16 +207,32 @@ def tsunagu(oku, jimen, d, boke=520):
     if d >= H + boke: return oku
     c0 = jimen[0].astype(np.float32).mean(0); a = np.clip((np.arange(H, dtype=np.float32) - (d - boke)) / boke, 0, 1) if d > 0 else np.ones(H, np.float32); a = (a * a * (3 - 2 * a))[:, None, None]
     out = (oku * (1 - a) + c0 * a).astype(np.uint8)
-    if d < H: out[max(d, 0):] = jimen[:H - max(d, 0)]
+    if d < H:
+        n = max(d, 0); out[n:] = jimen[:H - n]; g = min(n, 160, H - n)
+        if g > 1: u = np.linspace(0, 1, g, dtype=np.float32)[:, None, None]; out[n:n + g] = (jimen[:g] * u + c0 * (1 - u)).astype(np.uint8)      # 絵の上のふちと空の、つぎ目をなじませる
     return out
-T_P0, T_P1, T_P2 = T_TOBU, T_TOBU + 0.95, T_TOBU + 1.75                                    # 上を向く → 空だけ → 前を向く
+T_P0, T_P1, T_P2 = T_TOBU, T_TOBU + 1.0, T_TOBU + 1.75                                     # 飛び出す → 空だけ → 前を向く
+# 飛び立ち（作り手・12月25日「飛び立ちが変すぎる。なぜなら真上に飛んでいるから」）：前の版は鳥を画面の同じ所に置いて景色を真下へ流したので、真上に上がって見えた。
+#   直し：鳥は斜め前（左上・約33度）へ、1秒で体7.5こぶん飛び出す。カメラは少し遅れて追う＝はじめは鳥が画面の左へ走り、そのあと追いつく。草は鳥と逆の右下へ、手前ほど速く流れる
+FX, FY_ = 0.84, 0.54
+def susunda(w): return 410 * (4.5 * w + 3.0 * w * w)                                       # 飛び出してからの道のり（体の長さ 410px）
+def tori_xy(w):
+    """画面の中の鳥：左上へ走る → カメラが追いつくと、ゆっくり右へ下がって、いつもの場所（900, 420）へ"""
+    a = 1 - (1 - min(w / 0.42, 1)) ** 2; b = smooth(min(max((w - 0.25) / 1.5, 0), 1)); x0, y0 = D.BIRDX - 200, 968 - 230
+    return x0 - 400 * a + (900 - x0 + 400) * b, y0 - 260 * a + (420 - y0 + 260) * b
+def kusa_pan(t, pan):
+    """草むら（鳥なし）を、カメラが左へ pan だけ動いて見た絵。層ごとに動く速さが違う"""
+    c = D.CAM1 - pan; ix = int(np.clip(200 + c * 0.04, 0, D._bg.shape[1] - W)); im = D._bg[:, ix:ix + W].copy(); D.kusa_layer(im, 0, c, t); D.kusa_layer(im, 1, c, t); D.kusa_layer(im, 1, c, t, fuchi=True); kx = D.BIRDX + 228 + pan * 0.62
+    if kx < W + 80: cv2.ellipse(im, (int(kx), 1012), (46, 7), 0, 0, 360, (60, 80, 70), -1, cv2.LINE_AA); put(im, D.KAN, kx, 1010, 1.0, anchor=(38, 148))
+    D.kusa_layer(im, 2, c, t); D.kusa_layer(im, 3, c, t); return im
 def tobitatsu(t):
-    d = (H + 520) * smooth(seg(t, T_P0, T_P1)); dy = 620 * (1 - smooth(seg(t, T_P1 - 0.3, T_P2))); tm = max(t, T_UMI); im, lv, _ = umi(t); oku = sageru(riku(im, tm, lv), dy)
-    im = tsunagu(oku, D.kusa(D.T_END + t, tobu=5.0), d) if d < H + 520 else oku            # tobu=5：草むらの絵からは、もう鳥がいない
-    w = t - T_TOBU; e = 1 - (1 - seg(t, T_P0, T_P2)) ** 2.6; x0, y0 = D.BIRDX - 200, 968 - 230
-    x = x0 + (900 - x0) * e; y = y0 + (420 - y0) * e; sc = 1.25 + (0.78 - 1.25) * smooth(seg(t, T_P0 + 0.1, T_P2)); rot = 24 * (1 - smooth(seg(t, T_P0 + 0.45, T_P2)))      # 急な角度で上がり、だんだん水平に
-    p = t * 5.5 + 1.1 * (1 - math.exp(-w * 2.2)); k = int((p % 1.0) * 8) % 8                                                                           # 飛び立ちは速く打ち、だんだん落ち着く
-    put(im, hikari(HANE[k], lv), x, y - 9 * sc * math.sin(2 * math.pi * (p - 0.3)) + 10 * sc * math.sin(t * 0.9), sc, anchor=HA[k], rot=rot); return im
+    global KUMO_DX
+    w = t - T_TOBU; bx, by = tori_xy(w); s = susunda(min(w, 1.2)); pan = max(s * FX - (D.BIRDX - 200 - bx), 0); d = max(s * FY_ - (968 - 230 - by), 0)      # カメラの動き＝鳥が進んだ分 − 画面の中で動いた分
+    dy = 620 * (1 - smooth(seg(t, T_P1 - 0.3, T_P2))); tm = max(t, T_UMI); KUMO_DX = -1000 * (1 - seg(t, T_P0, T_P2 + 0.4)) ** 2; im, lv, _ = umi(t); KUMO_DX = 0.0; oku = sageru(riku(im, tm, lv), dy)
+    im = tsunagu(oku, kusa_pan(D.T_END + t, pan), d, boke=300) if d < H + 300 else oku
+    sc = 1.25 + (0.78 - 1.25) * smooth(seg(t, T_P0 + 0.2, T_P2)); rot = 26 * (1 - smooth(seg(w, 0.5, 1.6)))
+    p = 5.5 * w + 1.3 * (1 - math.exp(-w * 2.6)) + (5.5 * T_P2) % 1.0 - (5.5 * 1.75 + 1.3) % 1.0; k = int((p % 1.0) * 8) % 8                    # 飛び立ちは速く打ち、だんだん落ち着く
+    put(im, hikari(HANE[k], lv), bx, by - 9 * sc * math.sin(2 * math.pi * (p - 0.3)) + 10 * sc * math.sin(t * 0.9), sc, anchor=HA[k], rot=rot); return im
 T_Q0, T_Q1, T_Q2 = T_WET - 0.75, T_WET + 0.1, T_WET + 1.15                                  # 海が下へ → 空だけ → 湿地が下から
 T_CHAKU = T_WET + 1.55
 _ph = PANO.shape[0] * PS; _top = (WCAM[1] - H / 2 / WCAM[2]) * WCAM[2]                       # 着く画面の上に、まだ絵が続いている長さ（px）
@@ -233,7 +250,7 @@ def oriru(t):
     put(im, hikari(HANE[k], lv), x, y + bob, sc, anchor=HA[k], rot=-8 + 34 * br); return im
 def frame(t):
     if T_A0 <= t < T_A1: return tatoe(umi_frame(t), t)
-    if t < T_TOBU: return D.kusa(D.T_END + t, tobu=t - T_TOBU if t > T_TOBU - 0.3 else None)
+    if t < T_TOBU: return D.kusa(D.T_END + t, tobu=t - T_TOBU if t > T_TOBU - 0.12 else None)
     if t < T_P2: return tobitatsu(t)
     if t < T_Q0: return umi_frame(t)
     if t < T_CHAKU: return oriru(t)
