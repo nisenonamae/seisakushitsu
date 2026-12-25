@@ -71,12 +71,12 @@ def umi_men(im, t, top, bot, stop, sbot, dw, nw, ph, lv):
         cv2.addWeighted(lay, st, im, 1 - st, 0, im)
 KUMO_DX = 0.0
 AI = '/home/claude/notion-daily/roadmap/apps/seisakushitsu/videos/pine6tf8zd9yt/ai/'
-def nuki(fn, midori=False):
+def nuki(fn, midori=False, shiro=True):
     """1色の地（マゼンタ／緑）を抜く。ふちに残る地の色も消す"""
     t_ = cv2.imread(AI + fn).astype(np.float32); b, g, r = t_[..., 0], t_[..., 1], t_[..., 2]
     if midori: k = g - np.maximum(r, b); a = np.clip(1 - k / 110.0, 0, 1)
     else: k = np.minimum(r, b) - g; a = np.clip(1 - (k - 14) / 150.0, 0, 1)
-    ji = np.median(t_[4:40, 4:400].reshape(-1, 3), axis=0); o = np.clip((t_ - (1 - a[..., None]) * ji) / np.maximum(a[..., None], 0.25), 0, 255); o = np.where(a[..., None] < 0.97, np.maximum(o, 232), o) if midori else o; return o.astype(np.uint8), np.where(a < 0.04, 0, a).astype(np.float32)
+    ji = np.median(t_[4:40, 4:400].reshape(-1, 3), axis=0); o = np.clip((t_ - (1 - a[..., None]) * ji) / np.maximum(a[..., None], 0.25), 0, 255); o = np.where(a[..., None] < 0.97, np.maximum(o, 232), o) if midori and shiro else o; return o.astype(np.uint8), np.where(a < 0.04, 0, a).astype(np.float32)
 def kiridashi(o, a, bx, pad=6): x, y, x1, y1 = bx; ys, xs = np.where(a[y:y1, x:x1] > 0.3); y0_, y1_, x0_, x1_ = max(y + ys.min() - pad, 0), y + ys.max() + pad, max(x + xs.min() - pad, 0), x + xs.max() + pad; return o[y0_:y1_, x0_:x1_], a[y0_:y1_, x0_:x1_]
 _ko, _ka = nuki('sj14_kumo6.png', midori=True); KUMO6 = []
 for _bx in ((0, 0, 570, 470), (572, 0, 1110, 470), (1130, 0, 1660, 470), (0, 480, 570, 930), (580, 480, 1090, 930), (1110, 480, 1660, 930)): _o, _a = kiridashi(_ko, _ka, _bx); KUMO6.append((_o, _a, _o.shape[1]))
@@ -151,9 +151,9 @@ class Riku:
     def __init__(s, fn, h0, nami=True):
         s.o, s.a = nuki(fn); s.h0 = h0; s.nami = nami; h, w = s.a.shape; yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); s.p = np.clip((yy - h0) / (h - h0), 0, 1)
         if nami: d = cv2.distanceTransform((s.a < 0.5).astype(np.uint8), cv2.DIST_L2, 5); s.u = d / (3 + 34 * s.p); s.fz = xx * 0.011 + yy * 0.006; s.zi = 0.10 * np.sin(xx * 0.09) + 0.07 * np.sin(xx * 0.23 + yy * 0.1); s.ok = (yy > h0 + 3) & (s.a < 0.5) & (s.u < 2.4)
-    def oku(s, im, z, x0, t, lv, usu=0.0, sora=None):
+    def oku(s, im, z, x0, t, lv, usu=0.0, sora=None, hy=None):
         """z＝大きさ、x0＝絵の左のはしの画面 x。usu＝空気の色に染める量（遠いとき）"""
-        M_ = np.float32([[z, 0, x0], [0, z, HZ - z * s.h0]]); a = cv2.warpAffine(s.a, M_, (W, H), flags=cv2.INTER_LINEAR); o = cv2.warpAffine(s.o, M_, (W, H), flags=cv2.INTER_LINEAR if z < 1 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).astype(np.float32) * lv
+        M_ = np.float32([[z, 0, x0], [0, z, (HZ if hy is None else hy) - z * s.h0]]); a = cv2.warpAffine(s.a, M_, (W, H), flags=cv2.INTER_LINEAR); o = cv2.warpAffine(s.o, M_, (W, H), flags=cv2.INTER_LINEAR if z < 1 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).astype(np.float32) * lv
         if usu > 0: o = o * (1 - usu) + sora * usu
         f = im.astype(np.float32)
         if s.nami:
@@ -265,14 +265,14 @@ def sageru(im, d):
     """景色 im が d だけ下にある（カメラが上を向いている）。上には同じ空が続く"""
     d = int(round(d))
     if d <= 0: return im
-    out = np.empty_like(im); out[:min(d, H)] = im[0].mean(0).astype(np.uint8)
+    out = np.empty_like(im); out[:min(d, H)] = np.median(im[0], axis=0).astype(np.uint8)
     if d < H: out[d:] = im[:H - d]
     return out
 def tsunagu(oku, jimen, d, boke=520):
     """oku＝奥に見えている次の空。jimen＝地面の絵（空つき）が d だけ下にある所"""
     d = int(round(d))
     if d >= H + boke: return oku
-    c0 = jimen[0].astype(np.float32).mean(0); a = np.clip((np.arange(H, dtype=np.float32) - (d - boke)) / boke, 0, 1) if d > 0 else np.ones(H, np.float32); a = (a * a * (3 - 2 * a))[:, None, None]
+    c0 = np.median(jimen[0].astype(np.float32), axis=0); a = np.clip((np.arange(H, dtype=np.float32) - (d - boke)) / boke, 0, 1) if d > 0 else np.ones(H, np.float32); a = (a * a * (3 - 2 * a))[:, None, None]
     out = (oku * (1 - a) + c0 * a).astype(np.uint8)
     if d < H:
         n = max(d, 0); out[n:] = jimen[:H - n]; g = min(n, 160, H - n)
