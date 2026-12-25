@@ -169,7 +169,7 @@ def shita(tex, cx, cy, z, pitch, sora, umi):                            # ryo_b.
 def _hikaru(u, ua, ub):                                                  # 槍の絵の ua〜ub（穂先からの割合）の上を、光がすべる
     Y_ = _buhin()['S7'].YC
     if not 0 < u < 1: return Y_
-    o, a = Y_; w = o.shape[1]; xs = np.arange(w, dtype=np.float32) / w; c = ua + (ub - ua) * (1.3 * u - 0.15); g = np.exp(-((xs - c) / 0.016) ** 2) * ((xs > ua) & (xs < ub)) * 0.75; g = g[None, :, None]; return ((o * (1 - g) + 255 * g).astype(np.uint8), a)
+    o, a = Y_; w = o.shape[1]; xs = np.arange(w, dtype=np.float32) / w; c = ua + (ub - ua) * (1.3 * u - 0.15); g = np.exp(-((xs - c) / 0.011) ** 2) * ((xs > ua) & (xs < ub)) * 0.75; g = g[None, :, None]; return ((o * (1 - g) + 255 * g).astype(np.uint8), a)
 def tori_yori(fr, t):                                                    # 飛んでいる鳥と槍（遠い絵 → 近い絵 → 上から見た小さな姿）
     K = _buhin(); q, nx, ny = K['cam'](t); ang = K['ang'] + 0.8 * math.sin(t * 1.9); far = q < 3.0; ue = t > TM0 and q < 2.0
     ny += 5 * math.sin(t * 1.9) * min(q / 3, 1.5)
@@ -178,7 +178,7 @@ def tori_yori(fr, t):                                                    # 飛�
         h = smooth(seg(q, 2.0, 1.0)) if False else 1.0; sh = fr.copy(); put(sh, (np.full_like(K['wa'][0][0], (60, 26, 30)), K['wa'][0][1]), nx + 60 + 38, ny + 130, q * 0.82, anchor=(125, 292)); cv2.addWeighted(sh, 0.32 * seg(t, TM1 - 0.25, TM1), fr, 1 - 0.32 * seg(t, TM1 - 0.25, TM1), 0, fr)
         put(fr, MO.YARI, nx, ny, MO.YK * q, anchor=MO.YPIV, rot=ang - 180, sy=max(1.0, 3.4 / (14 * MO.YK * q))); put(fr, K['wa'][0], nx, ny, q, anchor=(125, 292), rot=1.5 * math.sin(t * 1.9)); return
     sp = None
-    if t < T_PG0 + 0.5: sp = _hikaru(seg(t, M['鉄の穂先'], M['鉄の穂先'] + 0.6), 0.0, 0.275) if t < M['くくり付けて'] - 0.05 else _hikaru(seg(t, M['くくり付けて'], M['くくり付けて'] + 0.6), 0.265, 0.335)
+    if t < T_PG0 + 0.5: sp = _hikaru(seg(t, M['鉄の穂先'], M['鉄の穂先'] + 0.6), 0.0, 0.172) if t < M['くくり付けて'] - 0.05 else _hikaru(seg(t, M['くくり付けて'], M['くくり付けて'] + 0.6), 0.165, 0.205)
     if far and t < TM0: put(fr, MO.YARI, nx, ny, MO.YK * q, anchor=MO.YPIV, rot=ang - 180)
     else: K['S7'].yari_chika(fr, nx, ny, q, ang - 180, sp)
     if far and t < TM0: n = MO.FNECK[3][0]; put(fr, MO.FLP[3], nx, ny, q, anchor=n, rot=-1.0)
@@ -233,7 +233,7 @@ def frame(t):
     fr = sora_ushiro(t)
     tori_yori(fr, t)
     if e > 0.004:                                                       # ひもの巻きの所から、ページが丸く開く・閉じる
-        q, nx, ny = _buhin()['cam'](t); r = math.radians(_buhin()['ang']); d = 215 * q * (0.45 - 0.30); cx, cy = int(nx + d * math.cos(r)), int(ny + d * math.sin(r)); Rw = int(e * 1500); mk = np.zeros((H, W), np.uint8); cv2.circle(mk, (cx, cy), Rw, 255, -1, cv2.LINE_AA); m = mk[..., None].astype(np.float32) / 255
+        q, nx, ny = _buhin()['cam'](t); r = math.radians(_buhin()['ang']); S7_ = _buhin()['S7']; d = S7_.YLEN * q * (S7_.YPV - S7_.MAKI); cx, cy = int(nx + d * math.cos(r)), int(ny + d * math.sin(r)); Rw = int(e * 1500); mk = np.zeros((H, W), np.uint8); cv2.circle(mk, (cx, cy), Rw, 255, -1, cv2.LINE_AA); m = mk[..., None].astype(np.float32) / 255
         fr = (page(t) * m + fr * (1 - m)).astype(np.uint8); cv2.circle(fr, (cx, cy), Rw, (110, 58, 96), 12, cv2.LINE_AA)
     return fr
 if __name__ == '__main__':

@@ -37,10 +37,13 @@ MA = chikai('yori_koutatsu.png', 2, 2, nobi=0.62); KR = 2.7; KN = (331.0, 200.0)
 # 近くで見る槍（作り手・2026-12-25「コウノトリがリアルなのに対して槍がチープで見づらい」）：打ちきたえた鉄・腱の巻き・木目のある柄（ai/yori_yari.png）。穂先が左。近くの鳥の絵のときだけ使う
 def _yari_c():
     q = load(AI + 'yori_yari.png').astype(np.float32); d = np.minimum(q[..., 0], q[..., 2]) - q[..., 1]; a = (d < 45).astype(np.uint8); a = cv2.morphologyEx(a, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8)); a = cv2.erode(a, np.ones((5, 5), np.uint8)).astype(np.float32); a = cv2.GaussianBlur(a, (0, 0), 1.0); ys, xs = np.where(a > 0.5); y0, y1, x0, x1 = ys.min() - 3, ys.max() + 4, xs.min() - 2, xs.max() + 3
-    o = q[y0:y1, x0:x1]; a = a[y0:y1, x0:x1]; inn = cv2.erode((d[y0:y1, x0:x1] < 25).astype(np.uint8), np.ones((5, 5), np.uint8)); o = cv2.inpaint(np.clip(o, 0, 255).astype(np.uint8), ((inn == 0) & (a > 0)).astype(np.uint8), 3, cv2.INPAINT_TELEA); return o, a.astype(np.float32)
-YC = _yari_c(); YCL = float(YC[0].shape[1]); YCU = (YC[0][::-1].copy(), YC[1][::-1].copy())      # YCU＝上下を返した物（穂先が右を向くとき、光が上から当たるように）
-def yari_chika(fr, x, y, q, rot, e=None):                                # (x, y)＝首の、槍が通る所。長さは遠くの槍と同じ（75cm）。穂先の側の下に落ちる影で、鳥の体から浮かせる
-    put(fr, e or (YCU if math.cos(math.radians(rot)) < 0 else YC), x, y, 215 * q / YCL, anchor=(YCL * 0.45, YC[0].shape[0] / 2), rot=rot, sy=0.92)
+    o = q[y0:y1, x0:x1]; a = a[y0:y1, x0:x1]; inn = cv2.erode((d[y0:y1, x0:x1] < 25).astype(np.uint8), np.ones((5, 5), np.uint8)); o = cv2.inpaint(np.clip(o, 0, 255).astype(np.uint8), ((inn == 0) & (a > 0)).astype(np.uint8), 3, cv2.INPAINT_TELEA); a = a.astype(np.float32)
+    # 柄をのばす（作り手・12月25日「槍の長さが75cmで足りているのか不自然」）：頼んだ絵は穂先が全体の 27% もあった（実物は 5% ほど）。柄の所を鏡写しで1回つぎ足して、穂先を 17% に
+    w = o.shape[1]; x0, x1 = int(w * 0.342), int(w * 0.957); ex = lambda m: np.hstack([m[:, :x1], m[:, x1 - 1:x0 - 1:-1], m[:, x1:]]); return ex(o), ex(a)
+YC = _yari_c(); YCL = float(YC[0].shape[1]); YLEN = MO.YK * MO.YL; YPV = MO.YPIV[0] / MO.YL; MAKI = 0.183      # 長さ（遠くの槍と同じ）・首の所・ひもの巻きの所（穂先からの割合）
+YCU = (YC[0][::-1].copy(), YC[1][::-1].copy())      # YCU＝上下を返した物（穂先が右を向くとき、光が上から当たるように）
+def yari_chika(fr, x, y, q, rot, e=None):                                # (x, y)＝首の、槍が通る所。長さは遠くの槍と同じ（75cm＝YLEN）
+    put(fr, e or (YCU if math.cos(math.radians(rot)) < 0 else YC), x, y, YLEN * q / YCL, anchor=(YCL * YPV, YC[0].shape[0] / 2), rot=rot)
 TB8 = RB.masu('sj07_tobitatsu8.png', 2, 4); EYE8 = [(107, 243), (94, 242), (89, 223), (75, 227), (113, 143), (89, 165), (77, 168), (70, 181)]; NEK8 = [((158, 268), (-1, -0.45)), ((146, 268), (-1, -0.45)), ((128, 252), (-0.8, -0.65)), ((122, 250), (-1, -0.4)), ((160, 175), (-0.9, -0.6)), ((136, 196), (-0.8, -0.6)), ((124, 188), (-1, -0.3)), ((122, 198), (-1, -0.2))]
 L6, A6 = MO.LND[6], MO.LA_[6]; N6 = MO.LNECK[6][0]; E6 = MO._eye(L6)
 # 空を上へ足した野原（1672×1841。元の絵の y は +900）
