@@ -133,18 +133,20 @@ def outside(t, vx, vy, Z):
     # はじめは1羽を追って空を進む：景色がゆっくり下へ・手前へ流れる
     drift = 1 - smooth(seg(t, 0, T_GO + 0.6)); Md = Mo.copy(); Md[1, 2] += 70 * drift; Md[0, 2] += -40 * drift
     fr = cv2.warpAffine(SOTO, Md, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    g = seg(t, T_GO, T_FAR); d = (1 / (1 + 11 * g) - 1 / 12.0) / (1 - 1 / 12.0) * (1 - g) ** 0.5   # 作り手・12月25日「ずっと同じ形で、だんだん小さくなる…違和感」→ 同じ速さで遠ざかる物の見え方（はじめ速く小さくなり、あとはゆっくり）＋体をかたむけて左右へ切り返す
-    d_old = (1 - g) ** 2.6                           # 遠ざかる：大きさと位置が、夕日のほうの1点へ縮んでいく
+    g = seg(t, T_GO, T_FAR)
+    d = (1 - g) ** 2.6                           # 遠ざかる：大きさと位置が、夕日のほうの1点へ縮んでいく
     for dx, dy, s0 in FLOCK:                                              # 仲間の群れ：主役が追いつくころに見えてきて、いっしょに小さくなる
         fa = smooth(seg(t, T_GO - 0.2, T_GO + 0.9)); fs = 0.085 * s0 * (0.25 + 0.75 * (1 - g) ** 1.5)
         if fa > 0 and g < 1: bird(fr, Mo, so, VP[0] + dx * (0.35 + 0.65 * (1 - g)), VP[1] - 120 + dy * (0.35 + 0.65 * (1 - g)) + 110 * g, fs, t, ph=dx * 0.01, alpha=fa * min((1 - g) * 5, 1))
     if g < 1:
         bob = -16 * math.sin(t * 6.0 * 2 * math.pi) * (0.3 + 0.7 * d)     # 打ちおろしで体が少し浮く
-        kk = math.sin(t * 2.1) + 0.5 * math.sin(t * 3.4 + 1.3); x = VP[0] + (800 - VP[0]) * d + (26 * math.sin(t * 1.3) + 120 * kk) * d; y = VP[1] - 10 + (455 - VP[1] + 10) * d + bob + (18 * math.sin(t * 0.9 + 1) - 40 * abs(kk)) * d
-        kd = 2.1 * math.cos(t * 2.1) + 1.7 * math.cos(t * 3.4 + 1.3); sc_ = 1.55 * d + 0.02; al_ = min((1 - g) * 8, 1)     # kd＝横へ動く速さ（−が左）
-        i = 0 if kd < -2.1 else (1 if kd > 2.1 else (2 if flap_cell(t) == 2 and abs(kd) < 1.2 else ([4, 6, 5, 6][int(t * 6.0 * 4) % 4] if -2.1 <= kd < -0.9 else -1)))
-        if i < 0: bird(fr, Mo, so, x, y, sc_, t, alpha=al_, rot=-5 * kd)                                                  # まっすぐ：後ろから見た羽ばたき（少しだけかたむく）
-        else: put(fr, SHISEI[i], Mo[0, 0] * x + Mo[0, 2], Mo[1, 1] * y + Mo[1, 2], sc_ * so * (0.8 if i < 2 else 0.95), alpha=al_, rot=(-4 * (kd + 2.1) if i == 0 else (-4 * (kd - 2.1) if i == 1 else -3 * kd)))   # 旋回（体をかたむける）・すべる・ななめ後ろ
+        # 作り手・12月25日「いや普通に飛べてない」→ 姿勢を細かく入れかえるのをやめた（羽ばたきの絵が1コマごとに飛び、2つの姿が重なって見えていた）。
+        # 決めた順に：羽ばたく → 体を左へかたむけて旋回 → 羽ばたく → 右へかたむけて旋回 → 羽ばたいて遠ざかる。かたむく間は、その向きへ進む
+        u = t - T_GO; s1 = smooth(seg(u, 0.25, 0.80)); s2 = smooth(seg(u, 1.05, 1.65)); xo = -190 * s1 + 300 * s2
+        x = VP[0] + (800 - VP[0]) * d + (26 * math.sin(t * 1.3) + xo) * d; y = VP[1] - 10 + (455 - VP[1] + 10) * d + bob + (18 * math.sin(t * 0.9 + 1) - 30 * math.sin(math.pi * s1) - 30 * math.sin(math.pi * s2)) * d
+        sc_ = 1.55 * d + 0.02; al_ = min((1 - g) * 8, 1); i = 0 if 0.30 <= u < 0.72 else (1 if 1.10 <= u < 1.56 else -1)
+        if i < 0: bird(fr, Mo, so, x, y, sc_, t, alpha=al_)
+        else: put(fr, SHISEI[i], Mo[0, 0] * x + Mo[0, 2], Mo[1, 1] * y + Mo[1, 2], sc_ * so * 0.8, alpha=al_, rot=(8 if i == 0 else -8) * math.cos(math.pi * (s1 if i == 0 else s2)))
     return fr
 def frame(t):
     vx, vy, Z = view(t); Mr = np.array([[Z, 0, -vx * Z], [0, Z, -vy * Z]], np.float32)

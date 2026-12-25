@@ -107,6 +107,7 @@ KM = [((i * 577) % 2300 - 150, -2600 + i * 310 + (i * 131) % 170, 0.8 + (i * 37 
 NAKU = [T_SORA + 0.25, T_SORA + 0.85]                                                  # 鳴く時刻（短くした2声）
 import yori as YR, yoria as YA
 YO = YR.Yori('oojishigi'); T_Y0, T_Y1 = T_DV + 0.15, T_MESU + 0.1                     # 近づいて見せる（12月24日・作り手の指示）：急降下の途中でカメラが寄り、尾羽が扇に開いて外側の羽がふるえるのを大きく見せる
+HERO = [940.0, 540.0, 0.95, -14.0]; NOBIRD = [False]
 def sora(t):
     # 作り手・12月22日（夜）「ここ止まらずにずっと急降下しといて」→ 上へ戻るのをやめ、次の場面（草むらのメス）に替わるまで落ちつづける
     up = seg(t, T_SORA - 0.4, T_DV); dn = seg(t, T_DV, T_MESU + 0.6); pu = 0.0
@@ -136,10 +137,12 @@ def sora(t):
         #   つばさの形までは資料に無い（要確認）。動きを細かく：落ちはじめは浅く、だんだん急に／尾羽は脈ごとに細かくふるえて、ぶれて見える／体も脈で押される
         kaku = -4 - 14 * smooth(dn); vib = math.sin(2 * math.pi * n)
         cY = YA.chika(t, T_Y0, T_Y1, 0.7, 0.5); zf = 1 + 0.85 * cY; bx, by = bx + (940 - bx) * cY, by + (540 - by) * cY
-        if cY > 0.5: YO.kaku(im, bx + sh, by - sh, 0.95 * zf * OTIRU[0].shape[1] / 800.0, t - T_Y0 - 0.3, t, rot=kaku * 0.4 + 1.5 * vib)          # 近くの絵（寄っている途中で入れかえる）
-        else:
-            for dv, al_ in ((5.0, 0.28), (-5.0, 0.28)): put(im, OTIRU, bx + sh, by - sh, 0.95 * zf, rot=kaku + dv * (0.5 + 0.5 * abs(vib)), alpha=al_)   # 尾羽とつばさのぶれ
-            put(im, OTIRU, bx + sh, by - sh, 0.95 * zf, rot=kaku + 2.5 * vib)
+        HERO[:] = [bx, by, 0.95 * zf, kaku]
+        if not NOBIRD[0]:
+            if cY > 0.5: YO.kaku(im, bx + sh, by - sh, 0.95 * zf * OTIRU[0].shape[1] / 800.0, t - T_Y0 - 0.3, t, rot=kaku * 0.4 + 1.5 * vib)          # 近くの絵（寄っている途中で入れかえる）
+            else:
+                for dv, al_ in ((5.0, 0.28), (-5.0, 0.28)): put(im, OTIRU, bx + sh, by - sh, 0.95 * zf, rot=kaku + dv * (0.5 + 0.5 * abs(vib)), alpha=al_)   # 尾羽とつばさのぶれ
+                put(im, OTIRU, bx + sh, by - sh, 0.95 * zf, rot=kaku + 2.5 * vib)
     return im
 # ---- 尾羽の音（作った音。本物の録音ではない）：脈を打つうなり。脈は1秒 9回 → 14回へ速くなり、だんだん大きくなる ----
 def oto_n(u): return 9 * u + 1.1 * u * u                                                 # u 秒までに打った脈の数
@@ -291,7 +294,7 @@ def mesu(t):
         nonlocal im
         for j in range(3):
             ph = (n - j * 0.5) % 2.0 / 2.0; r = (50 + 90 * ph) * sc; lay = im.copy(); cv2.ellipse(lay, (int(ox + 20 * sc), int(oy - 26 * sc)), (int(r), int(r)), -52, -26, 26, (150, 110, 120), max(int(4 * sc), 2), cv2.LINE_AA); im = cv2.addWeighted(im, ph, lay, 1 - ph, 0)
-    if 0.45 <= u < 1.2: d = (u - 0.45) / 0.75; ox, oy = 1130 - 230 * d, 250 + 270 * d; wa(ox, oy, oto_n(u), 1.0); put(im, OTIRU, ox, oy, 0.34, rot=-14, alpha=min(d * 4, 1))   # ①（空の場面で落ちていた鳥の続き。カメラが引いたぶん小さい）
+    if 0.45 <= u < 1.2: d = (u - 0.45) / 0.75; ox, oy = 1130 - 230 * d, 250 + 270 * d; wa(ox, oy, oto_n(u), 1.0); put(im, OTIRU, ox, oy, 0.34, rot=-14)   # ①（空の場面で落ちていた鳥の続き。カメラが引いたぶん小さい）
     elif 1.2 <= u < 2.5:                                                                                                                             # ②
         d = (u - 1.2) / 1.3; ox = 900 - 420 * d; oy = 460 + 70 * math.sin(math.pi * min(d * 2.2, 1)) * (1 - d) - 620 * d ** 1.5; p = (u * 8.0) % 1.0; k = int(p * 8) % 8
         put(im, HANE[k], ox, oy, 0.24, anchor=HA[k], rot=-10 + 38 * smooth(min(d * 2, 1)))
@@ -342,7 +345,9 @@ def frame(t):
     if t < T_SORA: return denchu(t)
     if t < T_SORA + 0.4: return TS.tate(denchu(t), sora(t), smooth(seg(t, T_SORA, T_SORA + 0.4)), ue=True)       # 飛び立った鳥を追って、カメラが空へ上がる
     if t < T_MESU: return sora(t)
-    if t < T_MESU + 0.7: return TS.tsuri(mesu(t), sora(t), 1 - seg(t, T_MESU, T_MESU + 0.7), 600)                # 落ちる鳥を追ってカメラが下がる：遠くの山が現れ、手前の草が下から上がってくる
+    if t < T_MESU + 0.45:                                                                                        # 作り手・12月25日「場面が映るところ手抜き。もっと自然なカメラの移動で」→ 落ちる鳥をカメラが追って下を向く：空が上へ流れ、下から草むら。鳥は画面に残ったまま小さくなって奥へ
+        k = smooth(seg(t, T_MESU, T_MESU + 0.45)); NOBIRD[0] = True; a_ = sora(t); NOBIRD[0] = False; fr = TS.tate(a_, mesu(t), k, ue=False); x0, y0, s0, r0 = HERO
+        put(fr, OTIRU, x0 + (1130 - x0) * k, y0 + (250 - y0) * k, s0 + (0.34 - s0) * k, rot=r0 + (-14 - r0) * k); return fr
     if t < T_HINA: return mesu(t)
     if t < T_NATSU: return hina(t)                                                       # メスが歩いていくと、後ろの草からひなが出てくる（同じ草むら）
     if t < T_KUSA + 0.5:                                                                 # 同じ風景のまま、夏の昼 → 夏の終わりの夕方
