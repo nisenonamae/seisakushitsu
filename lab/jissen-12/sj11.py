@@ -73,6 +73,41 @@ def frame(t):
     if t < 0.4: kk = smooth(seg(t, 0, 0.4)); return cv2.addWeighted(PREV, 1 - kk, im, kk, 0)
     return im
 PREV = S10.frame(S10.T_END - 0.04)
+# ==== 5版（作り手・2026-12-25・下絵 OK）====  3-1 と同じ1枚の世界の地図（sekai）の中を引いていく。鳥たちが実際に動いて、あとに線を残す → 東から夜が来る → 夜の日本へ降りていく
+import sekai as SK
+LEAD = 0.45; T_END = LEAD + N['dur'] + 0.30; _lg = math.log
+def _keys(L): t_ = [k[0] for k in L]; f = [_P(t_, [k[i] for k in L]) for i in range(1, len(L[0]))]; return lambda t: [float(g(min(max(t, t_[0]), t_[-1]))) for g in f]
+T_Y0, T_Y1 = M['今までの'] - 0.1, M['変わって'] + 0.15; T_OR = M['変わって'] - 0.05        # 夜が来る・日本へ降りはじめる
+_c0 = S10._ks(S10.T_END); _kc5 = _keys([(0, *_c0[:3]), (0.45, 10, 24, _lg(12.0)), (M['渡り鳥の実際は'] + 0.2, 40, 11, _lg(8.0)), (T_OR, 46, 12, _lg(8.05)), (T_OR + 0.75, 118, 30, _lg(14)), (T_END, 138.5, 36.3, _lg(46))])
+def _mi(p, n=700): return catmull([SK.XY(*q) for q in p], n=n)[0]
+# 道すじは、この動画に出てくる鳥のおおよその道（要確認：線は説明のための形）。(点, 色, 出る時刻, かかる秒, 真上から見た絵)
+AO, AKA, KI, MO_ = (255, 236, 150), (120, 130, 255), (120, 235, 255), (255, 200, 240)
+MI5 = [(_mi([(11, 54), (20, 46), (29, 41), (33, 34), (32, 20), (31, 5), (30, -15), (27, -28)]), AKA, 0.35, 3.1, 4), (_mi([(143, 43), (147, 28), (150, 8), (149, -14), (146, -37)]), AO, 0.9, 2.6, 5),
+       (_mi([(128, 50), (112, 36), (94, 26), (78, 16), (60, 8), (42, -5), (30, -24)]), MO_, 1.15, 3.0, 5), (_mi([(-66, 45), (-63, 30), (-60, 16), (-57, 5)]), KI, 1.4, 2.2, 0),
+       (_mi([(-45, 66), (-30, 50), (-28, 25), (-25, 0), (-28, -25), (-30, -50)]), AO, 0.75, 3.4, 7), (_mi([(100, 58), (98, 44), (90, 29), (80, 20)]), KI, 1.6, 2.4, 6), (_mi([(178, 60), (178, 30), (176, 0), (175, -34)]), AKA, 1.5, 2.8, 5)]
+_xx = np.arange(0, W, 4, dtype=np.float32)[None, :]; _yy = np.arange(0, H, 4, dtype=np.float32)[:, None]
+def yoru_men(t, P):                                                      # 夜の側：地図の経度に沿って、東から西へ動く
+    if t < T_Y0: return 0.0
+    g = seg(t, T_Y0, T_Y1)
+    if g >= 1: return 1.0
+    lo = 215 - 330 * (g ** 1.15); x0, y0 = P(lo, 11); x1, _ = P(lo + 34, 11); hab = max(x1 - x0, 60); d = (_xx - x0 + (_yy - y0) * .28 - 50 * np.sin(_yy / 190)) / hab
+    n = np.clip(d, 0, 1).astype(np.float32); n = n * n * (3 - 2 * n); return cv2.resize(n, (W, H), interpolation=cv2.INTER_LINEAR)[..., None]
+def frame(t):
+    lon, lat, ls = _kc5(t); s = math.exp(ls); hom = SK._hom(lon, lat, s, 90)
+    def P0(lo, la): x, y = SK.XY(lo, la); v = hom @ np.array([x, y, 1.0]); return float(v[0] / v[2]), float(v[1] / v[2])
+    ny = yoru_men(t, P0); im, P = SK.chizu(lon, lat, s, 90, yoru=ny); a_ = 1 - smooth(seg(t, T_OR + 0.15, T_OR + 0.6)); lay = im.copy()
+    Q = lambda p: (p[0] * hom[0, 0] + hom[0, 2], p[1] * hom[1, 1] + hom[1, 2]); kd = hom[2, 2]; Q = (lambda p, k=kd: ((p[0] * hom[0, 0] + hom[0, 2]) / k, (p[1] * hom[1, 1] + hom[1, 2]) / k))
+    if a_ > 0:
+        p0, mk = S10.tabi(lay, P, S10.T_END + t, s); tori_ = [(p0, mk, 0)]
+        for pts, col, t0, du, kd_ in MI5:
+            g = seg(t, t0, t0 + du); n = int(g * (len(pts) - 1))
+            if g <= 0: continue
+            seglen = max(int(95 * len(pts) / max(float(np.abs(np.diff(pts, axis=0)).sum()), 1)), 1)
+            for j in range(0, n + 1, seglen): q = Q(pts[j]); a = min((n - j) / seglen, 1.0); S9.SH.dot(lay, q[0], q[1], 5.4 * a, col)
+            q0, q1 = Q(pts[n]), Q(pts[min(n + 12, len(pts) - 1)]) if n < len(pts) - 2 else Q(pts[n]); qb = Q(pts[max(n - 12, 0)]); tori_.append((q0, math.degrees(math.atan2(q1[1] - qb[1], q1[0] - qb[0])), kd_))
+        for i, (q, mk, k_) in enumerate(tori_): S10.ue(lay, (int((t * 7.5 + i * .37) * 4) % 4 if k_ == 0 else k_), q[0], q[1], S10._UES * (1.2 + .05 * math.sin(t * 9 + i)), mk)
+        im = lay if a_ >= 1 else cv2.addWeighted(lay, a_, im, 1 - a_, 0)
+    return im
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj11_v.mp4'
     if '--stills' in sys.argv:

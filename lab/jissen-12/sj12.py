@@ -98,6 +98,59 @@ def frame(t):
     if k >= 1: return yoru(t)
     m = cv2.warpAffine(mura(t), np.float32([[1, 0, 0], [0, 1, 620 * k]]), (W, H), borderMode=cv2.BORDER_REPLICATE)
     return cv2.addWeighted(m, 1 - k, yoru(t), k, 0)
+# ==== 6版（作り手・2026-12-25・下絵 OK）====  夜の日本の真上 → カメラが上を向いて夜空 → 下を向くと町 → 頭の上を群れが渡る → そのうちの1羽へ寄っていく（町は下へ出ていく）→ 追ううちに空が明るくなる。透かし・白い光は使わない
+import sekai as SK, sj11 as S11_
+from scipy.interpolate import PchipInterpolator as _P
+_lg = math.log; YZ = np.median(MURA[:6], (0, 1)).astype(np.float32); _w = np.clip(np.arange(120, dtype=np.float32) / 120, 0, 1)[:, None, None]; MURA[:120] = np.clip(MURA[:120] * _w + YZ * (1 - _w), 0, 255).astype(np.uint8)                     # 町の夜空のいちばん上の色
+T_KU, T_MC = 0.42, 1.05                                                  # 空だけになる・町が見えおわる
+T_YO = M['そのうちの'] - 0.45; T_YE = T_YO + 0.95; T_END = LEAD + N['dur'] + 0.35      # 1羽へ寄りはじめる・寄りきる
+_kd = [(0, 90.0), (0.20, 58.0), (T_KU, -28.0)]; _kdf = _P([k[0] for k in _kd], [k[1] for k in _kd])
+def jouku(t):                                                            # 日本の真上から、地平線、夜空へ
+    lon, lat, ls = S11_._kc5(S11_.T_END); kao = float(_kdf(min(t, T_KU))); im, _ = SK.chizu(lon, lat - 3.0 * seg(t, 0, .3), math.exp(ls) * (1 + 1.6 * seg(t, 0, .3)), kao if kao < 89.6 else 90.0, yoru=1.0, sora=(tuple(YZ), tuple(np.clip(YZ * 1.0 + (26, 10, 8), 0, 255)))); return im
+_hs = np.random.RandomState(11); HOSI = [(_hs.uniform(0, W), _hs.uniform(-1300, 500), _hs.uniform(1.0, 2.2), _hs.uniform(0, 6)) for _ in range(46)]
+def machi(t, dy, z=1.0, cx=W / 2, cy=0.0, tori=True):                    # 町の絵を dy だけ下へ（上には同じ夜空が続く）
+    global MURE
+    if not tori: _m = MURE; MURE = []
+    im = mura(t)
+    if not tori: MURE = _m
+    return cv2.warpAffine(im, np.float32([[z, 0, cx * (1 - z)], [0, z, dy + cy * (1 - z)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+def hoshi(im, t, dy, al=1.0, dx=0.0):
+    for x, y, r, p in HOSI:
+        yy = y + dy
+        if -5 < yy < H * .42 + max(dy, 0): b = al * (.55 + .3 * math.sin(t * 2.2 + p)); c = tuple(float(v) for v in im[int(min(max(yy, 0), H - 1)), int((x + dx) % W)]); cv2.circle(im, (int((x + dx) % W), int(yy)), int(round(r)), tuple(c[i] * (1 - b) + 255 * b for i in range(3)), -1, cv2.LINE_AA)
+# 追いかける群れ：先頭の1羽（主役）と、うしろの仲間。(前後, 上下, 羽ばたきのずれ) は体の長さで
+NAKAMA = [(3.4, 1.5, .3), (4.2, -1.9, .62), (7.6, 2.9, .15), (8.3, -3.6, .8), (11.5, 4.5, .45), (12.4, -5.0, .05)]
+_sa = cv2.resize(cv2.imread(S11.AI + 'sj13_fukei.png'), (W, H), interpolation=cv2.INTER_AREA); ASA_U, ASA_S = np.median(_sa[4:20], (0, 1)).astype(np.float32), np.median(_sa[330:350], (0, 1)).astype(np.float32)      # 4-1 の牧草地の空の色
+_gv = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]
+KUMO = [(300, 250, 1.0, 1.0), (1500, 820, 1.5, 1.7), (2300, 420, .8, .8), (3100, 900, 1.9, 2.2), (900, 640, .6, .6)]
+def kumo(im, x, y, s, col, al):                                          # うすく長い雲（平らな形）
+    lay = im.copy()
+    for dx, dy, a, b in ((0, 0, 230, 26), (-90, -16, 110, 24), (70, -20, 130, 28), (150, 6, 120, 18)): cv2.ellipse(lay, (int(x + dx * s), int(y + dy * s)), (int(a * s), int(b * s)), 0, 0, 360, col, -1, cv2.LINE_AA)
+    cv2.addWeighted(lay, al, im, 1 - al, 0, im)
+def tori1(im, t, x, y, L, p, asa):                                       # 小さいうちは影、近づくとオオジシギの羽ばたき（4-1 の鳥）。色は夜の色 → 朝の色
+    if L < 70: TR.kage(im, x, y, L, p, tuple(float(v) for v in np.array((214, 196, 178)) * (1 - asa) + np.array((110, 92, 96)) * asa), rot=-3); return
+    i = HORD[int(p * 6) % 6]; o, a = _b[i]; k = 0.55 * (1 - asa); sp = (np.clip(o.astype(np.float32) * (1 - k) + YORU * k, 0, 255).astype(np.uint8), a); q = L / HL; put(im, sp, x - (HXC - 0) * 0, y, q, anchor=(HA[i][0] + HXC, HA[i][1] + HYC), rot=-3)
+HL = float(np.median([x[0].shape[1] for x in HANE])); HXC, HYC = HL * .5, 10.0
+def tsuite(t):
+    u = seg(t, T_YO, T_YE); v = u * u * (3 - 2 * u); L = 26 * (430 / 26.0) ** (v ** .85); asa = smooth(seg(t, T_YE - 0.25, T_END - 0.15))
+    im = machi(t, 1500 * seg(t, T_YO, T_YE - 0.1) ** 1.7, tori=False) if t < T_YE - 0.1 else np.empty((H, W, 3), np.uint8)
+    if t >= T_YE - 0.1 or asa > 0:
+        c0 = YZ; up = c0 * (1 - asa) + ASA_U * asa; dn = c0 * (1 - asa) + ASA_S * asa; mid = np.array((150, 120, 190), np.float32); w_ = math.sin(math.pi * asa) * .38; dn = dn * (1 - w_) + mid * w_; im = np.clip(up * (1 - _gv) + dn * _gv, 0, 255).astype(np.uint8); im = np.broadcast_to(im, (H, W, 3)).copy()
+    hoshi(im, t, 1500 * u ** 1.7 * .4, al=(1 - asa) * .9, dx=260 * max(t - T_YO, 0) * v)
+    kc = tuple(float(x) for x in np.clip(YZ * (1 - asa) + np.array((40, 34, 30)) * (1 - asa) + np.array((255, 250, 246)) * asa, 0, 255)); ka = seg(u, .45, 1.0) * (.5 + .4 * asa)
+    if ka > 0:
+        for x, y, s, sp in KUMO: xx = (x + 1500 * sp * max(t - T_YO, 0)) % 3600 - 700; kumo(im, xx, y - 500 * (1 - v), s, kc, ka)
+    # 主役：群れの中（mura の群れと同じ高さ・大きさ）から画面のまん中へ
+    x0, y0 = W + 40 - SOKU * 26 * .42 * min(max(t - T_YO, 0), .9) , 300.0; k = smooth(seg(u, 0, .8)); x = x0 * (1 - k) + (W / 2 - 40) * k; y = y0 * (1 - k) + 520 * k + 6 * math.sin(t * 5)
+    for dx, dy, ph in reversed(NAKAMA):
+        d = 1 + 1.4 * v; X, Y = x + dx * L * d * .8, y + dy * L * d * .8
+        if -L < X < W + L and -L < Y < H + L: tori1(im, t, X, Y, L * .96, (t * 6 + ph) % 1, asa)
+    tori1(im, t, x, y + 0.02 * L * math.sin(2 * math.pi * (t * 6 % 1)), L, (t * 6) % 1.0, asa); return im
+def frame(t):
+    if t < T_KU: return jouku(t)
+    if t < T_MC: k = seg(t, T_KU, T_MC); im = machi(t, 1120 * (1 - k) ** 2.0 if k < 1 else 0); hoshi(im, t, 700 * (1 - k) ** 2.0); return im
+    if t < T_YO: im = mura(t); hoshi(im, t, 0); return im
+    return tsuite(t)
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj12_v.mp4'
     if '--stills' in sys.argv:

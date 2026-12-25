@@ -147,13 +147,99 @@ def geo(t):
         sh = fr.copy(); cv2.ellipse(sh, (cx + 14, cy + 20), (int(165 * pop), int(165 * pop)), 0, 0, 360, (60, 40, 50), -1, cv2.LINE_AA); cv2.addWeighted(sh, 0.3, fr, 0.7, 0, fr)
         put(fr, EN1, cx, cy, k)
     return fr
+# ==== 4版（作り手・2026-12-25・下絵 OK「それで進めてみて」。透かしの切り替えを全部なくす）====
+#   はく製の写真の明かりが落ちる → 夜が明けると同じ野原の今（年の札が 2022 まで数え上がる）→ 杭のツバメへ寄り続ける（鳥と奥の景色は別々のカメラ。奥だけぼける）→ 同じ場所・同じ大きさになった所で大写しの絵（完全に止まる・硬貨・光は前のまま）
+#   → 「これで」で引きながら飛び立つ → カメラが空へ → 真下を向くと世界の地図（sekai）。ツバメが飛んだあとに点が残る
+import sj07 as S7, sekai as SK, setsu2 as S2
+def _keys(L): t_ = [k[0] for k in L]; f = [_P(t_, [k[i] for k in L]) for i in range(1, len(L[0]))]; return lambda t: [float(g(min(max(t, t_[0]), t_[-1]))) for g in f]
+def _bunkai():                                                           # 杭と横木を消した奥の景色（杭のない昔の野原で埋める）
+    bg = IMA.copy(); m = np.zeros(bg.shape[:2], np.float32); m[628:, 1150:] = 1; m[628:640] *= .3; m = cv2.GaussianBlur(m, (0, 0), 14)[..., None]; hs = np.median((IMA[600:640, 1300:].astype(np.float32) - HARU[600:640, 1300:]).reshape(-1, 3), 0); return np.clip(bg * (1 - m) + (HARU + hs) * m, 0, 255).astype(np.uint8)
+IMAC = _bunkai()
+def kui(fr, x, y, r):                                                    # 杭と横木（元の絵と同じ形・色。寄っても角がくずれないように、その場の大きさで描く）。(x, y)＝てっぺんのまん中、r＝元の絵の何倍か
+    if y - 12 * r > H: return
+    Q = lambda *p: np.array([(x + a_ * r, y + b_ * r) for a_, b_ in p], np.float32); F_ = lambda pts, c: cv2.fillPoly(fr, [(np.clip(pts, -30000, 30000) * 8).astype(np.int32)], c, cv2.LINE_AA, 3)
+    F_(Q((20, 32), (900, 34), (900, 58), (20, 56)), KC2); F_(Q((20, 32), (900, 34), (900, 40), (20, 38)), KC3)
+    F_(Q((-27, 0), (27, 0), (27, 900), (-27, 900)), KC1); F_(Q((6, 0), (27, 0), (27, 900), (6, 900)), KC2)
+    el = [(27 * math.cos(v), 7 * math.sin(v)) for v in np.linspace(0, 2 * math.pi, 60)]; F_(Q(*el), KC3)
+KC1, KC2, KC3 = [tuple(int(v) for v in IMA[y_, x_]) for y_, x_ in ((760, 1210), (760, 1240), (672, 1224))]
+_top = S7.HS[:900, -1672:].copy(); IS = np.vstack([_top, IMAC]); IB = {0: IS}   # 空を上へ足した今の野原（2-3 と同じ空）
+for _r in (3, 7, 12): IB[_r] = cv2.GaussianBlur(IS, (0, 0), _r)
+def oku(cx, cy, z, boke=0.0):
+    z = max(z, W / 1672); cx = min(max(cx, W / 2 / z), 1672 - W / 2 / z); cy = min(max(cy + 900, H / 2 / z), 1841 - H / 2 / z); A = np.float32([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]])
+    wp = lambda im: cv2.warpAffine(im, A, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); ks = sorted(IB)
+    if boke <= 0.05: return wp(IS)
+    for p, q in zip(ks, ks[1:]):
+        if boke <= q: return cv2.addWeighted(wp(IB[p]), 1 - (boke - p) / (q - p), wp(IB[q]), (boke - p) / (q - p), 0)
+    return wp(IB[ks[-1]])
+QG = 2.23; EG = (1645.0, 174.0); FG = (EG[0] + (FEET[0] - EYE[0]) * QG, EG[1] + (FEET[1] - EYE[1]) * QG)     # 大写しの絵の目に合う大きさと足もと
+T_G0 = M['鳥の背中に'] + 0.05; T_LV = M['これで'] - 0.12; T_KE = T_LV + 0.42; T_SK = T_KE + 0.50; T_MA = T_SK + 0.80      # 大写しに入る・引きはじめる・ける・空だけになる・真下を向きおわる
+_lg = math.log; _q0 = KS * 1.17; _f0 = ((POST[0] - 836) * 1.17 + W / 2, (POST[1] - 470.5) * 1.17 + H / 2)
+_kq = _keys([(0, _lg(_q0), *_f0), (M['槍に'] - 0.1, _lg(_q0 * 1.12), _f0[0] - 6, _f0[1] + 6), (M['今は'] - 0.25, _lg(0.42), 1290, 800), (T_G0, _lg(QG), *FG)])
+_kq2 = _keys([(T_LV, _lg(QG), *FG), (T_LV + 0.30, _lg(0.62), 1010, 745), (T_KE + 1, _lg(0.55), 1000, 745)])
+_kb = _keys([(0, 836, 470.5, 1.17, 0), (M['槍に'] - 0.1, 838, 471, 1.18, 0), (M['今は'] - 0.25, 930, 470, 1.38, 3), (T_G0, 1010, 470, 1.75, 11)])
+_kb2 = _keys([(T_LV, 1010, 470, 1.75, 11), (T_LV + 0.30, 900, 470, 1.36, 2), (T_KE, 890, 466, 1.33, 0), (T_KE + 0.18, 905, 380, 1.32, 0), (T_SK, 960, -250, 1.30, 0), (T_SK + 0.1, 962, -300, 1.30, 0)])
+def tomaru(fr, t, kq, kagamu=0.0):                                       # 杭と、止まっているツバメ
+    lq, fx, fy = kq(t); q = math.exp(lq); r = q / KS
+    kui(fr, fx, fy, r)
+    sp = TB2 if any(0 <= t - b < 0.12 for b in (M['槍に'] + 0.25, T_LV + 0.12)) else TB
+    put(fr, sp, fx, fy + 2, q, anchor=FEET, sy=(1 + 0.010 * math.sin(t * 2.6)) * (1 - 0.10 * kagamu)); return fx, fy, q
+SMe = []                                                                 # 横から見た羽ばたき12コマの「目」。体がコマごとにずれないように
+for _o, _a, _off in S2.SIDE:
+    _m = (_o.astype(int).sum(2) < 120) & (_a > .8); _m[:, :int(_o.shape[1] * .8)] = False; _yy, _xx2 = np.where(_m); SMe.append((float(np.median(_xx2)), float(np.median(_yy))) if len(_xx2) > 3 else (_o.shape[1] - 26.0, 14.0))
+UE = None
+if os.path.exists(AI + 'sj10_ue8.png'):                                  # 真上から見た鳥（上の段＝ツバメの羽ばたき4・下の段＝ほかの鳥4。頭が上）
+    import tori as TR
+    UE = TR.kiru(AI + 'sj10_ue8.png', minA=3000)
+def ue(im, k, x, y, sc, muki):                                           # muki＝進む向き（画面の右が0・下が90）
+    if UE: sp = UE[k % len(UE)]; put(im, sp, x, y, sc, anchor=(sp[0].shape[1] / 2, sp[0].shape[0] * .42), rot=muki + 90)
+    else: o, a, off = Z3.FL[k % 8]; put(im, (o, a), x, y, sc, rot=muki + 90)
+SORA = (tuple(int(v) for v in IS[60, 800]), tuple(int(v) for v in np.minimum(IS[60, 800].astype(int) + (6, 14, 16), 255)))
+RT = [(tuple(p)) for p in TRK]; RP_, _ = catmull([SK.XY(*p) for p in RT], n=900)                                              # ツバメの道すじ（世界の地図の上）
+T_R0, T_R1 = T_MA - 0.30, T_END + 0.9                                   # 道すじは次の場面（3-2）の頭まで続く
+_ks = _keys([(T_SK, 9.5, 36, _lg(150), -26), (T_SK + 0.16, 9.5, 37, _lg(130), 6), (T_SK + 0.42, 9.6, 41, _lg(52), 46), (T_MA, 9.8, 42, _lg(19), 90), (T_END, 10, 30, _lg(13.6), 90), (T_END + 0.9, 10, 23, _lg(12.0), 90)])
+def tabi(im, P, t, s):                                                   # 点の道すじと、先頭のツバメ
+    g = seg(t, T_R0, T_R1); nd = g * ND
+    for i in range(ND):
+        if i > nd: break
+        a = min(nd - i, 1.0); q = P(*_ll(TPw[int(i / (ND - 1) * (len(TPw) - 1))])); r = max(9 * s / 14, 4.6) * (a + 0.4 * math.sin(a * math.pi)); S8.SH.dot(im, q[0], q[1], r, (120, 235, 255))
+    j = min(int(g * (len(TPw) - 1)), len(TPw) - 2); p0, p1 = P(*_ll(TPw[j])), P(*_ll(TPw[min(j + 14, len(TPw) - 1)])); return p0, math.degrees(math.atan2(p1[1] - p0[1], p1[0] - p0[0]))
+TPw = RP_
+def _ll(p): return (p[0] / (SK.PD * SK.KX) + SK.L0, SK.B1 - p[1] / SK.PD)
+_UES = 0.34
+def sora_chizu(t):                                                       # 空だけ → 下を向く → 真上から
+    lon, lat, ls, kao = _ks(t); s = math.exp(ls); im, P = SK.chizu(lon, lat, s, kao if kao < 89.6 else 90.0, sora=SKY_E, kagami=-26); u = seg(t, T_SK, T_MA)
+    if kao > 60: p, mk = tabi(im, P, t, s)
+    else: p, mk = P(*_ll(TPw[0])), 90
+    if u < 0.52:                                                         # まだ横から見た姿。カメラだけが上へ離れていくので小さくなる
+        c = int((t - T_KE) * 7.5 * 12) % 12; o, a, _ = S2.SIDE[c]; v = smooth(u / .52); x, y = 1010 + (W / 2 - 1010) * v * .5, 400 + 60 * v; put(im, (o, a), x, y, 1.45 * (1 - v) + .62 * v, anchor=SMe[c], rot=-16 + 30 * v)
+    else:
+        v = smooth(seg(u, .52, 1.0)); x0, y0 = 985, 460; x, y = x0 + (p[0] - x0) * v, y0 + (p[1] - y0) * v; ue(im, int(t * 7.5 * 4) % 4, x, y, _UES * (1.25 - .25 * v), 20 + (mk - 20) * v)
+    return im
+def _sky():
+    global SKY_E
+    SKY_E = oku(*_kb2(T_SK))
+def tobu(t):                                                             # 引きながら、かがんで、けって、飛び立つ（カメラは鳥についていく）
+    fr = oku(*_kb2(t))
+    if t < T_KE: k = seg(t, T_KE - 0.10, T_KE); tomaru(fr, t, _kq2, kagamu=k); return fr
+    u = t - T_KE; lq, fx, fy = _kq2(T_KE); q = math.exp(lq); r = q / KS; dy = 2600 * u * (1 + 1.5 * u)                          # 杭は鳥の速さで下へ離れていく
+    kui(fr, fx, fy + dy, r)
+    c = [9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8][int(u * 8 * 12) % 12]; e0 = (fx + (EYE[0] - FEET[0]) * q, fy + (EYE[1] - FEET[1]) * q); w = 1 - math.exp(-u * 6)
+    x, y = e0[0] + (1010 - e0[0]) * w, e0[1] + (400 - e0[1]) * w - 60 * math.sin(math.pi * min(u / .5, 1)); sp = S2.SIDE[c]; put(fr, (sp[0], sp[1]), x, y, 1.45, anchor=SMe[c], rot=-26 + 10 * smooth(seg(u, 0, .5))); return fr
+AKE = np.array((74, 30, 34), np.float32); _g1 = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]
+def yoake(fr, t):                                                        # 夜明け：地平線のあたりから先に明るくなる
+    k = seg(t, 0.32, 1.45)
+    if k >= 1: return fr
+    al = np.clip(k * 1.7 - 0.7 * np.abs(_g1 - 0.46) / 0.54, 0, 1); al = al * al * (3 - 2 * al); return (fr * al + (fr * 0.10 + AKE * 0.75) * (1 - al)).astype(np.uint8)
 def frame(t):
-    if t < 0.5: k = smooth(seg(t, 0.0, 0.5)); return cv2.addWeighted(MAP_END, 1 - k, nohara(t), k, 0)
-    if t < T_G0: return nohara(t)
-    if t < T_G0 + 0.4: k = smooth(seg(t, T_G0, T_G0 + 0.4)); return cv2.addWeighted(nohara(t), 1 - k, geo(t), k, 0)
-    if t < TXB: return geo(t)
-    if t < TXB + 0.35: k = smooth(seg(t, TXB, TXB + 0.35)); return cv2.addWeighted(geo(t), 1 - k, chizu(t), k, 0)
-    return chizu(t)                                                    # てんびんの場面はやめた
+    if t < 0.32:                                                         # 展示室の明かりが落ちる
+        k = 1 - seg(t, 0.02, 0.26); fr = tomaru_bg(0.32); d = yoake(fr, 0.0).astype(np.float32); return np.clip(MAP_END * k ** 1.6 + d * (1 - k) ** 2.2, 0, 255).astype(np.uint8)
+    if t < T_G0:
+        fr = yoake(tomaru_bg(t), t); NEN.draw(fr, 1822 + 200 * smooth(seg(t, T_W0 - 0.15, T_W1)), 960, 150, NEN.op(t, 0.42, M['槍に'] + 0.55)); return fr
+    if t < T_LV: return geo(t)
+    if t < T_SK: return tobu(t)
+    return sora_chizu(t)
+_sky()
+def tomaru_bg(t): fr = oku(*_kb(t)); tomaru(fr, t, _kq); return fr
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/sj10_v.mp4'
     if '--stills' in sys.argv:
