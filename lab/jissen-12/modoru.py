@@ -170,10 +170,9 @@ def field(t):
     fr = cv2.warpAffine(HARU, Mo, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
     stork(fr, t, lambda x, y: (Mo[0, 0] * x + Mo[0, 2], Mo[1, 1] * y + Mo[1, 2]), z)
     NEN.draw(fr, 1822, 960, 150, NEN.op(t, MB['1822年'] - 0.15, MB['ドイツの'] + 0.35)); return fr   # 年の札：「1822年」で開き、「ドイツの」のあとで閉じる
-MOUSE_END = S3x.mouse_frame(S3x.T_END - 0.04)
 def frame(t):
     if t < TA:
-        e = 1 - smooth(seg(t, 0, TA)); return S2.room_shot(t, e, 1.0, MOUSE_END, 1 - smooth(seg(t, TA * 0.35, TA * 0.95)))
+        e = 1 - smooth(seg(t, 0, TA)); return S2.room_shot(t, e, 1.0, S3x.mouse_frame(S3x.T_END - 0.04 + t), 1.0 if t < TA * 0.93 else 0, hiraku=1 - smooth(seg(t, TA * 0.2, TA * 0.95)))   # 透かさず、丸く閉じる（12月25日・ログ F）
     if t < T_WIN: return room2(t)
     return field(t)
 if __name__ == '__main__':

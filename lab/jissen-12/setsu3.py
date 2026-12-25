@@ -25,11 +25,11 @@ CE = cells(load(AI + 'sj05_henshin.png'), 4, 3)
 def _anc(sp):                                                         # 足もと（下の端の、まん中）を基準に置く
     o, a, off = sp; h = a.shape[0]; xs = np.where(a[int(h * 0.9):].max(axis=0) > 0.3)[0]
     return (float(xs.mean()), h - 2.0)
-ANC = [_anc(s) for s in CE]
+ANC = [_anc(s) for s in CE]; ANC[0] = (162.0, 175.0); ANC[1] = (150.0, 157.0)   # ツバメの2コマは、尾の先が足より下にあるので、足の裏の場所を目で読んだ（12月25日・ログ F：影が尾の下に出て、足が浮いていた）
 KS = 0.66                                                             # シートの絵 → 野原の絵の大きさ
 X0, Y0 = 700.0, 872.0; HOLE = (1424.0, 790.0); PM = (1405.0, 886.0)   # 走る道すじ：手前を右へ → 穴の前で奥へ曲がる
 # なめらかな変身：コマとコマの間を、形の「ふちからの距離」を混ぜてつなぐ（輪郭が少しずつ動く）。色は溶かす
-MCW, MCH = 440, 400; MANC = (220.0, 384.0)
+MCW, MCH = 440, 440; MANC = (220.0, 384.0)
 def _prep(i):
     o, a_ = CE[i][:2]; Mx = np.float32([[1, 0, MANC[0] - ANC[i][0]], [0, 1, MANC[1] - ANC[i][1]]])
     A = cv2.warpAffine(a_, Mx, (MCW, MCH)); O = cv2.warpAffine(o, Mx, (MCW, MCH)); m = (A > 0.5).astype(np.uint8)
@@ -37,10 +37,18 @@ def _prep(i):
     _, lab = cv2.distanceTransformWithLabels(1 - m, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
     idx = np.zeros(lab.max() + 1, np.int64); idx[lab[m == 1]] = np.flatnonzero(m.ravel() == 1)
     return sd.astype(np.float32), O.reshape(-1, 3)[idx[lab]].astype(np.float32)   # 距離の場・外まで塗りのばした色
-MOR = {i: _prep(i) for i in range(1, 8)}
+MOR = {i: _prep(i) for i in range(0, 8)}
 def henshin(p):
     i = min(int(p), 6); f = min(max(p - i, 0.0), 1.0); (s0, c0), (s1, c1) = MOR[i], MOR[i + 1]
     sd = s0 * (1 - f) + s1 * f; return (np.clip(c0 * (1 - f) + c1 * f, 0, 255).astype(np.uint8), np.clip(sd * 0.8 + 0.5, 0, 1))
+EYE0, EYE1 = (48.0, -158.0), (63.0, -137.0)                             # 足の裏から見た目の場所（コマ0・1）
+def chijimu(f):
+    """身をちぢめる（コマ0 → 1）：2枚とも、足は動かさず目が同じ所に来るように傾け、形がほぼ同じになった所で入れかえる（混ぜると目や尾が二重に見える）"""
+    ex, ey = (EYE0[i] * (1 - f) + EYE1[i] * f for i in (0, 1)); r = []
+    for i, (qx, qy) in ((0, EYE0), (1, EYE1)):
+        ky = ey / qy; kx = (ex - qx) / qy; A = np.float32([[1, kx, -kx * MANC[1]], [0, ky, MANC[1] * (1 - ky)]])
+        r.append((cv2.warpAffine(MOR[i][0], A, (MCW, MCH), borderMode=cv2.BORDER_REPLICATE), cv2.warpAffine(MOR[i][1], A, (MCW, MCH), borderMode=cv2.BORDER_REPLICATE)))
+    return r[f >= 0.5][1].astype(np.uint8), np.clip(r[f >= 0.5][0] * 0.8 + 0.5, 0, 1)
 SW = [M['ネズミに'] - 0.02 + 0.25 * i for i in range(5)]               # 変身のコマを送る時刻（コマ 2→3→4→5→6→7）
 # ---- 巣穴に入る（作り手・12月22日「入っていく専用のアニメーションも欲しい。今は入っていく時ふしぜん」）----
 #   横向きの走り → 奥へ曲がる所から後ろ姿の走り（ai/sj05_hairu.png の上の段）→ 穴の前で身をかがめる → 飛びこむ → おしりと後ろ足 → しっぽだけ（下の段）。穴のふちより外（切り株の木の所）は隠す
@@ -74,7 +82,7 @@ def field(t):
     S = lambda x, y: ((x - vx) * Z, (y - vy) * Z)
     # --- 主役 ---（2版：作り手・2026-12-19「もっとぬるぬるっと。跳ねるやつをやめて」→ 跳ねない。形は少しずつ変わり、色は溶ける）
     x, y, sc, al = X0, Y0, 1.0, 1.0; sp, anc = None, None; hide = False; kura = 0.0
-    if t < T_SHV: i = 0
+    if t < T_SHV: sp, anc = chijimu(smooth(seg(t, T_SHV - 0.4, T_SHV))), MANC
     elif t < T_M0: i = 1; x += 1.6 * math.sin(t * 52) * (1 - seg(t, T_M0 - 0.3, T_M0))   # 寒さでふるえる
     elif t < T_M1: sp, anc = henshin(1 + 5 * smooth(seg(t, T_M0, T_M1)) ), MANC
     elif t < T_R0: sp, anc = henshin(6.0), MANC                         # 白目でびっくりするコマは使わない（作り手・2026-12-19）
@@ -122,15 +130,14 @@ def room_img(e):
         k = Z3.CM * mk; fr = fr * (1 - k) + lay * k
     return fr
 S2.room_img = room_img
-MOON_END = S2.moon_frame(S2.T_END - 0.04); _IN0 = None
+MOON_END = S2.moon_frame(S2.T_END - 0.04)
+# 12月25日（ログ F）：1-5 がログ C の5版になったので頭を合わせた。影絵と色の絵は透かさず、まん中から丸く広がる・閉じる（1-4・1-5 と同じ形）
 def frame(t):
-    global _IN0
     if t < TA:
-        e = 1 - smooth(seg(t, 0, TA)); return S2.room_shot(t, e, 0.0, MOON_END, 1 - smooth(seg(t, TA * 0.35, TA * 0.95)))
+        e = 1 - smooth(seg(t, 0, TA)); return S2.room_shot(t, e, 0.0, S2.moon_frame(S2.T_END - 0.04 + t), 1.0 if t < TA * 0.93 else 0, hiraku=1 - smooth(seg(t, TA * 0.2, TA * 0.95)))
     if t < TA + TB: return S2.room_shot(t, 0.0, smooth(seg(t, TA + 0.05, TA + TB - 0.05)), MOON_END, 0)
     if t < T_IN:
-        if _IN0 is None: _IN0 = mouse_frame(T_IN)
-        u = t - TA - TB; return S2.room_shot(t, smooth(seg(u, 0, TP)), 1.0, _IN0, smooth(seg(u, 0.1, 0.75)))
+        u = t - TA - TB; return S2.room_shot(t, smooth(seg(u, 0, TP)), 1.0, mouse_frame(t), 1.0, hiraku=max(smooth(seg(u, 0.08, 0.6)), 0.002))
     return mouse_frame(t)
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/setsu3_v.mp4'
