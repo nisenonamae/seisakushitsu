@@ -149,10 +149,10 @@ def _buhin():
     import sj07 as S7, kirinuki as KN
     _K.update(S7=S7, kou=S7.chikai('yori_kou.png', 2, 2), wa=KN.masu('sj25_kou_wa.png', 2, 4), maku=KN.masu('sj08_maku6.png', 2, 3)); kn = _ken(); L = []
     for o, a in kn: ys, xs = np.where(a > 0.3); L.append((o[ys.min():ys.max() + 1, xs.min():xs.max() + 1], a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]))
-    _K['ken'] = L; e = S7.T_END; x, y = S7.tobi_me(e); sc = S7._q1 * 1.16; ev = MO._eye(MO.FLP[3]) or (MO.FA[3][0] - MO._dv[0], MO.FA[3][1] - MO._dv[1]); n = MO.FNECK[3][0]
+    _K['ken'] = L; e = S7.T_END; x, y = S7.tobi_me(e); sc = S7._q1 * 1.42; ev = MO._eye(MO.FLP[3]) or (MO.FA[3][0] - MO._dv[0], MO.FA[3][1] - MO._dv[1]); n = MO.FNECK[3][0]
     _K['n0'] = (x + (n[0] - ev[0]) * sc, y + (n[1] - ev[1]) * sc); _K['q0'] = sc; _K['ev'] = ev; _K['ang'] = math.degrees(math.atan2(MO.FNECK[3][1][1], MO.FNECK[3][1][0])) + MO.YTURN - 1.0
     q0 = _K['q0']; n0 = _K['n0']; lg = math.log; T1 = M['鉄の穂先'] - 0.1
-    ks = [(-0.3, lg(q0), *n0), (0.0, lg(q0), *n0), (0.25, lg(q0 * 1.08), n0[0] + 4, n0[1] + 4), (T1, lg(8.2), 1150, 1060), (T_PG0 + 0.5, lg(8.7), 1160, 1092), (TM0, lg(8.9), 1162, 1100), (TM0 + 0.42, lg(2.6), 1010, 640), (TM1, lg(0.95), 905, 400), (TM1 + 9, lg(0.95), 905, 400)]
+    ks = [(-0.3, lg(q0), *n0), (0.0, lg(q0), *n0), (0.25, lg(q0 * 1.08), n0[0] + 4, n0[1] + 4), (T1, lg(8.2), 1130, 905), (T_PG0 + 0.5, lg(8.7), 1140, 945), (TM0, lg(8.9), 1142, 960), (TM0 + 0.42, lg(2.6), 1010, 640), (TM1, lg(0.95), 905, 400), (TM1 + 9, lg(0.95), 905, 400)]
     t_ = [k[0] for k in ks]; f = [_P(t_, [k[i] for k in ks]) for i in (1, 2, 3)]; _K['cam'] = lambda t: (math.exp(float(f[0](t))), float(f[1](t)), float(f[2](t))); return _K
 def _ken():                                                             # 腱の4コマ：細い糸は地のマゼンタが透けて緑や桃色に転ぶので、透けぐあいは緑の明るさから取り、透けた所は腱の色で塗る
     im = load(Z3.AI + 'sj08_ken4.png').astype(np.float32); out = []
@@ -167,8 +167,9 @@ def shita(tex, cx, cy, z, pitch, sora, umi):                            # ryo_b.
     y0 = max(int(hz) + 2, 0); g = cv2.warpPerspective(tex, G, (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_CONSTANT, borderValue=umi); im[y0:] = g[y0:]
     ys = np.arange(H, dtype=np.float32); d = np.clip((ys - hz) / 620.0, 0, 1); a = ((1 - d) ** 2.2 * min(1, max(hz + 700, 0) / 700.0))[:, None, None]; a[:y0] = 0; b = sora[min(max(int(hz), 0), H - 1)]; return (im * (1 - a) + b * a).astype(np.uint8)
 def _hikaru(u, ua, ub):                                                  # 槍の絵の ua〜ub（穂先からの割合）の上を、光がすべる
-    if not 0 < u < 1: return MO.YARI
-    o, a = MO.YARI; w = o.shape[1]; xs = np.arange(w, dtype=np.float32) / w; c = ua + (ub - ua) * (1.3 * u - 0.15); g = np.exp(-((xs - c) / 0.012) ** 2) * ((xs > ua) & (xs < ub)) * 0.75; g = g[None, :, None]; return ((o * (1 - g) + 255 * g).astype(np.uint8), a)
+    Y_ = _buhin()['S7'].YC
+    if not 0 < u < 1: return Y_
+    o, a = Y_; w = o.shape[1]; xs = np.arange(w, dtype=np.float32) / w; c = ua + (ub - ua) * (1.3 * u - 0.15); g = np.exp(-((xs - c) / 0.016) ** 2) * ((xs > ua) & (xs < ub)) * 0.75; g = g[None, :, None]; return ((o * (1 - g) + 255 * g).astype(np.uint8), a)
 def tori_yori(fr, t):                                                    # 飛んでいる鳥と槍（遠い絵 → 近い絵 → 上から見た小さな姿）
     K = _buhin(); q, nx, ny = K['cam'](t); ang = K['ang'] + 0.8 * math.sin(t * 1.9); far = q < 3.0; ue = t > TM0 and q < 2.0
     ny += 5 * math.sin(t * 1.9) * min(q / 3, 1.5)
@@ -176,9 +177,10 @@ def tori_yori(fr, t):                                                    # 飛�
     if ue:
         h = smooth(seg(q, 2.0, 1.0)) if False else 1.0; sh = fr.copy(); put(sh, (np.full_like(K['wa'][0][0], (60, 26, 30)), K['wa'][0][1]), nx + 60 + 38, ny + 130, q * 0.82, anchor=(125, 292)); cv2.addWeighted(sh, 0.32 * seg(t, TM1 - 0.25, TM1), fr, 1 - 0.32 * seg(t, TM1 - 0.25, TM1), 0, fr)
         put(fr, MO.YARI, nx, ny, MO.YK * q, anchor=MO.YPIV, rot=ang - 180, sy=max(1.0, 3.4 / (14 * MO.YK * q))); put(fr, K['wa'][0], nx, ny, q, anchor=(125, 292), rot=1.5 * math.sin(t * 1.9)); return
-    sp = MO.YARI
-    if t < T_PG0 + 0.5: sp = _hikaru(seg(t, M['鉄の穂先'], M['鉄の穂先'] + 0.6), 0.0, 0.125) if t < M['くくり付けて'] - 0.05 else _hikaru(seg(t, M['くくり付けて'], M['くくり付けて'] + 0.6), 0.115, 0.17)
-    put(fr, sp, nx, ny, MO.YK * q, anchor=MO.YPIV, rot=ang - 180)
+    sp = None
+    if t < T_PG0 + 0.5: sp = _hikaru(seg(t, M['鉄の穂先'], M['鉄の穂先'] + 0.6), 0.0, 0.275) if t < M['くくり付けて'] - 0.05 else _hikaru(seg(t, M['くくり付けて'], M['くくり付けて'] + 0.6), 0.265, 0.335)
+    if far and t < TM0: put(fr, MO.YARI, nx, ny, MO.YK * q, anchor=MO.YPIV, rot=ang - 180)
+    else: K['S7'].yari_chika(fr, nx, ny, q, ang - 180, sp)
     if far and t < TM0: n = MO.FNECK[3][0]; put(fr, MO.FLP[3], nx, ny, q, anchor=n, rot=-1.0)
     else: i = (0, 1, 2, 1)[int(t * 5) % 4]; put(fr, K['kou'][i], nx, ny, q / 1.81, anchor=(226, 226), rot=0.8 * math.sin(t * 1.9))
 def sora_ushiro(t):                                                      # 奥：2-3 の空の続き → 上の空へ → 真下の地図
@@ -231,7 +233,7 @@ def frame(t):
     fr = sora_ushiro(t)
     tori_yori(fr, t)
     if e > 0.004:                                                       # ひもの巻きの所から、ページが丸く開く・閉じる
-        q, nx, ny = _buhin()['cam'](t); r = math.radians(_buhin()['ang']); d = 215 * q * (0.45 - 0.143); cx, cy = int(nx + d * math.cos(r)), int(ny + d * math.sin(r)); Rw = int(e * 1500); mk = np.zeros((H, W), np.uint8); cv2.circle(mk, (cx, cy), Rw, 255, -1, cv2.LINE_AA); m = mk[..., None].astype(np.float32) / 255
+        q, nx, ny = _buhin()['cam'](t); r = math.radians(_buhin()['ang']); d = 215 * q * (0.45 - 0.30); cx, cy = int(nx + d * math.cos(r)), int(ny + d * math.sin(r)); Rw = int(e * 1500); mk = np.zeros((H, W), np.uint8); cv2.circle(mk, (cx, cy), Rw, 255, -1, cv2.LINE_AA); m = mk[..., None].astype(np.float32) / 255
         fr = (page(t) * m + fr * (1 - m)).astype(np.uint8); cv2.circle(fr, (cx, cy), Rw, (110, 58, 96), 12, cv2.LINE_AA)
     return fr
 if __name__ == '__main__':

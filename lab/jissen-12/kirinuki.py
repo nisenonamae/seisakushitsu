@@ -17,3 +17,14 @@ def masu(fn, rows, cols):                                               # マス
     return out
 def kesu_mg(o):                                                         # 透けた羽などに残ったマゼンタや緑のにじみを、灰色へ寄せる
     b, g, r_ = [o[..., i].astype(np.int16) for i in range(3)]; m = ((g > np.maximum(b, r_) + 22) | (np.minimum(b, r_) > g + 40)).astype(np.float32); m = cv2.GaussianBlur(m, (0, 0), 0.8)[..., None]; y = o.max(-1, keepdims=True).astype(np.float32); return np.clip(o * (1 - m) + (y * 0.92 + 10) * m, 0, 255).astype(np.uint8)
+
+def masu_murasaki(name, r, c, iro=0.0):
+    """紫の羽の絵（ツバメ）用。紫は地のマゼンタと色が近く、ふつうの抜き方だと緑に転ぶので、混ざった色を計算せず、ふちだけ「いちばん近い内がわの色」で塗る。iro：色のくすませ方（0〜1）"""
+    im = cv2.imread(AI + name); H_, W_ = im.shape[0] // r, im.shape[1] // c; out = []
+    for i in range(r * c):
+        y, x = divmod(i, c); q = im[y * H_:(y + 1) * H_, x * W_:(x + 1) * W_].copy(); f = q.astype(np.float32); d = np.minimum(f[..., 0], f[..., 2]) - f[..., 1]
+        a = np.clip((190 - d) / 80, 0, 1); a[:2] = a[-2:] = 0; a[:, :2] = a[:, -2:] = 0; n, lb, st, _ = cv2.connectedComponentsWithStats((a > 0.05).astype(np.uint8)); a[(st[:, 4] < 40)[lb]] = 0
+        inn = cv2.erode((d < 105).astype(np.uint8), np.ones((3, 3), np.uint8)); _, lb = cv2.distanceTransformWithLabels(1 - inn, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); tb = np.zeros((lb.max() + 1, 3), np.uint8); tb[lb[inn > 0]] = q[inn > 0]; o = np.where((inn > 0)[..., None], q, tb[lb])
+        if iro: g = o.astype(np.float32); m = g.mean(2, keepdims=True); pu = (g[..., 0] > g[..., 2] - 25)[..., None]; o = np.where(pu, g + (m - g) * iro, g).astype(np.uint8)
+        out.append((o, cv2.GaussianBlur(a.astype(np.float32), (0, 0), 0.5)))
+    return out

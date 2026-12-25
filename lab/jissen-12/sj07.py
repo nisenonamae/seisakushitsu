@@ -23,7 +23,9 @@ from kirinuki import kesu_mg
 def chikai(fn, r, c, nobi=0.0):                                         # 近くの絵：内がわは元の絵の色のまま（赤いくちばしが地のマゼンタに引かれて茶色くなっていた）。nobi：右はしで切れた体を、下がりぐあい nobi で少し先まで続ける
     raw = load(AI + fn); L = RB.masu(fn, r, c); out = []
     for i, (o, a) in enumerate(L):
-        h, w = a.shape; y, x = divmod(i, c); y0, x0 = int(round(y * raw.shape[0] / r)), int(round(x * raw.shape[1] / c)); q = raw[y0:y0 + h, x0:x0 + w]; inn = (cv2.erode((a > 0.97).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0)[..., None]; o = np.where(inn, q, kesu_mg(o))
+        h, w = a.shape; y, x = divmod(i, c); y0, x0 = int(round(y * raw.shape[0] / r)), int(round(x * raw.shape[1] / c)); q = raw[y0:y0 + h, x0:x0 + w]; qf = q.astype(np.float32); d = np.minimum(qf[..., 0], qf[..., 2]) - qf[..., 1]; rb = qf[..., 2] - qf[..., 0]          # rb：赤いくちばし・脚は、地のマゼンタとちがって赤だけが強い
+        a = np.maximum(np.clip((110 - d) / 95, 0, 1), np.clip((rb - 25) / 65, 0, 1)).astype(np.float32); n_, lb, st, _ = cv2.connectedComponentsWithStats((a > 0.05).astype(np.uint8)); a[(st[:, 4] < 60)[lb]] = 0
+        inn = cv2.erode(((d < 20) | (rb > 90)).astype(np.uint8), np.ones((3, 3), np.uint8)); _, lb = cv2.distanceTransformWithLabels(1 - inn, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); tb = np.zeros((lb.max() + 1, 3), np.uint8); tb[lb[inn > 0]] = q[inn > 0]; o = np.where((inn > 0)[..., None], q, tb[lb])      # ふちの色は、いちばん近い内がわの色で塗る（緑や桃色の点が残らない）
         if nobi:
             e = 190; o2 = np.zeros((h + 150, w + e, 3), np.uint8); a2 = np.zeros((h + 150, w + e), np.float32); o2[:h, :w] = o; a2[:h, :w] = a; o2[h - 4:, :w] = o[h - 5]; a2[h - 4:, :w] = a[h - 5]; o2[:, w - 5:] = 0; a2[:, w - 5:] = 0
             for j in range(e + 5):
@@ -32,6 +34,13 @@ def chikai(fn, r, c, nobi=0.0):                                         # 近く
         out.append((o, a))
     return out
 MA = chikai('yori_koutatsu.png', 2, 2, nobi=0.62); KR = 2.7; KN = (331.0, 200.0)      # 近くの絵：小さい絵の何倍か・首の、槍が通る所
+# 近くで見る槍（作り手・2026-12-25「コウノトリがリアルなのに対して槍がチープで見づらい」）：打ちきたえた鉄・腱の巻き・木目のある柄（ai/yori_yari.png）。穂先が左。近くの鳥の絵のときだけ使う
+def _yari_c():
+    q = load(AI + 'yori_yari.png').astype(np.float32); d = np.minimum(q[..., 0], q[..., 2]) - q[..., 1]; a = (d < 45).astype(np.uint8); a = cv2.morphologyEx(a, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8)); a = cv2.erode(a, np.ones((5, 5), np.uint8)).astype(np.float32); a = cv2.GaussianBlur(a, (0, 0), 1.0); ys, xs = np.where(a > 0.5); y0, y1, x0, x1 = ys.min() - 3, ys.max() + 4, xs.min() - 2, xs.max() + 3
+    o = q[y0:y1, x0:x1]; a = a[y0:y1, x0:x1]; inn = cv2.erode((d[y0:y1, x0:x1] < 25).astype(np.uint8), np.ones((5, 5), np.uint8)); o = cv2.inpaint(np.clip(o, 0, 255).astype(np.uint8), ((inn == 0) & (a > 0)).astype(np.uint8), 3, cv2.INPAINT_TELEA); return o, a.astype(np.float32)
+YC = _yari_c(); YCL = float(YC[0].shape[1]); YCU = (YC[0][::-1].copy(), YC[1][::-1].copy())      # YCU＝上下を返した物（穂先が右を向くとき、光が上から当たるように）
+def yari_chika(fr, x, y, q, rot, e=None):                                # (x, y)＝首の、槍が通る所。長さは遠くの槍と同じ（75cm）。穂先の側の下に落ちる影で、鳥の体から浮かせる
+    put(fr, e or (YCU if math.cos(math.radians(rot)) < 0 else YC), x, y, 215 * q / YCL, anchor=(YCL * 0.45, YC[0].shape[0] / 2), rot=rot, sy=0.92)
 TB8 = RB.masu('sj07_tobitatsu8.png', 2, 4); EYE8 = [(107, 243), (94, 242), (89, 223), (75, 227), (113, 143), (89, 165), (77, 168), (70, 181)]; NEK8 = [((158, 268), (-1, -0.45)), ((146, 268), (-1, -0.45)), ((128, 252), (-0.8, -0.65)), ((122, 250), (-1, -0.4)), ((160, 175), (-0.9, -0.6)), ((136, 196), (-0.8, -0.6)), ((124, 188), (-1, -0.3)), ((122, 198), (-1, -0.2))]
 L6, A6 = MO.LND[6], MO.LA_[6]; N6 = MO.LNECK[6][0]; E6 = MO._eye(L6)
 # 空を上へ足した野原（1672×1841。元の絵の y は +900）
@@ -39,11 +48,11 @@ def _harusora():
     h = MO.HARU.astype(np.float32); so = load(AI + 'sj07_sora.png').astype(np.float32); top = np.median(h[:4], axis=(0, 1)); up = np.array((250, 206, 160), np.float32); g = np.linspace(0, 1, 900, dtype=np.float32)[:, None, None]; g = g * g * (3 - 2 * g)
     ex = np.repeat(up * (1 - g) + top * g, 1672, 1); med = np.median(so, axis=1, keepdims=True); a = np.clip((np.abs(so - med).sum(2) - 14) / 22, 0, 1); a[610:] = 0; a = cv2.GaussianBlur(cv2.morphologyEx(a, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)), (0, 0), 0.8)[..., None]
     y0 = 150; ex[y0:y0 + 620] = ex[y0:y0 + 620] * (1 - a[:620]) + so[:620] * a[:620]; return np.clip(np.vstack([ex, h]), 0, 255).astype(np.uint8)
-HS = _harusora(); HB = {0: HS}
+HS = _harusora(); HX = HS.shape[1]; HS = np.hstack([HS[:, ::-1], HS]); HB = {0: HS}
 for _r in (3, 7, 14): HB[_r] = cv2.GaussianBlur(HS, (0, 0), _r)
 _e = MO.T_END; _z0 = float(MO._f[2](_e)); _c0 = (float(MO._f[0](_e)), float(MO._f[1](_e)))
 def oku(cx, cy, z, boke=0.0):                                            # cx, cy は元の野原の絵の座標（空は y が負）。boke：ぼけ（元の絵の px）
-    z = max(z, W / 1672); cx = min(max(cx, W / 2 / z), 1672 - W / 2 / z); cy = min(max(cy + 900, H / 2 / z), 1841 - H / 2 / z); A = np.float32([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]])
+    z = max(z, W / 1672); cx = min(max(cx + HX, W / 2 / z), 2 * HX - W / 2 / z); cy = min(max(cy + 900, H / 2 / z), 1841 - H / 2 / z); A = np.float32([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]])
     wp = lambda im: cv2.warpAffine(im, A, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); ks = sorted(HB)
     if boke <= 0: return wp(HS)
     for p, q in zip(ks, ks[1:]):
@@ -51,9 +60,10 @@ def oku(cx, cy, z, boke=0.0):                                            # cx, c
     return wp(HB[ks[-1]])
 def _keys(L): t_ = [k[0] for k in L]; f = [_P(t_, [k[i] for k in L]) for i in range(1, len(L[0]))]; return lambda t: [float(g(min(max(t, t_[0]), t_[-1]))) for g in f]
 _S0 = lambda x, y: ((x - _c0[0]) * _z0 + W / 2, (y - _c0[1]) * _z0 + H / 2); _n0 = _S0(MO.LP[0] + (N6[0] - A6[0]) * MO.SC1, MO.LP[1] + (N6[1] - A6[1]) * MO.SC1); _lg = math.log
-T_YO = M['首から'] + 0.02; T_TO = M['首を縦に'] - 0.45; T_HI = M['首を縦に'] + 0.42; T_KE = T_HI + 0.30         # 寄りきる・引きはじめる・立ち姿にもどる・地面をける
-_kq = _keys([(0, _lg(MO.SC1 * _z0), *_n0), (0.3, _lg(MO.SC1 * _z0 * 1.06), _n0[0] + 6, _n0[1] + 4), (T_YO, _lg(5.15), 1078, 498), (M['棒の正体'] - 0.1, _lg(5.4), 1086, 505), (M['槍で'], _lg(8.0), 445, 770), (T_TO, _lg(8.3), 420, 785), ((T_TO + T_HI) / 2, _lg(5.0), 1062, 520), (T_HI - 0.1, _lg(1.75), 1030, 400), (T_HI, _lg(1.7), 1030, 396)])
-_kb = _keys([(0, *_c0, _z0, 0), (0.3, _c0[0] - 2, _c0[1] - 6, _z0 * 1.02, 0), (T_YO, 905, 470, 2.7, 13), (M['棒の正体'] - 0.1, 900, 466, 2.75, 14), (M['槍で'], 1010, 440, 2.95, 14), (T_TO, 1015, 438, 3.0, 14), (T_HI - 0.1, 905, 545, 1.5, 0), (T_KE + 0.05, 903, 543, 1.5, 0), (T_KE + 0.75, 840, 330, 1.38, 0), (T_END, 742, 150, 1.32, 0), (T_END + 1.2, 640, 128, 1.32, 0)])
+T_YO = M['首から'] + 0.02; T_TO = M['槍で'] + 0.14; T_HI = T_TO + 0.60; T_KE = T_HI + 0.13         # 寄りきる・引きはじめる・立ち姿にもどる・地面をける（4版：前より0.5秒早くけって、飛ぶ所を長く）
+_kq = _keys([(0, _lg(MO.SC1 * _z0), *_n0), (0.3, _lg(MO.SC1 * _z0 * 1.06), _n0[0] + 6, _n0[1] + 4), (T_YO, _lg(5.15), 1078, 498), (M['棒の正体'] - 0.1, _lg(5.4), 1086, 505), (M['槍で'] - 0.12, _lg(8.0), 445, 770), (T_TO, _lg(8.3), 420, 785), ((T_TO + T_HI) / 2, _lg(5.0), 1080, 540), (T_HI - 0.07, _lg(1.42), 1250, 470), (T_HI, _lg(1.36), 1256, 466)])
+_kb = _keys([(0, *_c0, _z0, 0), (0.3, _c0[0] - 2, _c0[1] - 6, _z0 * 1.02, 0), (T_YO, 905, 470, 2.7, 13), (M['棒の正体'] - 0.1, 900, 466, 2.75, 14), (M['槍で'] - 0.12, 1010, 440, 2.95, 14), (T_TO, 1015, 438, 3.0, 14), (T_HI - 0.07, 905, 545, 1.5, 0), (T_KE + 0.03, 903, 543, 1.5, 0),
+    (T_KE + 0.15, 880, 515, 1.5, 0), (T_KE + 0.30, 790, 350, 1.47, 0), (T_KE + 0.50, 590, 10, 1.42, 0), (T_KE + 0.75, 230, -170, 1.38, 0), (T_KE + 1.2, -230, -270, 1.36, 0), (T_END, -900, -330, 1.34, 0), (T_END + 1.2, -1130, -345, 1.34, 0)])
 SWQ = 4.95                                                              # この大きさを越えたら、近くの絵
 def sugata(t):                                                          # 近くの姿のしぐさ：まばたき → 飾り羽をふくらませる → 自分の槍を見るように首をかしげる
     tb = M['棒のような']; ts = M['突き出して']; tk = M['棒の正体'] + 0.35
@@ -64,33 +74,29 @@ def tatsu(fr, t):                                                       # 立っ
     lq, nx, ny = _kq(t); q = math.exp(lq); an = math.degrees(math.atan2(-0.423, 0.906))
     if q >= SWQ:
         k, u = sugata(t); s = q / KR; ny += 4 * math.sin(t * 1.7); ro = 0.9 * math.exp(-u * 13) * (1 if k else -1) * (u < 0.5) * (k != 1)
-        put(fr, MO.YARI, nx, ny, MO.YK * q, anchor=MO.YPIV, rot=an - 180 + 0.5 * math.sin(t * 1.7 + 1) + ro); put(fr, MA[k], nx, ny, s, anchor=KN, rot=ro, sy=1 + 0.006 * math.sin(t * 2.6)); return
+        yari_chika(fr, nx, ny, q, an - 180 + 0.5 * math.sin(t * 1.7 + 1) + ro); put(fr, MA[k], nx, ny, s, anchor=KN, rot=ro, sy=1 + 0.006 * math.sin(t * 2.6)); return
     fx, fy = nx + (A6[0] - N6[0]) * q, ny + (A6[1] - N6[1]) * q
     if fy < H + 60: MO.shadow(fr, fx - 4 * q, fy + 3 * q, 70 * q, 10 * q, 0.3, col=(60, 110, 90))
     put(fr, MO.YARI, nx, ny, MO.YK * q, anchor=MO.YPIV, rot=yari_kaku(t), sy=max(1.0, 3.4 / (14 * MO.YK * q))); put(fr, L6, fx, fy, q, anchor=A6, sy=1 + 0.010 * math.sin(t * 2.2))
 _q1, _nx1, _ny1 = _kq(T_HI); _q1 = math.exp(_q1); FOOT = (_nx1 + (A6[0] - N6[0]) * _q1, _ny1 + (A6[1] - N6[1]) * _q1)
-_koma = [(T_HI, 0), (T_KE - 0.13, 1), (T_KE, 2), (T_KE + 0.10, 3), (T_KE + 0.21, 4), (T_KE + 0.36, 5), (T_KE + 0.47, 6), (T_KE + 0.59, 7)]; T_FL = T_KE + 0.72
+_koma = [(T_HI, 0), (T_KE - 0.05, 1), (T_KE, 2), (T_KE + 0.055, 3), (T_KE + 0.10, 4), (T_KE + 0.165, 5), (T_KE + 0.23, 6), (T_KE + 0.275, 7)]; T_FL = T_KE + 0.34; HB_ = 0.30      # 羽ばたき：1秒に約3回
 _yk = [(T_HI - 0.02, MO.LNECK[6][1])] + [(a_ + 0.03, NEK8[i][1]) for a_, i in _koma]
 def yari_kaku(t):                                                       # 槍の向き：コマが替わっても飛ばないように、つないで回す
     A_ = np.degrees(np.unwrap([math.atan2(d[1], d[0]) for _, d in _yk])); return float(np.interp(t, [k[0] for k in _yk], A_)) + MO.YTURN - 180
-def tobi_me(t):                                                         # 目の位置（画面）。地面では足が動かない → けったら、前と上へ加速
-    gd = [(-121, -125), (-160, -130)]; p2 = (FOOT[0] - 176 * _q1, FOOT[1] - 172 * _q1)
-    if t < T_KE:
-        k = smooth(seg(t, T_HI, T_HI + 0.14)); e0 = (FOOT[0] + (E6[0] - A6[0]) * _q1, FOOT[1] + (E6[1] - A6[1]) * _q1); e1 = [FOOT[i] + gd[0][i] * _q1 for i in (0, 1)]
-        if t < T_KE - 0.13: return [e0[i] + (e1[i] - e0[i]) * max(k, 0.75) for i in (0, 1)]
-        return [FOOT[i] + gd[1][i] * _q1 for i in (0, 1)]
-    u = t - T_KE; w = 1 - math.exp(-u * 2.3); tx, ty = 720, 375; bob = -9 * math.sin(2 * math.pi * u / 0.5) * math.exp(-max(u - 0.9, 0) * 4)
-    return [p2[0] + (tx - p2[0]) * w - 60 * u * math.exp(-u * 3), p2[1] + (ty - p2[1]) * w - 150 * u * math.exp(-u * 3) + bob]
+def tobi_me(t):                                                         # 目の位置（画面）。足が地面についているあいだは足が動かない → けった瞬間から速い（画面の中の動き＋奥の景色の流れで、1秒に体 5〜8こぶん）
+    p2 = (FOOT[0] - 176 * _q1, FOOT[1] - 172 * _q1)
+    if t < T_KE: return [FOOT[0] - 160 * _q1, FOOT[1] - 130 * _q1]
+    u = t - T_KE; w = 1 - math.exp(-u * 5.0); return [p2[0] + (690 - p2[0]) * w, p2[1] + (395 - p2[1]) * w - 7 * math.sin(2 * math.pi * u / HB_) * math.exp(-max(u - 1.3, 0) * 5) * min(u * 4, 1)]
 def tobidasu(fr, t):
-    x, y = tobi_me(t); sc = _q1 * (1 + 0.16 * smooth(seg(t, T_KE, T_KE + 1.2)))
-    h = seg(t, T_KE, T_KE + 0.55)
-    if h < 1: b_ = _kb(t); bz = b_[2] / 1.5; MO.shadow(fr, FOOT[0] - 130 * h, H / 2 + (FOOT[1] - H / 2) * bz + (543 - b_[1]) * b_[2], 70 * sc * (1 - 0.3 * h), 10 * sc, 0.3 * (1 - h), col=(60, 110, 90))
+    x, y = tobi_me(t); sc = _q1 * (1 + 0.42 * smooth(seg(t, T_KE + 0.1, T_KE + 1.3)))
+    h = seg(t, T_KE, T_KE + 0.45)
+    if h < 1: b_ = _kb(t); MO.shadow(fr, x + 176 * sc, H / 2 + (FOOT[1] - H / 2) * b_[2] / 1.5 + (543 - b_[1]) * b_[2], 70 * sc * (1 - 0.3 * h), 10 * sc, 0.3 * (1 - h), col=(60, 110, 90))      # 影は鳥の真下を、地面といっしょに
     if t < T_FL:
         k = [i for a_, i in _koma if t >= a_][-1]; (n, d) = NEK8[k]; e = EYE8[k]
         if k == 0:                                                     # 足を地面につけたまま、すっと低くなる
-            yy = 1.3 - 0.3 * smooth(seg(t, T_HI, T_HI + 0.1)); put(fr, MO.YARI, FOOT[0] + (n[0] - 228) * sc, FOOT[1] + (n[1] - 368) * sc * yy, MO.YK * sc, anchor=MO.YPIV, rot=yari_kaku(t)); put(fr, TB8[0], FOOT[0], FOOT[1], sc, anchor=(228, 368), sy=yy); return
+            yy = 1.3 - 0.3 * smooth(seg(t, T_HI, T_HI + 0.07)); put(fr, MO.YARI, FOOT[0] + (n[0] - 228) * sc, FOOT[1] + (n[1] - 368) * sc * yy, MO.YK * sc, anchor=MO.YPIV, rot=yari_kaku(t)); put(fr, TB8[0], FOOT[0], FOOT[1], sc, anchor=(228, 368), sy=yy); return
         put(fr, MO.YARI, x + (n[0] - e[0]) * sc, y + (n[1] - e[1]) * sc, MO.YK * sc, anchor=MO.YPIV, rot=yari_kaku(t)); put(fr, TB8[k], x, y, sc, anchor=e); return
-    u = t - T_FL; c = int(u / 0.5 * 12 + 9) % 12 if u < 0.62 else 3; ev = MO._eye(MO.FLP[c]); e = ev or (MO.FA[c][0] - MO._dv[0], MO.FA[c][1] - MO._dv[1])      # もう1回打って、あとは翼を広げてすべる
+    u = t - T_FL; c = int(u / HB_ * 12 + 9) % 12 if u < HB_ * 5.5 else 3; ev = MO._eye(MO.FLP[c]); e = ev or (MO.FA[c][0] - MO._dv[0], MO.FA[c][1] - MO._dv[1])      # もう1回打って、あとは翼を広げてすべる
     ro = -4 + 3 * smooth(seg(u, 0, 1)); n, d = MO.FNECK[c]; r = math.radians(ro); ox, oy = (n[0] - e[0]) * sc, (n[1] - e[1]) * sc
     put(fr, MO.YARI, x + ox * math.cos(r) - oy * math.sin(r), y + ox * math.sin(r) + oy * math.cos(r), MO.YK * sc, anchor=MO.YPIV, rot=math.degrees(math.atan2(d[1], d[0])) + MO.YTURN + ro - 180); put(fr, MO.FLP[c], x, y, sc, anchor=e, rot=ro)
 def frame(t):
