@@ -28,10 +28,10 @@ KEY = [((245, 200, 140), (250, 236, 216), (1.0, 1.0, 1.0)), ((150, 108, 150), (1
 def iro(ph):
     ph %= 1.0; i = int(ph * 4) % 4; f = smooth(ph * 4 - int(ph * 4)); a, b = KEY[i], KEY[(i + 1) % 4]
     return [np.array(a[k], np.float32) * (1 - f) + np.array(b[k], np.float32) * f for k in range(3)]
-def phase(t): return 0.25 + 5.5 * seg(t, T_UMI + 3.0, T_OYA) + 0.12 * seg(t, T_OYA, T_WET)   # 夕方に出て、6回めの朝に着く
+def phase(t): return float(np.interp(t, [T_UMI + 3.0, 14.0, 15.4, 16.9, T_WET + 0.2], [0.25, 5.90, 6.08, 6.80, 6.90]))   # 夕方に出て、6日後の昼にニューギニア → 1晩こえて、朝にオーストラリア
 _r = np.random.RandomState(4)
 HOSHI = [(int(_r.uniform(0, W)), int(_r.uniform(0, HZ - 40)), _r.choice([1, 1, 2])) for _ in range(140)]
-KUMO = [(_r.uniform(0, 2600), _r.uniform(90, 560), _r.uniform(0.5, 1.5)) for _ in range(11)]; KUMO = [(x, max(y, 74 * s + 8), s) for x, y, s in KUMO]   # 上のふちで切れない高さ（つなぎで、この上に空を続けるため）
+KUMO = [(_r.uniform(0, 2600), _r.uniform(90, 560), _r.uniform(0.5, 1.5)) for _ in range(11)]; KUMO = [(x, max(y, 330 * s * (0.75 if n % 6 == 4 else 0.45) + 12 - 40 * s), s) for n, (x, y, s) in enumerate(KUMO)]   # 上のふちで切れない高さ（つなぎで、この上に空を続けるため）
 NAMI = [(_r.uniform(0, 2200), _r.uniform(0.02, 1.0), _r.uniform(40, 150)) for _ in range(70)]
 def kumo(im, x, y, s, col):
     for dx, dy, r in ((0, 0, 40), (62, -16, 54), (130, -4, 44), (188, 8, 30), (-54, 8, 28)): cv2.circle(im, (int(x + dx * s), int(y + dy * s)), int(r * s), col, -1, cv2.LINE_AA)
@@ -46,10 +46,10 @@ _ux = np.arange(-16, W + 41, 8, dtype=np.float32)
 def uneri_y(i, x, t):
     u, p1, p2, q = UNERI[i]; L = (150 + 900 * u) * q; v = 30 + 420 * u; am = 2 + 30 * u; X = (x - v * t) * 2 * math.pi / L
     s1 = 0.5 + 0.5 * np.sin(X + p1); return HZ + 3 + (H - HZ + 10) * u + am * 0.6 - am * (s1 ** 1.7 + 0.28 * np.sin(X * 2.3 + p2 + t * 0.8)) + 3 * u * math.sin(t * 1.3 + p2)      # 山はとがり気味・谷は平ら
-def umi_men(im, t, top, bot, stop, sbot, dw, nw, ph):
+def umi_men(im, t, top, bot, stop, sbot, dw, nw, ph, lv):
     lo = max(0.0, 1 - abs(((ph + 0.5) % 1.0) - 0.5) / 0.26) if dw > 0.5 else 0
     for i in range(NOBI):
-        u = UNERI[i][0]; g = u ** 0.6; c = stop * (1 - g) + sbot * g; c = c * (1.0 + 0.055 * (-1) ** i) ; ys = uneri_y(i, _ux, t); P = np.stack([_ux, ys], 1)
+        umi_mono(im, t, i, lv, dw); u = UNERI[i][0]; g = u ** 0.6; c = stop * (1 - g) + sbot * g; c = c * (1.0 + 0.055 * (-1) ** i) ; ys = uneri_y(i, _ux, t); P = np.stack([_ux, ys], 1)
         cv2.fillPoly(im, [np.int32(16 * np.vstack([P, [(W + 40, H + 60), (-20, H + 60)]]))], tuple(float(v) for v in np.clip(c, 0, 255)), cv2.LINE_AA, 4)
         th = 3 + 15 * u; sl = np.gradient(ys); k = np.clip(-sl * (1.4 - 0.9 * u) + 0.25, 0, 1); hc = np.clip(c * 0.80 + (bot * 0.5 + 255 * 0.5 * (0.35 + 0.65 * dw)) * 0.20 + 4, 0, 255)      # 光の当たる側の背だけ明るい
         cv2.fillPoly(im, [np.int32(16 * np.vstack([P, np.stack([_ux, ys + 1 + th * k], 1)[::-1]]))], tuple(float(v) for v in hc), cv2.LINE_AA, 4)
@@ -70,6 +70,38 @@ def umi_men(im, t, top, bot, stop, sbot, dw, nw, ph):
             if wd_ > 3: cv2.ellipse(lay, (int((x0 + dx * (9 + 74 * v)) * 8), int(y * 8)), (int(wd_ * 8), int((1.3 + 4.6 * v) * 8)), 0, 0, 360, c0, -1, cv2.LINE_AA, 3)
         cv2.addWeighted(lay, st, im, 1 - st, 0, im)
 KUMO_DX = 0.0
+AI = '/home/claude/notion-daily/roadmap/apps/seisakushitsu/videos/pine6tf8zd9yt/ai/'
+def nuki(fn, midori=False):
+    """1色の地（マゼンタ／緑）を抜く。ふちに残る地の色も消す"""
+    t_ = cv2.imread(AI + fn).astype(np.float32); b, g, r = t_[..., 0], t_[..., 1], t_[..., 2]
+    if midori: k = g - np.maximum(r, b); a = np.clip(1 - k / 110.0, 0, 1)
+    else: k = np.minimum(r, b) - g; a = np.clip(1 - (k - 14) / 150.0, 0, 1)
+    ji = np.median(t_[4:40, 4:400].reshape(-1, 3), axis=0); o = np.clip((t_ - (1 - a[..., None]) * ji) / np.maximum(a[..., None], 0.25), 0, 255); o = np.where(a[..., None] < 0.97, np.maximum(o, 232), o) if midori else o; return o.astype(np.uint8), np.where(a < 0.04, 0, a).astype(np.float32)
+def kiridashi(o, a, bx, pad=6): x, y, x1, y1 = bx; ys, xs = np.where(a[y:y1, x:x1] > 0.3); y0_, y1_, x0_, x1_ = max(y + ys.min() - pad, 0), y + ys.max() + pad, max(x + xs.min() - pad, 0), x + xs.max() + pad; return o[y0_:y1_, x0_:x1_], a[y0_:y1_, x0_:x1_]
+_ko, _ka = nuki('sj14_kumo6.png', midori=True); KUMO6 = []
+for _bx in ((0, 0, 570, 470), (572, 0, 1110, 470), (1130, 0, 1660, 470), (0, 480, 570, 930), (580, 480, 1090, 930), (1110, 480, 1660, 930)): _o, _a = kiridashi(_ko, _ka, _bx); KUMO6.append((_o, _a, _o.shape[1]))
+_kc = {}
+def KUMO_IRO(n, c):                                                 # 雲に、時刻の色を掛ける
+    k = (n,) + tuple(int(v) // 3 for v in c)
+    if k not in _kc:
+        if len(_kc) > 60: _kc.clear()
+        _kc[k] = np.clip(KUMO6[n][0].astype(np.float32) * (np.array(c, np.float32) / 255 * 1.04), 0, 255).astype(np.uint8)
+    return _kc[k]
+# ---- 海の上の物：サンゴの島2つ・漁船2せき（帯と帯のあいだに置くので、手前のうねりに足もとがかくれる）----
+_so, _sa = nuki('sj14_shima_fune.png'); SHIMA = [kiridashi(_so, _sa, b_) for b_ in ((0, 150, 836, 420), (850, 150, 1660, 420))]; FUNE = [kiridashi(_so, _sa, b_, 1) for b_ in ((40, 520, 760, 900), (850, 500, 1660, 900))]
+AKARI = [np.clip((o_[..., 1].astype(np.float32) - 150) / 60, 0, 1) * np.clip((o_[..., 2].astype(np.float32) - o_[..., 0] - 18) / 40, 0, 1) for o_, a_ in FUNE]
+def umi_mono(im, t, i, lv, dw):
+    if i == 10:
+        for k, (o_, a_) in enumerate(SHIMA):                                                     # 南の海：島が左から来て、右へ過ぎていく
+            u = t - (8.3, 10.6)[k]; x = -520 + 760 * u; sc = (0.92, 0.80)[k]
+            if 0 < u < 4 and x < W + 500: put(im, (np.clip(o_.astype(np.float32) * np.clip(lv * 1.02, 0, 1.1), 0, 255).astype(np.uint8), a_), x, HZ + (196, 150)[k], sc, anchor=(o_.shape[1] / 2, o_.shape[0] * 0.55))
+    if i in (3, 5):
+        k = (3, 5).index(i); u = t - (6.0, 6.3)[k]; x = (430, 1500)[k] + (70, 110)[k] * u - 1400 * smooth(seg(t, 6.6, 6.0)) * 0; al = smooth(seg(u, 0, 0.35)) * (1 - smooth(seg(u, 2.6, 3.2)))
+        if al <= 0: return
+        o_, a_ = FUNE[k]; sc = (0.20, 0.34)[k]; q = AKARI[k][..., None]; yb = float(uneri_y(i, np.array([x], np.float32), t)[0]) + 14 * (0.6 + sc); c_ = o_.astype(np.float32); c_ = c_ * lv * 0.8 * (1 - q) + np.minimum(c_ * 1.12, 255) * q
+        put(im, (np.clip(c_, 0, 255).astype(np.uint8), a_ * al), x, yb, sc, anchor=(o_.shape[1] / 2, o_.shape[0]), rot=1.2 * math.sin(t * 2 + k))
+        if dw < 0.45:                                                                          # 夜：水に映る明かり
+            for j in range(5): cv2.ellipse(im, (int(x + (-40 + 14 * math.sin(t * 6 + j * 2)) * sc * 4), int(yb + 7 + j * 7 * (0.6 + sc))), (int(max(26 - 4 * j, 6) * sc * 5), 2), 0, 0, 360, (150, 214, 238), -1, cv2.LINE_AA)
 def umi(t, ph=None):
     ph = phase(t) if ph is None else ph; top, bot, lv = iro(ph); dw = 0.5 + 0.5 * math.cos(2 * math.pi * ph); nw = max(0.0, math.cos(2 * math.pi * (ph - 0.5)))
     stop, sbot = bot * 0.62 + np.array((176, 118, 30), np.float32) * 0.38 * (0.30 + 0.70 * dw), top * 0.34 + np.array((150, 78, 8), np.float32) * 0.66 * (0.26 + 0.74 * dw)     # 海の色：遠くは空の下のふちの色を映し、手前は深い青
@@ -86,8 +118,9 @@ def umi(t, ph=None):
                 for dx, dy, r in ((-16, -12, 13), (14, 6, 9), (-6, 20, 7)): cv2.circle(im, (int(x + dx), int(y + dy)), r, (212, 218, 226), -1, cv2.LINE_AA)
     im[HZ:] = np.repeat(col[HZ:, None, :], W, axis=1)               # 太陽・月は水平線の下にかくれる
     ccol = tuple(int(v) for v in np.clip(bot * 0.34 + 255 * 0.66 * (0.42 + 0.58 * dw), 0, 255))
-    for x, y, s in KUMO: kumo(im, (x + (26 + 60 * s) * t + KUMO_DX * (0.5 + 0.5 * s)) % 2700 - 350, y, s, ccol)   # 雲：大きい（近い）ほど速く流れる
-    umi_men(im, t, top, bot, stop, sbot, dw, nw, ph)
+    for n_, (x, y, s) in enumerate(KUMO):                              # 雲：大きい（近い）ほど速く流れる
+        o_, a_, w0 = KUMO6[n_ % 6]; sc_ = 340 * s / w0; X_ = (x + (26 + 60 * s) * t + KUMO_DX * (0.5 + 0.5 * s)) % 2900 - 450; put(im, (KUMO_IRO(n_ % 6, ccol), a_), X_, y + 40 * s, sc_, anchor=(w0 / 2, o_.shape[0]))
+    umi_men(im, t, top, bot, stop, sbot, dw, nw, ph, lv)
     return im, lv, col
 def hikari(sp, lv): return (np.clip(sp[0].astype(np.float32) * lv, 0, 255).astype(np.uint8), sp[1])
 def tobu(im, t, bx, by, sc, lv, hz=5.5, rot=0.0):                   # 羽ばたいて飛ぶ鳥（くちばしの先が bx,by）。打ちおろしで体が少し上がる
@@ -113,29 +146,34 @@ RIKU = [(i * 60, 20 + 26 * math.sin(i * 0.7) + 14 * math.sin(i * 1.9)) for i in 
 #   飛び立った鳥を追ってカメラが上がると、下は夕方の牧草地（畑の区切り・林・遠くの丘）。鳥は左へ飛ぶので、陸は右へ流れていき、砂浜と波打ちぎわが左から入ってきて、海だけになる
 T_RIKU = 3.0                                                        # 陸が見えている長さ（T_UMI から）
 _rr = np.random.RandomState(9); HATAKE = [(_rr.uniform(0, 4200), _rr.uniform(0.05, 1.0), _rr.uniform(120, 420), _rr.randint(0, 3)) for _ in range(46)]; HAYASHI = [(_rr.uniform(0, 4200), _rr.uniform(0.0, 0.5), _rr.uniform(0.7, 1.5)) for _ in range(30)]
+class Riku:
+    """陸だけの層（ChatGPT）。h0＝絵の中の水平線の行。空と動く海の上に重ねる。海ぎわに、寄せては返す白い波を足す"""
+    def __init__(s, fn, h0, nami=True):
+        s.o, s.a = nuki(fn); s.h0 = h0; s.nami = nami; h, w = s.a.shape; yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); s.p = np.clip((yy - h0) / (h - h0), 0, 1)
+        if nami: d = cv2.distanceTransform((s.a < 0.5).astype(np.uint8), cv2.DIST_L2, 5); s.u = d / (3 + 34 * s.p); s.fz = xx * 0.011 + yy * 0.006; s.zi = 0.10 * np.sin(xx * 0.09) + 0.07 * np.sin(xx * 0.23 + yy * 0.1); s.ok = (yy > h0 + 3) & (s.a < 0.5) & (s.u < 2.4)
+    def oku(s, im, z, x0, t, lv, usu=0.0, sora=None):
+        """z＝大きさ、x0＝絵の左のはしの画面 x。usu＝空気の色に染める量（遠いとき）"""
+        M_ = np.float32([[z, 0, x0], [0, z, HZ - z * s.h0]]); a = cv2.warpAffine(s.a, M_, (W, H), flags=cv2.INTER_LINEAR); o = cv2.warpAffine(s.o, M_, (W, H), flags=cv2.INTER_LINEAR if z < 1 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).astype(np.float32) * lv
+        if usu > 0: o = o * (1 - usu) + sora * usu
+        f = im.astype(np.float32)
+        if s.nami:
+            k = 0.5 + 0.5 * np.sin(t * 1.5 + s.fz); v1 = np.abs(s.u - 0.15 - 0.75 * k - s.zi); v2 = np.abs(s.u - 1.55 - 0.4 * np.sin(t * 1.1 + s.fz * 1.7) - s.zi * 1.6); fo = (np.clip(1.5 - v1 / 0.13, 0, 1) * (0.62 + 0.30 * np.sin(s.fz * 5.1 + t * 0.7)) + np.clip(1.4 - v2 / 0.09, 0, 1) * np.clip(0.50 * np.sin(s.fz * 7.3 - t * 0.5) - 0.05, 0, 1)) * s.ok      # 波の線はとぎれとぎれに
+            asa = np.where(s.ok & (s.u < 0.15 + 0.75 * k + s.zi), 0.34, 0).astype(np.float32)                                     # 波の内側：浅い水の明るい色
+            fo, asa = (cv2.warpAffine(q_.astype(np.float32), M_, (W, H))[..., None] for q_ in (fo, asa)); f = f * (1 - asa) + np.array((196, 206, 190), np.float32) * lv * asa; f = f * (1 - fo) + np.array((250, 250, 248), np.float32) * np.clip(lv * 1.05, 0, 1.0) * fo
+        a = a[..., None]; return np.clip(f * (1 - a) + o * a, 0, 255).astype(np.uint8)
+YUU, GOU, NYU = Riku('sj14_yuufutsu.png', 316), Riku('sj14_goushuu.png', 326, nami=False), Riku('sj14_newguinea.png', 350)
 def riku(im, t, lv):
-    u = t - T_UMI
-    if u >= T_RIKU + 0.6: return im
-    e = smooth(seg(u, 0.5, T_RIKU)); xe = -700 + (W + 1500) * e; sc = 1500 * u                 # 海岸線の位置（左から入って右へ抜ける）／陸の流れ
-    tint = np.clip(lv, 0, 1.2); C = lambda c: tuple(int(v) for v in np.clip(np.array(c, np.float32) * tint, 0, 255))
-    def kishi(y): return xe + (y - HZ) * 1.1                                                    # 海岸線は手前ほど右へ（上から見下ろした斜めの線）
-    lay = im.copy()
-    cv2.fillPoly(lay, [np.array([(kishi(HZ), HZ), (W + 10, HZ), (W + 10, H), (kishi(H), H)], np.int32)], C((84, 150, 112)), cv2.LINE_AA)        # 牧草地
-    for x, yf, ln, kind in HATAKE:                                                              # 畑・牧草地の区切り（手前ほど大きく速い）
-        y = HZ + 10 + yf * yf * (H - HZ - 30); xx = (x + sc * (0.25 + 0.75 * yf)) % 4200 - 600; hh = 10 + 46 * yf; c = ((70, 136, 100), (98, 166, 128), (86, 142, 150))[kind]
-        if xx > kishi(y) + 60: cv2.fillPoly(lay, [np.array([(xx, y), (xx + ln * (0.4 + yf), y), (xx + ln * (0.4 + yf) + hh * 1.1, y + hh), (xx + hh * 1.1, y + hh)], np.int32)], C(c), cv2.LINE_AA)
-    cv2.fillPoly(lay, [np.array([(kishi(HZ) - 26, HZ), (kishi(HZ) + 8, HZ), (kishi(H) + 60, H), (kishi(H) - 150, H)], np.int32)], C((176, 214, 232)), cv2.LINE_AA)   # 砂浜
-    cv2.fillPoly(lay, [np.array([(kishi(HZ) - 34, HZ), (kishi(HZ) - 26, HZ), (kishi(H) - 150, H), (kishi(H) - 200 - 26 * math.sin(t * 3), H)], np.int32)], C((244, 246, 240)), cv2.LINE_AA)   # 波打ちぎわ
-    for x, yf, s_ in HAYASHI:                                                                   # 林と遠くの丘（水平線のあたり）
-        y = HZ + 4 + yf * 60; xx = (x + sc * (0.2 + 0.3 * yf)) % 4200 - 600
-        if xx > kishi(y) + 40: cv2.ellipse(lay, (int(xx), int(y)), (int(70 * s_), int(20 * s_ + 14 * yf)), 0, 180, 360, C((60, 104, 74)), -1, cv2.LINE_AA)
-    return lay
+    """下絵 4-2-1・2・6・7（作り手 OK・12月25日）。鳥は左へ飛ぶので、陸は左から来て右へ抜ける"""
+    if t < T_UMI + 3.05:                                                                       # 勇払の湿原 → 川の口・砂浜 → 海。1枚の続いた絵
+        u = t - T_UMI; z = 1.28; v = seg(u, 0.35, 3.0); x = -165 * z + 2240 * (0.35 * v + 0.65 * v * v)
+        return YUU.oku(im, z, x, t, np.clip(lv * 0.25 + 0.75, 0, 1)) if x < W - 540 * z + 60 else im      # 絵がもう夕方の光なので、色はあまり重ねない
+    if 12.4 < t < 16.4:                                                                        # ニューギニアの森と山
+        z = 1.40; x = -1600 * z + (W + 1500 * z) * seg(t, 12.5, 16.2); return NYU.oku(im, z, x, t, lv)
+    if t >= 16.1:                                                                              # オーストラリア：岬の先が左から見え、近づくにつれて大きく
+        e = 1 - (1 - seg(t, 16.15, T_WET - 0.2)) ** 1.7; z = 0.74 + 0.50 * e; x = -1420 * z * (1 - e); return GOU.oku(im, z, x, t, np.clip(lv * 0.7 + 0.3, 0, 1.02), 0.42 * (1 - e), iro(phase(t))[1])
+    return im
 def umi_frame(t, tori=True):
     im, lv, col = umi(t); im = riku(im, t, lv)
-    if t >= T_OYA:                                                  # 水平線に陸が現れる（左から）
-        xr = (W + 300) * smooth(seg(t, T_OYA + 0.1, T_WET + 0.3)) - 150; c = tuple(int(v) for v in np.clip(col[HZ - 1].astype(np.float32) * 0.45 + np.array((60, 84, 50), np.float32) * 0.5, 0, 255))
-        pts = [(x + xr - 2340, HZ - hh * min(1.0, (2340 - x) / 500.0)) for x, hh in RIKU]; cv2.fillPoly(im, [np.array([(pts[0][0], HZ)] + pts + [(pts[-1][0], HZ)], np.int32)], c, cv2.LINE_AA)
-        for j, (x, y) in enumerate(pts[::2]): cv2.circle(im, (int(x), int(y - 8)), 16 + 6 * (j % 3), c, -1, cv2.LINE_AA)
     if T_ME <= t < T_OYA:                                           # 顔に切り替え：目は頭の後ろ寄り
         sc = 2.7; bx, by = 470, 600; ex, ey = bx + 118 * sc, by - 24 * sc - 6
         a = smooth(seg(t, M['まわりを'] - 0.5, M['まわりを'] + 0.3))
